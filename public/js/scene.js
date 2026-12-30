@@ -299,7 +299,8 @@ export function createScene(canvas, { still, onLost }) {
   }
   function wake() { if (!frame && !lost) frame = requestAnimationFrame(tick); }
 
-  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; last = 0; wake(); }).observe(canvas);
+  // When you flip between sections quickly, "gone" and "back" can arrive together. Only the last one is true.
+  new IntersectionObserver((news) => { visible = news.at(-1).isIntersecting; last = 0; wake(); }).observe(canvas);
   document.addEventListener('visibilitychange', () => { last = 0; wake(); });
   canvas.addEventListener('webglcontextlost', () => { lost = true; onLost(); });
 
