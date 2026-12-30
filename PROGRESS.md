@@ -17,6 +17,7 @@ Nothing. Everything planned for this round is done and checked.
 - [x] What a full code review found in the server: 13 bugs, such as a second device deleting a task the next morning, and a sign-out that could clear the only copy of a day
 - [x] Every test again: 72 automatic tests, two devices on Cloudflare's local engine, six screen sizes, accessibility by day and night
 - [x] The real Google account on the laptop, on the live site: sign-in, calendar, all five inbox tabs, saving online, and still signed in after a reload
+- [x] Two signed-in browsers with the real account, on the live site: a to-do added in one showed up in the other, and its tick came back without a reload
 
 ## To improve
 
@@ -28,7 +29,7 @@ Nothing. Everything planned for this round is done and checked.
 ## Questions for you
 
 - [ ] Put this branch live? It changes the live site, so it waits for you. Chosen for now: everything is on `deep-check` and the live site is unchanged.
-- [ ] Sign in with the real Google account on the phone, tick a to-do there, and see it ticked on the laptop.
+- [ ] Sign in on a real phone. Left out for now.
 - [ ] Add one event to the real Google Calendar from Araw, then delete it. Not tried yet, because it changes your calendar.
 - [ ] Try it in Safari and Firefox, and install it on a real phone. Only Chrome's engine was tested here.
 
