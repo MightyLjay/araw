@@ -5,8 +5,10 @@ Small rounds of checking and fixing, on the `improvements` branch. One line for 
 ## Done
 
 1. A project step you gave a time now shows that time instead of **Schedule**, so it can't be booked twice by accident, and long steps get a short title on the calendar. Tested by booking a step and reloading at three screen sizes, plus a unit test for the link between a step and its event.
+2. On a phone's month view, today's number was nearly invisible on its yellow sun whenever today fell outside the month shown, like 31 December in January. Tested by measuring the contrast by day and night, plus a unit test on the style rule.
 
 ## Ideas for you to decide
 
+- **What comes first in the to-do list.** New to-dos go on top, so you see them arrive. That can put something due tonight below something that isn't urgent. Araw could keep what is due today on top instead.
 - **Know when the GitHub key runs out.** The current one ends on 29 January 2027. Araw could start telling you a week before.
 - **Tick off a step from the project's file in Araw.** Now you tick it in the file and push. Doing it from Araw needs a key that may also write to your repositories.

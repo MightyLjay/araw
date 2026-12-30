@@ -404,7 +404,7 @@ a.text { display: inline-flex; align-items: center; }
 .days > .day-short { text-align: center; }
 .pick { display: grid; gap: 2px; min-height: 52px; padding: 4px 4px 6px; border-radius: 10px; border: 2px solid transparent; text-align: center; }
 .pick b { justify-self: center; margin: 0; font: 600 1.0625rem/1.6 var(--display); } .pick .strip { margin: 0; height: 12px; width: 100%; }
-.pick[aria-pressed="true"] { border-color: var(--action); background: var(--field); } .pick.other b { color: var(--muted); font-weight: 400; }
+.pick[aria-pressed="true"] { border-color: var(--action); background: var(--field); } .pick.other:not(.today) b { color: var(--muted); font-weight: 400; }
 .picked { margin-top: 18px; font: 600 1.25rem/1.2 var(--display); }
 .day-list { margin-top: 6px; } .day-list li { border-bottom: 1px solid var(--line); } .day-list .empty { border: 0; }
 .day-row { display: grid; grid-template-columns: 12px 5em 1fr; gap: 0 10px; width: 100%; padding: 10px 0; text-align: left; line-height: 1.35; }
