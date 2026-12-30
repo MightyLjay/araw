@@ -1,0 +1,66 @@
+# Roadmap
+
+## What this project is for
+
+Araw answers one question: *what should I do now?* It puts your calendar, inbox, tasks and projects on one page, and writes a short briefing for the minute you are looking at. The sky is the clock, and the sun is how you move through the day.
+
+It is also a portfolio piece. Someone who has never seen it should understand it in ten seconds, remember it the next day, and find the code in one click.
+
+An idea fits if it helps answer that question, or if it helps a visitor understand the answer. Everything else stays out.
+
+## Scores
+
+Out of 10, given as strictly as a stranger would. A 9 means I would show it to anyone without explaining anything first.
+
+| Round | Features | Design | Reliability | Speed | Mobile | First impression |
+|---|---|---|---|---|---|---|
+| 1 | 7 | 8 | 8 | 8 | 8 | 7 |
+
+Why, in round 1:
+
+- **Features, 7.** Calendar, inbox, tasks, projects, planning and sync all work. There is no command menu, no look back at the end of the day and no way to focus on one task, and the planners below have those.
+- **Design, 8.** The sky, the painted week and the boats look like nothing else. The inbox on a wide screen is half empty, and the row for planned tasks starts out empty.
+- **Reliability, 8.** 112 tests, works offline, two devices tested. The tests only run by hand, and Safari and Firefox were never tried.
+- **Speed, 8.** 174 KB in all. The briefing shows after 0.7 s on a laptop, and after 2.2 to 3.0 s on a slow phone over slow 4G. Good is under 2.5 s.
+- **Mobile, 8.** Every screen has its own phone layout. It was never tried on a real phone.
+- **First impression, 7.** The first screen is striking, but it doesn't say what Araw is or who Mika is, and there is no way from the page to the code.
+
+## Compared with
+
+What each product's own website says, read on 31 December 2026.
+
+| Product | What it does best | What Araw can learn |
+|---|---|---|
+| [Sunsama](https://www.sunsama.com/) | A calm morning plan and an evening shutdown | The day should have an ending |
+| [Structured](https://structured.app/) | One visual timeline of the day | Araw has this, as the shore |
+| [Notion Calendar](https://www.notion.com/product/calendar) | A command menu and shortcuts | Do anything from the keyboard |
+| [Akiflow](https://akiflow.com/) | One inbox for everything, focus mode | Stay with one task at a time |
+| [Amie](https://amie.so/) | Tasks and calendar in one view | Araw has this |
+
+None of the five pages offers a demo you can use without signing up. Araw opens on one. That is its biggest advantage, so the demo should explain itself.
+
+## To do, best first
+
+Ranked by how much it would impress a visitor for the work it takes.
+
+- [ ] **Say what Araw is, and link to the code.** One line for new visitors on the first screen, and a page about how it is built.
+- [ ] **Show what quick add understood while you type.** "Call Lola Friday 7pm" turns into a day, a time and a length before you press Add.
+- [ ] **A command menu (Ctrl+K).** Find any event, email, task or project, go anywhere, or type "6pm" to move the sun.
+- [ ] **A short tour.** The page shows itself: the sun moves, the briefing changes, the tasks get planned.
+- [ ] **An ending for the day.** At sunset, look back at what got done and decide what moves to tomorrow.
+- [ ] **Focus on one task.** The sun crosses the whole sky in the time the task takes.
+- [ ] **Read an email beside the list** on wide screens, so the inbox isn't half empty.
+- [ ] **Run the tests on GitHub** for every push, with a badge in the README.
+- [ ] **A README that moves.** A short recording at the top, and how the hard parts work.
+
+Rounds 4, 8 and 12 add nothing new. They fix, tidy and polish.
+
+## Needs my OK
+
+- Putting any of this online: pushing to GitHub and deploying.
+- Your name and a link to your portfolio on the page. The page links to the code only.
+- Downloading the free test versions of Firefox and Safari's engine, to try Araw in them.
+
+## Done
+
+1. Read the whole project, used it as a first-time visitor on a laptop and a phone, measured it on a slow connection, read five competitors' websites, and wrote this roadmap.
