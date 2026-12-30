@@ -17,14 +17,15 @@ export function createMine(onChange, account) {
   let months = new Map(); // "2026-12" -> its events, for the months that have been read
   let emails = [];
   let tabs = {}; // the other inbox tabs, read when they are opened
+  let read = new Set(); // which of them, as an event you add can start one that hasn't been read
   let view = [keyOf()]; // the days the calendar is showing
   let status = google.available ? 'off' : 'missing'; // missing, off, asking, loading, on, expired, failed
   let problem = '';
   let asked = 0; // when the weather and Google were last read
 
-  const forget = () => { months = new Map(); emails = []; tabs = {}; };
+  const forget = () => { months = new Map(); read = new Set(); emails = []; tabs = {}; };
   const putAway = () => { emails = []; tabs = {}; }; // events already on screen stay when the sign-in runs out
-  const needed = () => [...new Set([keyOf(), shift(keyOf(), 7), ...view].map(monthOf))];
+  const needed = () => [...new Set([shift(keyOf(), -6), shift(keyOf(), 7), ...view].map(monthOf))]; // this week always starts within six days
 
   async function readWeather() {
     if (!sure) {
@@ -82,7 +83,7 @@ export function createMine(onChange, account) {
     const failed = [calendar, inbox].filter((r) => r.status === 'rejected').map((r) => r.reason);
     if (failed.some((e) => e instanceof google.Expired)) return expire();
     renewed = false;
-    if (calendar.status === 'fulfilled') months = new Map(calendar.value);
+    if (calendar.status === 'fulfilled') { months = new Map(calendar.value); read = new Set(months.keys()); }
     if (inbox.status === 'fulfilled') emails = inbox.value;
     for (const tab of Object.values(tabs)) if (tab.state === 'ready') tab.state = 'stale';
     const what = calendar.status === 'rejected' ? (inbox.status === 'rejected' ? 'Your calendar and inbox' : 'Your calendar') : 'Your inbox';
@@ -98,12 +99,14 @@ export function createMine(onChange, account) {
     if (!['on', 'failed'].includes(status)) return;
     const kept = google.token() ?? await google.renew().catch(() => null);
     if (!kept?.calendar) return;
-    const missing = needed().filter((m) => !months.has(m));
+    const missing = needed().filter((m) => !read.has(m));
     if (!missing.length) return;
+    const before = edits;
     try {
       const found = await Promise.all(missing.map(async (m) => [m, await google.readMonth(kept, m)]));
       if (google.token()?.value !== kept.value) return;
-      for (const [m, events] of found) months.set(m, events);
+      if (edits !== before) return readView(); // this answer may be older than your last change
+      for (const [m, events] of found) { months.set(m, events); read.add(m); }
       onChange();
     } catch (error) {
       if (error instanceof google.Expired) expire();
@@ -143,20 +146,30 @@ export function createMine(onChange, account) {
     if (!kept.write) throw new Error("Google didn't give Araw permission to change your calendar. Try again and tick the calendar box.");
     return kept;
   }
-  /** Shows a change at once, then takes it back if Google refuses it. */
-  async function attempt(show, send) {
-    const before = new Map(months);
-    show?.();
-    onChange();
+  /** Sends a change that is on screen already, and takes it back if Google refuses it. */
+  async function attempt(send, takeBack) {
     try {
       const result = await send(await writer());
       onChange();
       return result;
     } catch (error) {
-      months = before;
+      takeBack?.();
       if (error instanceof google.Expired) expire(); else onChange();
-      throw new Error(reason(error));
+      throw Object.assign(new Error(reason(error)), { status: error.status });
     }
+  }
+  const changing = new Map(); // events with changes on their way: { count, last, known }, by id
+  /** Changes to one event go out one after the other. When the last is done, what Google has is what shows. */
+  async function change(event, fields) {
+    const now = changing.get(event.id) ?? { count: 0, last: Promise.resolve(), known: everything().find((e) => e.id === event.id) ?? event };
+    changing.set(event.id, now);
+    now.count++;
+    put({ ...event, ...fields });
+    onChange();
+    const settle = () => { if (--now.count) return; changing.delete(event.id); put(now.known); };
+    const turn = now.last.then(() => attempt(async (kept) => { now.known = await google.changeEvent(kept, event.id, fields); settle(); return now.known; }, settle));
+    now.last = turn.catch(() => {});
+    return turn;
   }
 
   return {
@@ -167,6 +180,7 @@ export function createMine(onChange, account) {
     /** True once you've connected Google, even if the sign-in has since run out. */
     get usesGoogle() { return google.available && Boolean(store.setting('google')); },
     get canWrite() { return google.canWrite(); },
+    get canReadMail() { return google.canReadMail(); },
     /** Whether Araw's server keeps you signed in. */
     get served() { return google.served(); },
     get hasEvents() { return [...months.values()].some((events) => events.length); },
@@ -190,24 +204,26 @@ export function createMine(onChange, account) {
       };
       return Promise.all([readWeather(), calendar()]);
     },
-    look(days) { view = [days[0], days.at(-1)]; readView(); },
+    look(days) { view = days; readView(); },
 
     async add(fields, id) {
-      const event = await attempt(null, (kept) => google.addEvent(kept, fields, id));
+      const event = await attempt((kept) => google.addEvent(kept, fields, id));
       // Google works out when a repeating event falls, so read those months again.
       if (fields.repeat) readGoogle(); else { put(event); onChange(); }
       return event;
     },
-    change(event, fields) {
-      return attempt(() => put({ ...event, ...fields }), async (kept) => { const saved = await google.changeEvent(kept, event.id, fields); put(saved); return saved; });
-    },
+    change,
     remove(event, whole = false) {
       const id = whole ? event.series ?? event.id : event.id;
-      return attempt(() => drop((e) => e.id === id || (whole && e.series === id)), (kept) => google.removeEvent(kept, id));
+      const match = (e) => e.id === id || (whole && e.series === id);
+      const gone = everything().filter(match);
+      drop(match);
+      onChange();
+      return attempt(async (kept) => { await google.removeEvent(kept, id); drop(match); }, () => gone.forEach(put));
     },
 
     async restore(event, whole = false) {
-      await attempt(null, async (kept) => {
+      await attempt(async (kept) => {
         const id = whole ? event.series ?? event.id : event.id;
         const back = await google.restoreEvent(kept, id).catch(() => null);
         if (whole && !back) throw new Error("Google couldn't bring those events back.");
@@ -230,8 +246,9 @@ export function createMine(onChange, account) {
         const found = await google.readTab(kept, name, more ? now.next : undefined);
         tabs === mine && (tabs[name] = { items: [...(more ? now.items : []), ...found.items], next: found.next, state: 'ready' });
       } catch (error) {
-        if (error instanceof google.Expired) return expire();
-        if (tabs === mine) tabs[name] = { items: now?.items ?? [], next: now?.next ?? null, state: 'failed', problem: reason(error) };
+        const expired = error instanceof google.Expired;
+        if (tabs === mine) tabs[name] = expired ? { items: now?.items ?? [], next: now?.next ?? null, state: 'new' } : { items: now?.items ?? [], next: now?.next ?? null, state: 'failed', problem: reason(error) };
+        if (expired) return expire();
       }
       onChange();
     },

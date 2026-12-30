@@ -217,3 +217,31 @@ test('sign-in codes are not waiting for a reply, but people who mention logging 
   for (const subject of ['Your security code: 123456', 'Login Request: 1234', 'Sign-in link', 'Verify your email', 'Your one-time password', 'Your passcode is 1234', 'Password reset']) assert.equal(from(subject), 0, subject);
   for (const subject of ["I can't log in to the group drive", 'Internship application', 'Code for the lab', 'Security guard shift', 'Meeting request', 'Pass the notes?']) assert.equal(from(subject), 1, subject);
 });
+
+test('all-day events are part of the briefing, and their days are not free', () => {
+  const trip = { id: 'trip', title: 'Batangas trip', kind: 'personal', allDay: true, date: '2026-12-29', last: '2026-12-30' };
+  const say = (allDay, events = [], now = at(9)) => { const b = briefing({ now, events, allDay, tasks: [], emails: [], done: {}, answered: {}, plan: {}, rains: [], dry: false }); return [plain(b.headline), b.sentences.map(plain).join(' ')]; };
+  assert.deepEqual(say([trip]), ['Batangas trip, all day.', '']);
+  const lunch = { id: 'l', title: 'Lunch', start: at(12), end: at(13) };
+  assert.deepEqual(say([trip], [lunch]), ["You're free until Lunch at 12:00 pm.", 'All day today: Batangas trip.']);
+  assert.deepEqual(say([trip, { id: 'b', title: 'Payday' }, { id: 'c', title: 'Holiday' }], [lunch])[1], 'All day today: Batangas trip, Payday and 1 more.');
+
+  const days = Array.from({ length: 7 }, (_, i) => shift('2026-12-28', i));
+  const week = (events) => weekBriefing({ days, today: '2026-12-28', now: at(6), events, light: () => ({ rains: [] }) });
+  assert.equal(week([trip]), 'Batangas trip and nothing else this week.');
+  const busyDays = days.filter((d) => d !== '2026-12-29').map((date, i) => ({ id: `e${i}`, title: 'Work', date, start: at(9), end: at(10 + i) }));
+  const told = week([trip, ...busyDays]);
+  assert.match(told, /Batangas trip is on Tuesday\./);
+  assert.doesNotMatch(told, /Tuesday (is completely free|has the most room)/);
+});
+
+test('an event that ends another day says when it really ends', () => {
+  const shift6 = { id: 's', title: 'Night shift', date: '2026-12-29', start: at(22), end: at(30) };
+  const line = (events, day, now) => plain(briefing({ now, events: onDay(events, day), tasks: [], emails: [], done: {}, answered: {}, plan: {}, rains: [] }).headline);
+  assert.equal(line([shift6], '2026-12-29', at(22, 30)), 'Night shift, until 6:00 am.');
+  assert.equal(line([shift6], '2026-12-30', at(5)), 'Night shift, until 6:00 am.');
+  const camp = { id: 'c', title: 'Camp', date: '2026-12-29', start: at(9), end: at(17) + 2 * 1440 };
+  assert.equal(line([camp], '2026-12-29', at(10)), 'Camp, for the rest of the day.');
+  assert.equal(line([camp], '2026-12-30', at(10)), 'Camp, for the rest of the day.');
+  assert.equal(line([camp], '2026-12-31', at(10)), 'Camp, until 5:00 pm.');
+});

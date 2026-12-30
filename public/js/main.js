@@ -2,9 +2,9 @@ import * as sample from './data.js';
 import { briefing, plain, waiting } from './briefing.js';
 import { createCalendar } from './calendar.js';
 import { daysBetween, keyOf, nearName, say, shift, weekStart } from './dates.js';
-import { $, fill, h, plainNote } from './dom.js';
+import { $, closeBeside, fill, h, plainNote } from './dom.js';
 import { createEditor } from './editor.js';
-import { applied, onDay } from './events.js';
+import { allDayOn, applied, onDay } from './events.js';
 import { findSlot, overlapping, planDay, planned } from './planner.js';
 import { asTask, parse } from './parse.js';
 import { createAccount, googlePass, signInPage } from './account.js';
@@ -91,11 +91,15 @@ function asOfToday(task, booked) {
 
 function today() {
   const day = todayKey();
-  const booked = new Map(all().filter((e) => e.task && (e.last ?? e.date) >= day).map((e) => [e.task, e]));
+  // A task can be on the calendar more than once. The next time counts, or else the one that was missed today.
+  const over = (e) => !e.allDay && e.date === day && e.end <= now;
+  const booked = new Map(all().filter((e) => e.task && (e.last ?? e.date) >= day)
+    .sort((a, b) => over(b) - over(a) || b.date.localeCompare(a.date) || (b.start ?? 0) - (a.start ?? 0)).map((e) => [e.task, e]));
   const next = onDay(all(), shift(day, 1)).find((e) => e.whole.date > day);
   return {
     now,
     events: onDay(all(), day),
+    allDay: allDayOn(all(), day),
     tasks: [...source.tasks, ...saved.tasks].map((t) => asOfToday(t, booked)),
     emails: source.emails,
     done: saved.done,
@@ -331,15 +335,16 @@ function sunrise() {
 let popWasOpen = false; // the click that closes the pop-up shouldn't also start an event
 addEventListener('pointerdown', () => { popWasOpen = $('pop').matches(':popover-open'); }, true);
 
-function showEvent(id) {
+/** Opens an event beside its block, or beside the words that name it if it has none on the shore. */
+function showEvent(id, from) {
   const event = all().find((e) => e.id === id);
-  const block = document.querySelector(`.event[data-key="event-${CSS.escape(id)}"]`);
+  const block = document.querySelector(`.event[data-key="event-${CSS.escape(id)}"]`) ?? from;
   if (event && block) openEvent(event, block);
 }
 
 function openEvent(e, anchor) {
   const day = (key) => (key === todayKey() ? 'Today' : say(key, { weekday: 'short', month: 'short', day: 'numeric' }));
-  const when = e.allDay ? `${day(e.date)}${e.last > e.date ? ` to ${day(e.last)}` : ''}, all day` : `${day(e.date)}, ${clock(e.start)} to ${clock(e.end)}`;
+  const when = e.allDay ? `${day(e.date)}${e.last > e.date ? ` to ${day(e.last)}` : ''}, all day` : `${day(e.date)}, ${clock(e.start)} to ${e.end > 2880 ? `${day(shift(e.date, Math.floor(e.end / 1440)))}, ` : ''}${clock(e.end)}`;
   openPop(anchor, e.title, when, [e.place, plainNote(e.note), e.locked], e.locked ? [{ label: 'Open in Google Calendar', href: e.link }] : [
     { label: 'Edit', run: () => edit(e) },
     { label: e.series ? 'Delete this one' : 'Delete', run: () => remove(e) },
@@ -359,9 +364,10 @@ function openPop(anchor, title, when, lines, actions = []) {
     h('h3', {}, title),
     h('p', { class: 'when' }, when),
     ...lines.filter(Boolean).map((line) => h('p', { class: 'pop-line' }, line)),
-    h('div', { class: 'pop-actions' }, actions.filter(Boolean).map((a) => (a.href
-      ? h('a', { class: 'text', href: a.href, target: '_blank', rel: 'noopener' }, a.label)
-      : h('button', { type: 'button', class: 'text', onclick: () => { pop.hidePopover(); a.run(); } }, a.label)))),
+    // The first one takes the keyboard, as the pop-up is far from what was clicked. Closing it gives it back.
+    h('div', { class: 'pop-actions' }, actions.filter(Boolean).map((a, i) => (a.href
+      ? h('a', { class: 'text', autofocus: !i, href: a.href, target: '_blank', rel: 'noopener' }, a.label)
+      : h('button', { type: 'button', class: 'text', autofocus: !i, onclick: () => { pop.hidePopover(); a.run(); } }, a.label)))),
   );
   pop.showPopover();
   popAt = scrollY;
@@ -374,9 +380,9 @@ function openPop(anchor, title, when, lines, actions = []) {
   pop.style.top = `${clamp(above > 8 ? above : box.bottom + 10, 8, Math.max(8, innerHeight - pop.offsetHeight - 8))}px`;
 }
 
-function goTo(ref, id) {
+function goTo(ref, id, from) {
   if (ref === 'google') return mine.connect();
-  if (ref === 'event') return showEvent(id);
+  if (ref === 'event') return showEvent(id, from);
   if (ref === 'email') { inboxTab = 'answer'; openEmails.add(id); open('inbox'); }
   const row = document.querySelector(`[data-row="${ref}-${CSS.escape(id)}"]`);
   if (!row) return;
@@ -400,7 +406,7 @@ function point(id) {
 }
 
 const words = (parts, where) => parts.map((p, i) => (typeof p === 'string' ? p
-  : h('a', { href: `#${p.ref}-${p.id}`, class: 'ref', 'data-key': `${where}-${i}-${p.id}`, onclick: (e) => { e.preventDefault(); goTo(p.ref, p.id); } }, p.text)));
+  : h('a', { href: `#${p.ref}-${p.id}`, class: 'ref', 'data-key': `${where}-${i}-${p.id}`, onclick: (e) => { e.preventDefault(); goTo(p.ref, p.id, e.currentTarget); } }, p.text)));
 
 /* ---------- drawing ---------- */
 
@@ -457,7 +463,7 @@ function drawEvents({ events }) {
   const signature = [mode, ...list.map((e) => [e.id, e.title, e.start, e.end, phase(e)])];
   fill($('events'), signature, () => list.map((e) => h('button', {
     type: 'button', class: `event ${e.kind} ${phase(e)}`, style: place(e), 'data-key': `event-${e.id}`,
-    'aria-label': `${e.title}, ${clock(e.start)} to ${clock(e.end)}`, onclick: () => showEvent(e.id),
+    'aria-label': `${e.title}, ${clock(e.start)} to ${clock(e.ends)}`, onclick: () => showEvent(e.id),
   }, h('span', {}, e.title))));
 }
 
@@ -604,7 +610,7 @@ async function saveEvent(event, fields) {
   const made = event ?? { id: `own-${id}`, own: true, kind: 'personal', ...(pending && { pending }) };
   change((s) => {
     if (!event) s.events.push({ ...made, ...fields });
-    else if (event.own) s.events = s.events.map((e) => (e.id === event.id ? { ...e, ...fields } : e));
+    else if (event.own) s.events = s.events.map((e) => (e.id === event.id ? { ...e, ...fields, ...(fields.allDay === false && { last: undefined }) } : e));
     // A new name also replaces how the briefing talks about it.
     else s.changed[event.id] = { ...s.changed[event.id], ...fields, ...(fields.title && { noun: null, during: null }) };
   });
@@ -621,16 +627,20 @@ async function sendWaiting() {
   if (!list.length) return;
   sending = true;
   sendProblem = '';
-  let sent = 0;
+  const sent = [];
   for (const { id, own, pending, ...fields } of list) {
-    try { await mine.add(fields, googleId(id)); } catch (error) { sendProblem = error.message; break; }
+    try { await mine.add(fields, googleId(id)); } catch (error) {
+      sendProblem = error.status === 400 ? `Google didn't accept “${fields.title}”.` : error.message;
+      if (error.status === 400) continue; // something is wrong with this one, not with the rest
+      break;
+    }
     if (mode !== 'mine') break;
     change((s) => { s.events = s.events.filter((e) => e.id !== id); });
-    sent++;
+    sent.push(fields.title);
   }
   sending = false;
   drawNotice();
-  if (sent) toast(sent === 1 ? `“${list[0].title}” is now on Google Calendar` : `${sent} events are now on Google Calendar`);
+  if (sent.length) toast(sent.length === 1 ? `“${sent[0]}” is now on Google Calendar` : `${sent.length} events are now on Google Calendar`);
 }
 
 /** Says why your Google events may be missing or not saved there yet, next to the way to fix it. */
@@ -714,6 +724,10 @@ function suggest(task) {
 async function schedule(item, to) {
   const title = item.email ? item.email.task : item.title;
   const task = item.email ? `mail-${item.email.id}` : item.task ?? item.id;
+  // A task that has a time moves there, so it isn't on the calendar twice.
+  const { at, missed } = today().tasks.find((t) => t.id === task) ?? {};
+  const has = at ?? missed;
+  if (has && !has.locked) return move(has, { allDay: false, ...to });
   const { event } = await saveEvent(null, { title, kind: 'focus', task, date: to.date, start: to.start, end: to.end });
   const before = structuredClone(saved);
   change((s) => {
@@ -801,8 +815,9 @@ function drawTab({ emails, answered, now: t }) {
     return keyOf(sent) === date ? clock(sent.getHours() * 60 + sent.getMinutes()) : say(keyOf(sent), { month: 'short', day: 'numeric' });
   };
   const onList = (m) => saved.tasks.some((task) => task.email === m.id);
-  fill($('emails'), [mode, name, state, problem, next, own && [mine.status, mine.problem], items.map((m) => [m.id, m.seen, openEmails.has(m.id), onList(m)])], () => {
+  fill($('emails'), [mode, name, state, problem, next, own && [mine.status, mine.problem, mine.canReadMail], items.map((m) => [m.id, m.seen, openEmails.has(m.id), onList(m)])], () => {
     if (own && !['on', 'failed'].includes(mine.status)) return [connectRow()];
+    if (own && !mine.canReadMail) return [allowRow()];
     if (!items.length) return [h('li', { class: 'empty' }, h('p', {}, { new: 'Reading…', loading: 'Reading…', failed: problem }[state] ?? 'Nothing here.'), state === 'failed' && h('button', { type: 'button', class: 'outline', 'data-key': 'again', onclick: () => mine.openTab(name) }, 'Try again'))];
     return [...items.map((m) => {
       const item = { ...m, task: m.task ?? m.subject, minutes: m.minutes ?? 10 };
@@ -829,8 +844,9 @@ function emailRow(m, when, actions, unread = false) {
 function drawEmails({ emails, answered, now: t }) {
   const list = waiting(emails, answered, t).sort((a, b) => (a.due ?? 9999) - (b.due ?? 9999));
   const onList = (m) => saved.tasks.some((task) => task.email === m.id);
-  fill($('emails'), [mode, 'answer', mode === 'mine' && [mine.status, mine.problem], ...list.map((m) => [m.id, openEmails.has(m.id), onList(m), dueText(m)])], () => {
+  fill($('emails'), [mode, 'answer', mode === 'mine' && [mine.status, mine.problem, mine.canReadMail], ...list.map((m) => [m.id, openEmails.has(m.id), onList(m), dueText(m)])], () => {
     if (mode === 'mine' && mine.status !== 'on' && !list.length) return [connectRow()];
+    if (mode === 'mine' && !mine.canReadMail) return [allowRow()];
     if (!list.length) return [h('li', { class: 'empty' }, 'Nobody is waiting for you right now.')];
     const rows = list.map((m) => emailRow(m,
       h('span', { class: m.due != null && m.due <= t ? 'by late' : 'by' }, m.due != null ? `${m.due <= t ? 'was due' : 'by'} ${clock(m.due)}` : m.dueDay ? `by ${m.dueDay}` : m.since ? `since ${m.since}` : `since ${clock(m.arrived)}`),
@@ -843,6 +859,9 @@ function drawEmails({ emails, answered, now: t }) {
     return mode === 'mine' && mine.status === 'failed' ? [connectRow(), ...rows] : rows;
   });
 }
+
+const allowRow = () => h('li', { class: 'empty' }, h('p', {}, "Araw isn't allowed to see your inbox yet. Tick Gmail's box when Google asks."),
+  h('button', { type: 'button', class: 'outline', 'data-key': 'allow-mail', onclick: () => mine.connect() }, 'Allow Gmail'));
 
 /** What the inbox says until Google is connected. */
 function connectRow() {
@@ -997,12 +1016,12 @@ function drawSettings() {
   }[mine.status];
   const online = account.state === 'in';
   for (const el of document.querySelectorAll('[data-served]')) el.hidden = el.dataset.served !== String(mine.served);
-  $('mine-kept').textContent = `Today's date, live weather and your own tasks, saved in this browser${online ? ' and online' : ''}. Unfinished tasks carry over to tomorrow.`;
+  $('mine-kept').textContent = !store.works() ? 'This browser won’t let Araw save anything, so your tasks last until you close this page.' : `Today's date, live weather and your own tasks, saved in this browser${online ? ' and online' : ''}. Unfinished tasks carry over to tomorrow.`;
   $('online').hidden = !online;
   if (!$('erase').dataset.sure) $('online-status').textContent = !online ? '' : account.trouble ? `${account.waiting ? 'Your last changes are only in this browser for now.' : 'Looking for changes from your other devices failed.'} ${account.trouble}` : 'Everything is saved online.';
   const button = $('google-button');
-  button.hidden = ['missing', 'loading'].includes(mine.status) || (mine.served && mine.status === 'on' && mine.canWrite);
-  button.textContent = { on: mine.served ? 'Allow changes' : 'Disconnect Google', off: 'Connect Google', expired: 'Sign in again', asking: 'Open it again' }[mine.status] ?? 'Try again';
+  button.hidden = ['missing', 'loading'].includes(mine.status) || (mine.served && mine.status === 'on' && mine.canWrite && mine.canReadMail);
+  button.textContent = { on: mine.served ? (mine.canWrite ? 'Allow Gmail' : 'Allow changes') : 'Disconnect Google', off: 'Connect Google', expired: 'Sign in again', asking: 'Open it again' }[mine.status] ?? 'Try again';
 }
 
 function show(next) {
@@ -1089,7 +1108,7 @@ addEventListener('storage', (e) => {
 });
 $('open-about').addEventListener('click', () => { stopPlaying(); $('about').showModal(); });
 $('close-about').addEventListener('click', () => $('about').close());
-$('about').addEventListener('click', (e) => { if (e.target === $('about')) $('about').close(); });
+closeBeside($('about'));
 $('switch').addEventListener('click', () => { $('about').close(); show(mode === 'mine' ? 'sample' : 'mine'); });
 $('google-button').addEventListener('click', () => (mine.status === 'on' && !mine.served ? mine.disconnect() : mine.connect()));
 $('sign-out').addEventListener('click', async () => {

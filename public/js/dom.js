@@ -13,15 +13,41 @@ export function h(tag, props = {}, ...children) {
   return el;
 }
 
+export const refocus = (key) => document.querySelector(`[data-key="${CSS.escape(key ?? '')}"]`)?.focus({ preventScroll: true });
+
+/** Where keyboard focus can go when what had it is redrawn: the same thing, or else the row after it, or before it. */
+function places(el, held) {
+  const row = held.closest('[data-row], li') ?? held;
+  const all = [...el.querySelectorAll('[data-key]')];
+  const at = all.indexOf(held);
+  const outside = (x) => !row.contains(x);
+  return [held, ...all.slice(at + 1).filter(outside), ...all.slice(0, at).filter(outside).reverse()].map((x) => x.dataset.key);
+}
+
 /** Redraws a container only when its contents changed, and keeps keyboard focus in place. */
 export function fill(el, signature, build) {
   const key = JSON.stringify(signature);
   if (el.dataset.signature === key) return false;
-  const focused = el.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  const held = el.contains(document.activeElement) && document.activeElement.dataset.key ? document.activeElement : null;
+  const keys = held ? places(el, held) : [];
+  const caret = held?.matches('[type="text"]') ? [held.selectionStart, held.selectionEnd] : null;
   el.dataset.signature = key;
   el.replaceChildren(...build().filter(Boolean));
-  if (focused) el.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  if (held) {
+    const found = new Map([...el.querySelectorAll('[data-key]')].map((x) => [x.dataset.key, x]));
+    const next = found.get(keys.find((k) => found.has(k))) ?? el.querySelector('button, a, input');
+    next?.focus({ preventScroll: true });
+    if (caret && next?.dataset.key === keys[0]) next.setSelectionRange(...caret);
+  }
   return true;
+}
+
+/** Closes a window when you press beside it. Letting go there after selecting some text doesn't count. */
+export function closeBeside(dialog, may = () => true) {
+  const beside = (e) => { const b = dialog.getBoundingClientRect(); return e.target === dialog && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom); };
+  let pressed = false;
+  dialog.addEventListener('pointerdown', (e) => { pressed = beside(e); });
+  dialog.addEventListener('click', (e) => { if (pressed && beside(e) && may()) dialog.close(); });
 }
 
 /** Google keeps event notes as HTML. This reads the words out of them; nothing in it can run. */

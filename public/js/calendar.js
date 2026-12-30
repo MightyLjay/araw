@@ -14,7 +14,9 @@ const small = matchMedia('(max-width: 760px)');
 const FIRST = (() => { try { const l = new Intl.Locale(navigator.language); return (l.getWeekInfo?.() ?? l.weekInfo).firstDay % 7; } catch { return 1; } })();
 
 const hourLabel = (t) => `${(t / 60) % 12 || 12} ${t < 720 ? 'am' : 'pm'}`;
-const span = (e) => `${clock(e.start)} to ${clock(e.end)}`;
+const span = (e) => `${clock(e.start)} to ${clock(e.ends ?? e.end)}`;
+/** When an event on a day ends, with the day if that isn't by the next night. */
+const till = (e, d) => `${e.ends > 2880 ? `${say(shift(d, Math.floor(e.ends / 1440)), { weekday: 'long' })} at ` : ''}${clock(e.ends ?? e.end)}`;
 const snap = (t) => Math.round(t / STEP) * STEP;
 
 const skies = new Map();
@@ -92,7 +94,7 @@ export function createCalendar(act) {
       style: `top:${top};height:${height};left:${(lane / count) * 100}%;width:${100 / count}%`,
       onclick: draft ? (click) => act.openSlot(e, click.currentTarget) : open(e),
     }, h('strong', {}, e.title), long && ' ', long && h('span', {}, clock(e.start)),
-    h('span', { class: 'sr' }, `${long ? '' : `, ${clock(e.start)}`} to ${clock(e.end)}, ${say(d, { weekday: 'long' })}${draft ? ', planned' : ''}`),
+    h('span', { class: 'sr' }, `${long ? '' : `, ${clock(e.start)}`} to ${till(e, d)}, ${say(d, { weekday: 'long' })}${draft ? ', planned' : ''}`),
     !draft && h('i', { class: 'grip' }));
   }
 
@@ -172,7 +174,7 @@ export function createCalendar(act) {
       h('ul', { class: 'day-list' }, !list.length && !drafts.length ? h('li', { class: 'empty' }, 'Nothing on the calendar.') : [
         ...list.map((e) => h('li', {}, h('button', { type: 'button', class: `day-row ${looks(e, cursor)}`, 'data-key': `row-${e.id}`, onclick: open(e) },
           h('i', { class: 'swatch' }), h('span', { class: 'day-time' }, e.allDay ? 'All day' : clock(e.start)),
-          h('span', {}, h('strong', {}, e.title), h('span', { class: 'meta' }, [e.place, !e.allDay && `until ${clock(e.end)}`].filter(Boolean).join(', ')))))),
+          h('span', {}, h('strong', {}, e.title), h('span', { class: 'meta' }, [e.place, !e.allDay && `until ${till(e, cursor)}`].filter(Boolean).join(', ')))))),
         ...drafts.map((s) => h('li', {}, h('button', { type: 'button', class: `day-row draft-row${state.done[s.id] ? ' done' : ''}`, 'data-key': `row-${s.id}`, onclick: (click) => act.openSlot(s, click.currentTarget) },
           h('i', { class: 'swatch' }), h('span', { class: 'day-time' }, clock(s.start)), h('span', {}, h('strong', {}, s.title), h('span', { class: 'meta' }, 'planned task'))))),
       ]),

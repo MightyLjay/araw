@@ -38,6 +38,7 @@ export function createProjects(act) {
   let mine = []; // the real ones, from this computer
   let state = 'loading'; // loading, ready, old, away
   let picked = null;
+  let typing = null; // a next step that isn't saved yet, so a redraw doesn't lose it: { id, text }
   let boats = [];
   let asked = 0;
 
@@ -151,7 +152,7 @@ export function createProjects(act) {
       h('form', { class: 'field', autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); keep(p, e.currentTarget.elements.next.value); } },
         h('label', { for: 'project-next' }, 'Your next step'),
         h('div', { class: 'add-row' },
-          h('input', { id: 'project-next', name: 'next', type: 'text', maxlength: 160, value: next, placeholder: 'One thing to do next', 'data-key': 'project-next' }),
+          h('input', { id: 'project-next', name: 'next', type: 'text', maxlength: 160, value: typing?.id === p.id ? typing.text : next, placeholder: 'One thing to do next', 'data-key': 'project-next', oninput: (e) => { typing = { id: p.id, text: e.target.value }; } }),
           h('button', { type: 'submit', class: 'outline', 'data-key': 'keep-next' }, 'Save'))),
       h('div', { class: 'project-actions' }, go('solid'),
         h('button', { type: 'button', class: 'outline', 'data-key': 'plan-project', onclick: () => act.plan({ name: p.name, next: $('project-next').value.trim() }) }, 'Find time for it'),
@@ -161,6 +162,7 @@ export function createProjects(act) {
   }
   function keep(p, text) {
     document.activeElement?.blur();
+    typing = null;
     act.note(p.id, { next: text.trim() });
     act.toast(text.trim() ? 'Saved your next step' : 'Cleared the next step');
   }

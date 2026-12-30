@@ -50,7 +50,10 @@ export function renew() {
   renewing ??= server.pass().then((p) => p && keep(p.value, p.seconds, (scope) => p.scope.split(' ').includes(scope))).finally(() => { renewing = null; });
   return renewing;
 }
-export const canWrite = () => Boolean((token() ?? (served() ? last : null))?.write);
+const latest = () => token() ?? (served() ? last : null);
+export const canWrite = () => Boolean(latest()?.write);
+/** False only when you left Gmail's box unticked. */
+export const canReadMail = () => latest()?.mail !== false;
 
 // Kept for this tab only, so a reload within the hour doesn't ask again.
 export function token() {

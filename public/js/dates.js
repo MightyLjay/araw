@@ -31,5 +31,5 @@ export const dayName = (key) => say(key, { weekday: 'long' });
 /** "Friday" within a week, "Jan 9" after that. */
 export const nearName = (key, today) => {
   const away = daysBetween(today, key);
-  return away === 0 ? 'today' : away === 1 ? 'tomorrow' : away > 1 && away < 7 ? dayName(key) : say(key, { month: 'short', day: 'numeric' });
+  return away === 0 ? 'today' : away === 1 ? 'tomorrow' : away === -1 ? 'yesterday' : away > 1 && away < 7 ? dayName(key) : say(key, { month: 'short', day: 'numeric' });
 };

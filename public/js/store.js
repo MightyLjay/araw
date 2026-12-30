@@ -24,6 +24,11 @@ function write(key, value) {
   }
 }
 
+/** False in a private window that refuses storage. */
+export function works() {
+  try { localStorage.setItem('araw.try', '1'); localStorage.removeItem('araw.try'); return true; } catch { return false; }
+}
+
 /** A new day starts with yesterday's unfinished tasks and your own events, but no plan. */
 export function newDay(state, date) {
   if (state.date === date) return state;

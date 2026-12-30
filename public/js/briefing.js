@@ -2,7 +2,7 @@
 // Each sentence is a list of parts. A part is a string, or { ref, id, text } for
 // words that point at something on the page.
 import { dayName } from './dates.js';
-import { busy, onDay } from './events.js';
+import { allDayOn, busy, onDay } from './events.js';
 import { clock, duration } from './time.js';
 import { byUrgency, findSlot, freeTime, planned } from './planner.js';
 import { nextRain } from './weather.js';
@@ -17,22 +17,35 @@ export function greeting(now) {
   return now < 12 * 60 ? 'Good morning' : now < 18 * 60 ? 'Good afternoon' : 'Good evening';
 }
 
+/** When something that is on now ends. It can be tomorrow, or days away. */
+const until = ({ start, end, ends = end }) => (ends > 2880 || (start <= 0 && ends >= 1440) ? 'for the rest of the day.' : `until ${clock(ends)}.`);
+
 /** The one line that says what is happening now, or what comes next. */
-export function headline({ now, events, tasks, done, plan, blind }) {
+export function headline({ now, events, allDay = [], tasks, done, plan, blind }) {
   const current = events.find((e) => e.start <= now && now < e.end);
   if (current) {
     return current.during
-      ? [eventRef(current, current.during), ` until ${clock(current.end)}.`]
-      : [eventRef(current, current.title), `, until ${clock(current.end)}.`];
+      ? [eventRef(current, current.during), ` ${until(current)}`]
+      : [eventRef(current, current.title), `, ${until(current)}`];
   }
   const slot = planned(tasks, plan).find((s) => !done[s.id] && s.start <= now && now < s.end);
   if (slot) return [taskRef(slot, slot.title), `, until ${clock(slot.end)}.`];
 
   const next = events.filter((e) => e.start > now).sort((a, b) => a.start - b.start)[0];
+  if (!next && !events.length && allDay.length) return [eventRef(allDay[0], allDay[0].title), ', all day.'];
   if (!next) return events.length ? ['Nothing else on the calendar today.'] : blind ?? ['Nothing on the calendar today.'];
   const wait = next.start - now;
   if (wait <= 90) return [eventRef(next, capital(noun(next))), ` ${wait < 1 ? 'starts now' : `starts in ${duration(wait)}`}.`];
   return ["You're free until ", eventRef(next, noun(next)), ` at ${clock(next.start)}.`];
+}
+
+/** What is on all day, unless the headline says it already. */
+function allDaySentence(state) {
+  const said = headline(state).map((p) => p.id);
+  const [first, second, ...more] = (state.allDay ?? []).filter((e) => !said.includes(e.id));
+  if (!first) return null;
+  const others = more.length ? [', ', eventRef(second, second.title), ` and ${more.length} more`] : second ? [' and ', eventRef(second, second.title)] : [];
+  return ['All day today: ', eventRef(first, first.title), ...others, '.'];
 }
 
 export const waiting = (emails, answered, now) => emails.filter((m) => m.arrived <= now && !answered[m.id]);
@@ -108,7 +121,7 @@ export function briefing(state) {
   return {
     greeting: greeting(state.now),
     headline: headline(state),
-    sentences: [emailSentence(state), taskSentence(state), rainSentence(state), closingSentence(state)].filter(Boolean),
+    sentences: [emailSentence(state), allDaySentence(state), taskSentence(state), rainSentence(state), closingSentence(state)].filter(Boolean),
   };
 }
 
@@ -120,19 +133,26 @@ export function weekBriefing({ days, today, now, events, light, blind }) {
   const ahead = days.filter((d) => d >= today).map((date) => {
     const from = date === today ? Math.max(now, WAKING[0]) : WAKING[0];
     const list = onDay(events, date);
-    return { date, name: date === today ? 'today' : dayName(date), booked: busy(list, date === today ? now : 0, 1440), free: Math.max(0, WAKING[1] - from) - busy(list, from, WAKING[1]) };
+    return { date, name: date === today ? 'today' : dayName(date), whole: allDayOn(events, date), booked: busy(list, date === today ? now : 0, 1440), free: Math.max(0, WAKING[1] - from) - busy(list, from, WAKING[1]) };
   });
   if (!ahead.length) return '';
   const full = [...ahead].sort((a, b) => b.booked - a.booked)[0];
-  const open = [...ahead].sort((a, b) => b.free - a.free)[0];
+  // A day with something on all day isn't a free one, even with nothing booked by the hour.
+  const open = ahead.filter((d) => !d.whole.length).sort((a, b) => b.free - a.free)[0] ?? full;
+  const trips = [...new Set(ahead.flatMap((d) => d.whole))];
   const hours = (min) => { const n = Math.round(min / 30) / 2; return `${n} ${n === 1 ? 'hour' : 'hours'}`; };
   const wet = ahead.filter(({ date }) => light(date).rains.some((r) => date > today || r.end > now)).map((d) => d.name);
   const parts = [];
   // Without your calendar, an empty week may not be a free one.
-  if (!full.booked) blind || parts.push(days[0] >= today ? 'Nothing is booked this week.' : 'Nothing is booked for the rest of this week.');
+  if (!full.booked && trips.length) parts.push(`${trips.length === 1 ? trips[0].title : `${trips.length} all-day events`} and nothing else ${days[0] >= today ? 'this week' : 'for the rest of this week'}.`);
+  else if (!full.booked) blind || parts.push(days[0] >= today ? 'Nothing is booked this week.' : 'Nothing is booked for the rest of this week.');
   else {
     parts.push(`${capital(full.name)} is ${full.name === 'today' ? 'your' : 'the'} fullest day, with ${hours(full.booked)} booked.`);
     if (open !== full) parts.push(open.booked ? `${capital(open.name)} has the most room, ${hours(open.free)} between 8 am and 10 pm.` : `${capital(open.name)} is completely free.`);
+  }
+  if (full.booked && trips.length) {
+    const day = ahead.find((d) => d.whole.includes(trips[0])).name;
+    parts.push(trips.length === 1 ? `${trips[0].title} is on ${day === 'today' ? 'all day today' : day}.` : `${trips.length} events last all day.`);
   }
   if (wet.length) parts.push(`Expect rain ${wet[0] === 'today' ? '' : 'on '}${listed(wet)}.`);
   return parts.join(' ');

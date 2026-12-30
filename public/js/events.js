@@ -10,13 +10,13 @@ export const applied = (events, { events: own, changed }) => [
   ...own,
 ];
 
-/** Timed events on a day, cut to fit it. `whole` is the event as it really is. */
+/** Timed events on a day, cut to fit it. `ends` is where it really ends, and `whole` the event as it really is. */
 export const onDay = (events, date) => events.flatMap((e) => {
   if (e.allDay) return [];
   const away = daysBetween(e.date, date) * DAY;
   const start = Math.max(0, e.start - away);
   const end = Math.min(DAY, e.end - away);
-  return end > start ? [{ ...e, start, end, whole: e }] : [];
+  return end > start ? [{ ...e, start, end, ends: e.end - away, whole: e }] : [];
 }).sort((a, b) => a.start - b.start || b.end - a.end);
 
 export const allDayOn = (events, date) => events.filter((e) => e.allDay && e.date <= date && (e.last ?? e.date) >= date);
