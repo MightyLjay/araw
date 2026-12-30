@@ -1,5 +1,7 @@
 # Araw
 
+**[Open the live demo](https://araw.lagunillajaystyn.workers.dev)**. It opens on a sample day, with no sign-in.
+
 Your calendar, inbox, tasks and projects in one place, with a short briefing that tells you what to do now.
 
 *Araw* is Tagalog for both "sun" and "day". The top of the page is the sky at that hour, and the sun is the clock. Drag it and everything else follows: the briefing is rewritten, emails arrive, planned tasks get missed, and night falls.
@@ -77,11 +79,11 @@ The server runs on [Cloudflare Workers](https://workers.cloudflare.com/) with a 
 
 1. Make the database with `npx wrangler d1 create araw`, and put the `database_id` it prints in `wrangler.jsonc`.
 2. Set it up with `npx wrangler d1 migrations apply araw --remote`.
-3. Run `node scripts/secrets.js` and answer its two questions. It keeps three secrets in `.dev.vars`, which git ignores. Send them to the server with `npx wrangler secret bulk .dev.vars`.
+3. Run `node scripts/secrets.js` and answer its two questions. It keeps three secrets in `.dev.vars`, which git ignores.
    - `GOOGLE_CLIENT_SECRET`, from the same Google client as the ID in `public/js/config.js`
    - `OWNER_EMAIL`, the only Google account that may sign in
    - `VAULT_KEY`, which it makes for you
-4. Put it online with `npx wrangler deploy`.
+4. Put it online with `npx wrangler deploy --secrets-file .dev.vars`. Later, `npx wrangler deploy` is enough.
 5. In the Google client, add `https://YOUR-ADDRESS/api/google/callback` under *Authorized redirect URIs*.
 
 ## How it's put together

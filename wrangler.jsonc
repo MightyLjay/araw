@@ -1,11 +1,11 @@
 {
   // Araw on Cloudflare: the page in public/, the server in server/, and a small database.
-  // The secrets (GOOGLE_CLIENT_SECRET, OWNER_EMAIL, VAULT_KEY) are set with "wrangler secret bulk .dev.vars".
+  // The secrets (GOOGLE_CLIENT_SECRET, OWNER_EMAIL, VAULT_KEY) are sent with "wrangler deploy --secrets-file .dev.vars".
   "name": "araw",
   "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "assets": { "directory": "./public", "binding": "ASSETS" },
-  "d1_databases": [{ "binding": "DB", "database_name": "araw", "database_id": "local-only", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "araw", "database_id": "f6c71b0c-9973-48fa-bb93-ded214d60531", "migrations_dir": "migrations" }],
   "triggers": { "crons": ["0 19 * * *"] }
 }
