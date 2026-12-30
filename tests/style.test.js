@@ -26,3 +26,10 @@ test('with larger text the top bar may take a second line, and at the usual size
   assert.ok(phone * 16 < 360 && desk * 16 < 761, 'the usual size is 16 pixels');
   assert.ok(phone * 32 > 430 && desk * 32 > 1280, 'twice as large');
 });
+
+test("in Windows' high contrast, buttons and events have a line and the chosen one stands out", () => {
+  const lines = rules.find(([, body]) => body.trim() === 'border: 1px solid;')[0];
+  for (const part of ['.solid', '.event', '.block', '.chip', '.toast']) assert.ok(lines.includes(part), part);
+  const chosen = rules.find(([, body]) => /forced-color-adjust: none; background: Highlight; color: HighlightText/.test(body))[0];
+  assert.ok(chosen.includes('.views [aria-pressed="true"]') && chosen.includes('.today b'));
+});

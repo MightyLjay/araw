@@ -16,6 +16,7 @@ Small rounds of checking and fixing, on the `improvements` branch. One line for 
 10. On a phone or in a narrow window, about 25 buttons and to-dos reached with the keyboard were hidden behind the bar at the bottom. The page now scrolls them above it. Tested by pressing Tab through all four sections at four sizes, and with a unit test.
 11. Undo was almost out of reach with a keyboard: it left after six seconds and sits at the end of the page. The message now waits while you are on it, Ctrl+Z works while it shows, and the keyboard goes back to where you were. Tested with unit tests, at desktop and phone size, and with 30 seconds of random clicking.
 12. With text set to 200% in the browser, a phone cut off the "Sample day" button and the word "Projects". The top bar now takes a second line, only for larger text. Tested at 200% on a phone and a desktop, and the bar is unchanged at 16 widths with normal text.
+13. In Windows' high-contrast mode, the main buttons, calendar events and the choice between Week and Month had no visible edge. They do now. Tested in a browser with that mode on, and with a unit test.
 
 ## Ideas for you to decide
 

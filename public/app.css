@@ -454,6 +454,15 @@ dialog p { margin-top: 10px; } dialog h3 { margin-top: 20px; font: 600 1.25rem/1
   .bar, .bar-actions { flex-wrap: wrap; row-gap: 10px; }
 }
 
+/* ---------- Windows' high contrast ---------- */
+/* Backgrounds and shadows are gone there, so what they showed gets a line, and what is chosen gets the system's own colour. */
+@media (forced-colors: active) {
+  .solid, .event, .block, .chip, .slot-hint, .kinds span, .swatch, .pop, .toast, .count, .asking { border: 1px solid; }
+  .sections a:not([aria-current]) > span, .tabs button:not([aria-pressed="true"]), .pick:not([aria-pressed="true"]) { border-color: Canvas; }
+  .views [aria-pressed="true"], .project-row[aria-pressed="true"], .kinds input:checked + span, .today b { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .project-row[aria-pressed="true"] * { color: inherit; }
+}
+
 /* ---------- smaller screens ---------- */
 @media (max-width: 1180px) {
   .desk { grid-template-columns: minmax(0, 1fr); }
