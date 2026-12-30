@@ -189,7 +189,7 @@ async function projects(c) {
     return reply({ connected: true, projects: await readRepos(c.env, c) });
   } catch (error) {
     console.error(`Projects: ${error.message}`);
-    throw error.code === 'key' ? new Problem(409, "GitHub doesn't accept Araw's key any more, so it needs a new one.") : new Problem(502, "GitHub can't be reached right now.");
+    throw new Problem(error.status ?? 502, error.says ?? "Your projects can't be read right now.");
   }
 }
 

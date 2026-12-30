@@ -3,9 +3,8 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { understood } from '../public/js/progress.js';
 import { readRepos } from '../server/github.js';
-import { joined, readProjects } from './projects.js';
+import { readProjects } from './projects.js';
 
 const root = fileURLToPath(new URL('../public/', import.meta.url));
 const port = Number(process.env.PORT) || 4173;
@@ -21,16 +20,16 @@ const types = {
   '.webmanifest': 'application/manifest+json',
 };
 
-/** With a GitHub key in .dev.vars, projects that aren't on this computer show up too. */
-let repos = { at: 0, list: [] };
+/** With a GitHub key in .dev.vars, projects that aren't on this computer show up too: { repos, problem } */
+let last = { at: 0 };
 async function onGitHub() {
   const GITHUB_KEY = (await readFile(new URL('../.dev.vars', import.meta.url), 'utf8').catch(() => '')).match(/^GITHUB_KEY="?([^"\r\n]+)/m)?.[1];
-  if (!GITHUB_KEY) return [];
-  if (Date.now() - repos.at > 120000) {
-    repos.at = Date.now();
-    repos.list = await readRepos({ GITHUB_KEY }).then((list) => list.map(understood), (error) => { console.error(error.message); return repos.list; });
+  if (!GITHUB_KEY) return {};
+  // Two pages that ask at the same time wait for the same answer. A new key is tried at once.
+  if (last.key !== GITHUB_KEY || Date.now() - last.at > 120000) {
+    last = { key: GITHUB_KEY, at: Date.now(), answer: readRepos({ GITHUB_KEY }).then((repos) => ({ repos }), (error) => { console.error(error.message); return { problem: error.says }; }) };
   }
-  return repos.list;
+  return last.answer;
 }
 
 /** Your project list is for this page only. Other sites open in the browser can't ask for it. */
@@ -41,9 +40,9 @@ createServer(async (req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     if (path === '/local/projects.json') {
       if (!isOurs(req)) { res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('Not allowed'); }
-      const projects = joined(...await Promise.all([readProjects(), onGitHub()]));
+      const [projects, github] = await Promise.all([readProjects(), onGitHub()]);
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'cross-origin-resource-policy': 'same-origin' });
-      return res.end(JSON.stringify({ projects }));
+      return res.end(JSON.stringify({ projects, ...github }));
     }
     if (path === '/api/me') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"server":false}'); }
     const file = normalize(join(root, path.endsWith('/') ? path + 'index.html' : path));

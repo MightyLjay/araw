@@ -14,15 +14,18 @@ const LIST = `{ viewer { repositories(first: ${REPOS}, ownerAffiliations: OWNER,
 } } } }
 fragment branch on Ref { name target { oid ... on Commit { committedDate messageHeadline } } }`;
 
+/** What went wrong, in words for the log and in words for the page. */
+const problem = (message, bad) => Object.assign(new Error(message), { status: bad ? 409 : 502, says: bad ? "GitHub doesn't accept Araw's key any more, so it needs a new one." : "GitHub can't be reached right now." });
+
 async function ask(env, url, query) {
   // A stand-in can be used on your own computer, and only there.
   const at = (url?.hostname === 'localhost' && env.PRETEND_GITHUB) || 'https://api.github.com/graphql';
   const response = await fetch(at, {
     method: 'POST', signal: AbortSignal.timeout(12000), body: JSON.stringify({ query }),
     headers: { authorization: `Bearer ${env.GITHUB_KEY}`, 'content-type': 'application/json', 'user-agent': 'araw' },
-  });
+  }).catch((error) => { throw problem(`GitHub didn't answer: ${error.message}`); });
   const answer = await response.json().catch(() => null);
-  if (!response.ok || !answer?.data) throw Object.assign(new Error(`GitHub answered ${response.status} ${answer?.message ?? answer?.errors?.[0]?.message ?? ''}`.trim()), response.status === 401 && { code: 'key' });
+  if (!response.ok || !answer?.data) throw problem(`GitHub answered ${response.status} ${answer?.message ?? answer?.errors?.[0]?.message ?? ''}`.trim(), response.status === 401);
   return answer.data;
 }
 

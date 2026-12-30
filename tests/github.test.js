@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { understood } from '../public/js/progress.js';
 import { readRepos } from '../server/github.js';
-import { joined, readProjects } from '../scripts/projects.js';
+import { joined } from '../public/js/projects.js';
+import { readProjects } from '../scripts/projects.js';
 import { DAY, setUp } from './stand-in.js';
 
 const now = Date.UTC(2026, 11, 30, 4);
@@ -95,13 +96,29 @@ for (const [bad, status, says] of [[401, 409, /new one/], [502, 502, /can't be r
 }
 
 test('a project on this computer and on GitHub is one boat', () => {
-  const here = [{ id: 'a1', name: 'My map', repo: 'Mika/Flood-Map', last: 5, state: 'waiting', question: 'Red?', steps: [{ text: 'new', done: true }], questions: [], file: 'PROGRESS.md', shown: true }, { id: 'b2', name: 'Notes', last: 9, state: 'quiet', shown: true }];
+  const here = [{ id: 'a1', name: 'My map', repo: 'Mika/Flood-Map', last: 5, state: 'waiting', claude: 'waiting', question: 'Red?', steps: [{ text: 'new', done: true }], questions: [], file: 'PROGRESS.md', shown: true }, { id: 'b2', name: 'Notes', last: 9, state: 'quiet', shown: true }];
   const repos = [{ id: 'gh-1', name: 'Flood map', repo: 'mika/flood-map', last: 7, state: 'quiet', steps: [], questions: [], url: 'https://github.com/mika/flood-map', shown: false }, { id: 'gh-2', name: 'Film', repo: 'mika/film', last: 8, state: 'waiting', shown: true }];
   const list = joined(here, repos);
   assert.deepEqual(list.map((p) => [p.id, p.name, p.state, p.last]), [['b2', 'Notes', 'quiet', 9], ['gh-2', 'Film', 'waiting', 8], ['gh-1', 'Flood map', 'waiting', 7]]);
   assert.deepEqual([list[2].steps[0].text, list[2].url, list[2].shown], ['new', 'https://github.com/mika/flood-map', true]);
   const [copy] = joined([{ id: 'c3', name: 'Copy', repo: 'mika/flood-map', last: 6, state: 'quiet', shown: true }, ...here.slice(0, 1)], repos.slice(0, 1));
   assert.deepEqual([copy.was, copy.state, copy.question, copy.steps.length], [['c3', 'a1'], 'waiting', 'Red?', 1], 'two copies are still one boat');
+});
+
+test('the flag, the questions and the steps come from the same, newer file', () => {
+  const step = (text) => [{ text, done: false }];
+  const local = { id: 'a1', repo: 'mika/map', last: 9, state: 'quiet', recap: '', steps: step('here'), questions: [], file: 'PROGRESS.md', written: 8, shown: true };
+  const online = { id: 'gh-1', name: 'Map', repo: 'mika/map', last: 5, state: 'waiting', recap: 'Going well.', steps: step('online'), questions: ['Which?'], file: 'PROGRESS.md', shown: true };
+  const both = (a, b) => { const [p] = joined([{ ...local, ...a }], [{ ...online, ...b }]); return [p.state, p.questions, p.steps[0].text]; };
+  assert.deepEqual(both(), ['quiet', [], 'here'], 'answered here, not pushed yet');
+  assert.deepEqual(both({ questions: ['New?'] }, { state: 'quiet', questions: [] }), ['waiting', ['New?'], 'here'], 'asked here, not pushed yet');
+  assert.deepEqual(both({}, { last: 12 }), ['waiting', ['Which?'], 'online'], 'pushed from somewhere else, not pulled yet');
+  assert.deepEqual(both({ file: undefined, steps: [] }), ['waiting', ['Which?'], 'online'], 'no file here');
+  assert.deepEqual(both({ claude: 'working' }, { last: 12 })[0], 'working');
+  assert.deepEqual(both({}, { last: 12, archived: true })[0], 'quiet');
+  const again = joined([{ ...local, last: 20, steps: step('newer') }], joined([{ ...local, last: 20 }], [online]));
+  assert.deepEqual([again.length, again[0].steps[0].text], [1, 'newer'], 'joining an old list again keeps the newer steps from here');
+  assert.equal(joined([local], [online])[0].recap, 'Going well.', 'an empty line here does not hide the one online');
 });
 
 test('reads the steps and the GitHub address from a folder', async (t) => {

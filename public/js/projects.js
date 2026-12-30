@@ -44,6 +44,28 @@ export function carried(notes, projects) {
   return changes;
 }
 
+/**
+ * One list from two places. A project that is on this computer and on GitHub is one boat: this
+ * computer knows what Claude is doing, GitHub knows the rest, and the steps come from the newer file.
+ */
+export function joined(here, repos) {
+  const known = new Map(repos.filter((r) => r.repo).map((r) => [r.repo.toLowerCase(), r]));
+  const onGitHub = (p) => known.get(p.repo?.toLowerCase());
+  const both = [...known.values()].map((r) => {
+    const copies = here.filter((p) => onGitHub(p) === r); // newest first
+    if (!copies.length) return r;
+    const p = copies.find((c) => c.claude === 'waiting') ?? copies.find((c) => c.claude === 'working') ?? copies[0];
+    const pushed = r.pushed ?? r.last; // kept apart, as an old list may be joined again
+    const { steps, questions, file } = copies.find((c) => c.file && !(r.file && pushed > c.written)) ?? r;
+    return {
+      ...r, ...p, id: r.id, name: r.name, was: copies.map((c) => c.id), last: Math.max(r.last, ...copies.map((c) => c.last)),
+      shown: r.shown || copies.some((c) => c.shown), recap: p.recap || r.recap, steps, questions, file, pushed,
+      state: p.claude ?? (questions.length && !r.archived ? 'waiting' : 'quiet'),
+    };
+  });
+  return [...here.filter((p) => !onGitHub(p)), ...both].sort((a, b) => b.last - a.last);
+}
+
 /** The line above the sea. */
 export function fleetHeadline(projects) {
   const waiting = projects.filter((p) => p.state === 'waiting');
@@ -115,7 +137,9 @@ export function createProjects(act) {
       if (late()) return;
       if (answer.status === 401) return leave();
       if (!answer.ok || !body?.projects) throw new Error(place === 'here' ? '' : body?.error ?? '');
-      mine = place === 'here' ? body.projects : body.projects.map(understood);
+      // On your own computer the two lists come apart. When GitHub can't be read, what it said before still counts.
+      mine = place === 'here' ? joined(body.projects, body.repos?.map(understood) ?? (body.problem ? mine.filter((p) => p.id.startsWith('gh-')) : [])) : body.projects.map(understood);
+      trouble = body.problem ?? '';
       const moves = carried(act.notes(), mine);
       if (Object.keys(moves).length) act.replace(moves);
       state = body.connected === false ? 'unset' : 'ready';
@@ -142,8 +166,8 @@ export function createProjects(act) {
   const about = (p) => [`Worked on ${ago(p.last)}`, p.changes > 0 && `${p.changes} ${p.changes === 1 ? 'file' : 'files'} not committed`].filter(Boolean).join(', ');
 
   const count = ({ done, total }) => `${done.length} of ${total} ${total === 1 ? 'step' : 'steps'} done`;
-  const asker = (p) => (p.question ? 'Claude asked' : 'Question for you');
-  const asks = (p) => (p.question ? [p.question] : p.questions ?? []);
+  const asks = (p) => (p.question && (p.claude === 'waiting' || !p.questions?.length) ? [p.question] : p.questions ?? []);
+  const asker = (p) => (asks(p)[0] === p.question ? 'Claude asked' : 'Question for you');
 
   function pick(id) { if (id !== picked) whole = null; picked = id; act.changed(); }
   function ways(p) {
@@ -281,6 +305,7 @@ export function createProjects(act) {
         !f.open.length && h('button', { type: 'button', class: ways(p).length ? 'text' : 'outline', 'data-key': 'plan-project', onclick: () => act.plan({ name: p.name, next: '' }) }, 'Find time for it'),
         h('button', { type: 'button', class: 'text quiet', 'data-key': 'hide-project', onclick: () => hide(p) }, 'Hide')),
       mode === 'mine' && state === 'old' && h('p', { class: 'meta' }, `This is the last list Araw read. ${trouble || "It can't reach your projects right now."}`),
+      mode === 'mine' && state === 'ready' && trouble && h('p', { class: 'meta' }, trouble),
     ]);
     if (drawn) for (const name of opened) box.querySelector(`[data-pile="${name}"]`)?.setAttribute('open', '');
   }

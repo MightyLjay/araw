@@ -152,7 +152,7 @@ async function homeOf(folders) {
 /** The steps in the project's own file, which may be newer than the ones on GitHub. */
 async function stepsIn(folder) {
   for (const file of ['PROGRESS.md', join('docs', 'PROGRESS.md'), 'TODO.md']) {
-    const found = await cached(join(folder, file), async () => readProgress(await readFile(join(folder, file), 'utf8'))).catch(() => null);
+    const found = await cached(join(folder, file), async ({ mtimeMs }) => ({ ...readProgress(await readFile(join(folder, file), 'utf8')), written: mtimeMs })).catch(() => null);
     if (found) return { ...found, file: file.replaceAll('\\', '/') };
   }
   return null;
@@ -203,33 +203,13 @@ export async function readProjects({ sessions: folders, logs: logFolder = join(h
       id: p.id, name: p.name, last: p.last,
       // One-off chats stay out of the way unless you pinned or named them.
       shown: p.pinned || (recent && (p.named || !p.scratch)),
-      state: waiting ? 'waiting' : working ? 'working' : 'quiet',
+      state: waiting ? 'waiting' : working ? 'working' : progress?.questions.length ? 'waiting' : 'quiet',
+      claude: waiting ? 'waiting' : working ? 'working' : undefined,
       question: speaks.question ?? '', recap: speaks.recap || progress?.recap || '',
-      repo, steps: progress?.steps ?? [], questions: progress?.questions ?? [], file: progress?.file,
+      repo, steps: progress?.steps ?? [], questions: progress?.questions ?? [], file: progress?.file, written: progress?.written,
       changes: p.scratch || !recent ? undefined : await git(newest.folder) ?? (repo && await git(folder)),
       open: `claude://claude.ai/epitaxy/${speaks.id}`,
     };
   }));
   return projects.sort((a, b) => b.last - a.last);
-}
-
-/**
- * One list from two places. A project that is on this computer and on GitHub is one boat: this
- * computer knows what Claude is doing and has the newest steps, and GitHub knows the rest.
- */
-export function joined(here, repos) {
-  const known = new Map(repos.map((r) => [r.repo.toLowerCase(), r]));
-  const onGitHub = (p) => known.get(p.repo?.toLowerCase());
-  const both = repos.map((r) => {
-    const copies = here.filter((p) => onGitHub(p) === r); // newest first
-    if (!copies.length) return r;
-    const p = copies.find((c) => c.state === 'waiting') ?? copies.find((c) => c.state === 'working') ?? copies[0];
-    const steps = copies.find((c) => c.file) ?? r;
-    return {
-      ...r, ...p, id: r.id, name: r.name, was: copies.map((c) => c.id), last: Math.max(r.last, ...copies.map((c) => c.last)),
-      shown: r.shown || copies.some((c) => c.shown), state: p.state === 'quiet' ? r.state : p.state,
-      steps: steps.steps, questions: steps.questions, file: steps.file,
-    };
-  });
-  return [...here.filter((p) => !onGitHub(p)), ...both].sort((a, b) => b.last - a.last);
 }
