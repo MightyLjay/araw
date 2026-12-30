@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>How Araw works</title>
+  <meta name="description" content="What Araw does, how the briefing, the sea, the sync and the quick add are built, and where your data goes.">
+  <meta name="theme-color" content="#0d1641">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/about.css">
+</head>
+<body class="about">
+  <a class="skip" href="#main">Skip to the content</a>
+  <header class="dawn">
+    <div class="bar">
+      <p class="wordmark"><a href="/">Araw</a></p>
+      <div class="bar-actions"><a class="ghost" href="https://github.com/MightyLjay/araw">See the code</a></div>
+    </div>
+    <h1 class="headline">How Araw works</h1>
+    <p class="summary">Araw answers one question: what should I do now? It reads your calendar, inbox, to-dos and projects, and writes the answer for the minute you're looking at.</p>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section>
+      <h2>The briefing</h2>
+      <div>
+        <p>Every sentence is worked out from rules, with no AI model behind it. That makes it instant, free to run, and the same every time. It knows that an answer due at 6:00 pm really has to go out before your 4:30 shift.</p>
+        <p>This is the same sample day at three moments:</p>
+        <ol class="moments">
+          <li class="morning"><b>7:40 am</b><strong>Data Structures starts in 1 hour 20 minutes.</strong><span>Prof. Villanueva needs your three thesis titles by 11:00 am.</span></li>
+          <li class="afternoon"><b>2:20 pm</b><strong>You're free until your shift at 4:30 pm.</strong><span>Internship Fair needs a yes to your Friday interview by 6:00 pm, so reply before your shift starts.</span></li>
+          <li class="evening"><b>6:30 pm</b><strong>You're on shift until 8:00 pm.</strong><span>Jun at Kanto Coffee needs a yes or no about Saturday by 8:00 pm.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <section>
+      <h2>The sea and sky</h2>
+      <div>
+        <p>The water, sun, moon, cloud and rain are one shader, a small program that runs on the graphics chip. For every pixel it follows a ray until it meets a wave. There is no 3D library.</p>
+        <p>The boats use the same wave formula as the water, so they rise and tilt with the swell under them. Slow devices draw fewer pixels, and it all holds still if you've asked for less motion.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Typing it the way you say it</h2>
+      <div>
+        <p>The box for new tasks understands days, times, lengths and deadlines. On a Tuesday morning at 7:40:</p>
+        <table>
+          <thead><tr><th scope="col">You type</th><th scope="col">Araw understands</th></tr></thead>
+          <tbody>
+            <tr><td>Call Lola Friday 7pm</td><td>Call Lola, Friday at 7:00 pm</td></tr>
+            <tr><td>Essay due Monday 5pm</td><td>Essay, to finish by Monday at 5:00 pm</td></tr>
+            <tr><td>Dentist in 2 hours</td><td>Dentist, today at 9:40 am</td></tr>
+            <tr><td>Shift 10-6am</td><td>Shift, today at 10:00 pm, for 8 hours</td></tr>
+            <tr><td>Thursday's quiz 1 hour</td><td>Thursday's quiz, for 1 hour</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Two devices, no lost changes</h2>
+      <div>
+        <p>Your day is saved as many small items instead of one big file. When your phone and laptop change different things, both changes are kept. When they change the same thing, the newest one wins, even if one clock is wrong or one device was offline for weeks.</p>
+        <p>The tests let several pretend devices save to the real server code, lose their connection, sleep and wake up on another day, and check that nothing disappears.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Where your data goes</h2>
+      <div>
+        <dl>
+          <div><dt>Your browser</dt><dd>Does nearly all the work, and keeps your day so it opens offline. It reads your calendar and mail straight from Google.</dd></div>
+          <div><dt>Araw's server</dt><dd>One small Cloudflare Worker with a database, on the free plan. It keeps your sign-in, your to-dos and an encrypted key to Google.</dd></div>
+          <div><dt>Google</dt><dd>Your calendar, and who wrote to you, when, and the subject. Araw can't open what an email says, send one or delete one.</dd></div>
+          <div><dt>GitHub</dt><dd>Your projects, read with a key that can only look.</dd></div>
+          <div><dt>Open-Meteo</dt><dd>The weather. It gets the name of your city, and its place to the nearest 11 km.</dd></div>
+        </dl>
+        <p>The sample day uses none of this. It is made up, and it stays in your browser.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>What it's made of</h2>
+      <div>
+        <p>Plain HTML, CSS and JavaScript, with no framework, no packages and no build step. The whole first visit is under 200 KB, fonts and 3D included. More than 100 automated tests check the briefing at every minute of the day, the planner, the sync and the sign-in.</p>
+        <p>The wave surface is adapted from <a href="https://reactbits.dev">GradientWaves</a> by React Bits. Weather data comes from <a href="https://open-meteo.com/">Open-Meteo.com</a>.</p>
+        <p class="ways"><a class="solid" href="/">Open the sample day</a><a class="outline" href="https://github.com/MightyLjay/araw">See the code on GitHub</a></p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

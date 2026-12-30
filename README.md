@@ -130,6 +130,7 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/sync.js` | Works out what changed here, and merges it with your other devices |
 | `public/js/account.js` | Talks to the server, when there is one |
 | `public/js/offline.js`, `public/sw.js` | Keep a copy of the page, so it opens without a connection |
+| `public/about.html` | The page about how Araw works. The tests check its claims |
 | `server/worker.js` | The server: sign-in, saving, and a daily clean-up |
 | `server/google.js` | The part of Google sign-in that needs a secret |
 | `server/github.js` | Asks GitHub for your projects |

@@ -47,8 +47,9 @@ createServer(async (req, res) => {
     if (path === '/api/me') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"server":false}'); }
     const file = normalize(join(root, path.endsWith('/') ? path + 'index.html' : path));
     if (!file.startsWith(normalize(root).replace(/[\\/]$/, '') + sep)) throw new Error('outside root');
-    const body = await readFile(file);
-    res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+    const page = extname(file) ? file : `${file}.html`; // "/about" is about.html, as it is online
+    const body = await readFile(page);
+    res.writeHead(200, { 'content-type': types[extname(page)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
     res.end(body);
   } catch {
     const body = await readFile(join(root, '404.html')).catch(() => 'Not found');

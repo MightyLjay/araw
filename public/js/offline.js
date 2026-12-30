@@ -7,6 +7,6 @@ export async function keepForLater() {
     if (navigator.serviceWorker.controller) return; // everything already passes through it
     const files = performance.getEntriesByType('resource').map((entry) => entry.name)
       .filter((name) => new URL(name).origin === location.origin && !/^\/(api|local)\//.test(new URL(name).pathname));
-    await (await caches.open('araw')).addAll([...new Set([new URL('./', location).href, ...files])]);
+    await (await caches.open('araw')).addAll([...new Set(['./', 'about', 'about.css'].map((name) => new URL(name, location).href).concat(files))]);
   } catch { /* the page still works, it just needs a connection to open */ }
 }

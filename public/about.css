@@ -1,0 +1,50 @@
+/* The page about how Araw works. It shares its colours, type and buttons with app.css. */
+
+/* A whole day of sky, from before dawn on the left to night on the right. */
+.dawn {
+  padding-bottom: clamp(36px, 6vw, 72px);
+  color: #fff;
+  background:
+    linear-gradient(90deg, #ff9f7d 6%, #ffd3a1 11%, #c3e4f7 20%, #a6daf6 38%, #cbe3ee 57%, #ffd08a 65%, #ff9a5c 69%, #e0687a 73%, #4b4488 79%, #1c2557) bottom / 100% 10px no-repeat,
+    linear-gradient(90deg, #0d1641, #192d7a 6%, #1a4aa0 11%, #0e56b3 22%, #0a55b5 38%, #1157b0 57%, #2a4a96 65%, #4a3a8c 69%, #2c2d74 74%, #101b50 80%, #080e2c);
+}
+.dawn :focus-visible { outline-color: #fff; }
+.dawn .wordmark a { color: inherit; text-decoration: none; }
+.dawn .headline { padding: clamp(32px, 6vw, 76px) var(--pad) 0; }
+.dawn .summary { padding-inline: var(--pad); max-width: calc(62ch + 2 * var(--pad)); }
+a.ghost, a.outline { display: inline-flex; align-items: center; text-decoration: none; }
+
+.about main { padding: 8px var(--pad) 72px; }
+.about main:focus { outline: none; }
+.about section { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 820px); gap: 12px clamp(28px, 5vw, 80px); padding: 40px 0; border-bottom: 1px solid var(--line); }
+.about section:last-child { border: 0; }
+.about h2 { font: 600 1.625rem/1.15 var(--display); letter-spacing: -.01em; text-wrap: balance; }
+.about section p { max-width: 66ch; text-wrap: pretty; }
+.about section p + p, .about .moments, .about table, .about dl { margin-top: 14px; }
+.about dl + p { margin-top: 22px; }
+.about main a:not(.solid, .outline) { color: var(--action); text-underline-offset: 3px; }
+
+.moments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.moments li { display: grid; align-content: start; gap: 8px; min-height: 230px; padding: 18px 18px 60px; border-radius: 10px; color: #fff; line-height: 1.4; }
+.moments b { font: 600 1.0625rem/1.2 var(--display); }
+.moments strong { font: 600 1.375rem/1.15 var(--display); text-wrap: balance; }
+/* The sky of that hour, over a strip of horizon and sea. */
+.moments .morning { background: linear-gradient(#ffd3a1, #1c5a86) bottom / 100% 42px no-repeat, linear-gradient(#1a4aa0, #3a62b0); }
+.moments .afternoon { background: linear-gradient(#b9dff2, #14578f) bottom / 100% 42px no-repeat, linear-gradient(#0c56b2, #2368bf); }
+.moments .evening { background: linear-gradient(#b85a78, #1b2758) bottom / 100% 42px no-repeat, linear-gradient(#17246a, #47336f); }
+
+.about table { width: 100%; border-collapse: collapse; }
+.about :is(th, td) { padding: 11px 16px 11px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.about th { color: var(--muted); font-weight: 400; } .about td:first-child { font-weight: 600; }
+.about dl > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 2px 20px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.about dt { font-weight: 600; } .about dd { max-width: 58ch; }
+.ways { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px !important; }
+
+@media (max-width: 900px) {
+  .about section { grid-template-columns: minmax(0, 1fr); padding: 30px 0; }
+}
+@media (max-width: 640px) {
+  .moments { grid-template-columns: minmax(0, 1fr); } .moments li { min-height: 0; }
+  .about dl > div { grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active) { .moments li { border: 1px solid; } }
