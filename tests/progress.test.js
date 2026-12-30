@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { howFar, readProgress } from '../public/js/progress.js';
+import { howFar, readProgress, stepKey } from '../public/js/progress.js';
 
 const file = `# Progress and open questions
 
@@ -64,4 +64,15 @@ test('odd files break nothing', () => {
   assert.equal(readProgress('- [x] a\r\n- [ ] b\r\n').steps.length, 2, 'files from Windows');
   assert.equal(readProgress('- [ ] x\n'.repeat(900)).steps.length, 400);
   assert.equal(readProgress(`- [ ] ${'x'.repeat(5000)}`).steps[0].text.length, 200);
+  const from = performance.now();
+  readProgress(`- [ ] ${'['.repeat(60000)}\n${'*a '.repeat(20000)}`);
+  assert.ok(performance.now() - from < 500, 'one endless line is not read to the end');
+});
+
+test('a step keeps its name on the calendar', () => {
+  const [a, b] = readProgress('- [ ] Draw the map\n- [ ] Draw the maps\n').steps;
+  assert.equal(stepKey('gh-1', a), stepKey('gh-1', { ...a, part: 'Moved', done: true }), 'also when it moves in the file');
+  assert.equal(new Set([stepKey('gh-1', a), stepKey('gh-1', b), stepKey('gh-2', a)]).size, 3);
+  assert.equal(stepKey('gh-1', { key: 'gh-1/x', text: 'Mine' }), 'gh-1/x');
+  assert.match(stepKey('gh-1', a), /^[^\s]{1,180}$/);
 });

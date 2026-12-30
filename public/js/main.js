@@ -11,6 +11,7 @@ import { createAccount, googlePass, signInPage } from './account.js';
 import * as google from './google.js';
 import { createMine } from './mine.js';
 import { keepForLater } from './offline.js';
+import { short as shorter } from './progress.js';
 import { createProjects } from './projects.js';
 import { createScene } from './scene.js';
 import { sky } from './sky.js';
@@ -88,6 +89,14 @@ function asOfToday(task, booked) {
   const at = booked.get(task.id);
   const missed = at && !at.allDay && at.date === today && at.end <= now;
   return { ...task, ...when, at: missed ? undefined : at, missed: missed ? at : undefined };
+}
+
+const timeOf = (e) => `${e.date === todayKey() ? '' : `${say(e.date, daysBetween(todayKey(), e.date) < 7 ? { weekday: 'short' } : { month: 'short', day: 'numeric' })} `}${e.allDay ? 'all day' : clock(e.start)}`;
+/** When each project step is on the calendar next. One that is over can be scheduled again. */
+function bookedSteps() {
+  const day = todayKey();
+  const ahead = all().filter((e) => e.task?.includes('/') && (e.allDay ? (e.last ?? e.date) >= day : e.date > day || (e.date === day && e.end > now)));
+  return Object.fromEntries(ahead.sort((a, b) => b.date.localeCompare(a.date) || (b.start ?? 0) - (a.start ?? 0)).map((e) => [e.task, timeOf(e)]));
 }
 
 function today() {
@@ -501,7 +510,7 @@ function drawTasks(day) {
   const spot = (t) => { // when it is happening, or was meant to
     if (slipped(t)) return { late: true, text: `Missed ${clock(plan[t.id])}` };
     if (plan[t.id] != null) return { text: clock(plan[t.id]) };
-    if (t.at) return { text: `${t.at.date === todayKey() ? '' : `${say(t.at.date, daysBetween(todayKey(), t.at.date) < 7 ? { weekday: 'short' } : { month: 'short', day: 'numeric' })} `}${t.at.allDay ? 'all day' : clock(t.at.start)}`.trim() };
+    if (t.at) return { text: timeOf(t.at) };
     return t.missed && !done[t.id] ? { late: true, text: `Missed ${clock(t.missed.start)}` } : null;
   };
 
@@ -956,7 +965,11 @@ const projects = createProjects({
   note(id, fields) { change((s) => { s.projects[id] = { ...s.projects[id], ...fields }; }); paintSky(now); },
   forget(id) { change((s) => { delete s.projects[id]; }); paintSky(now); },
   replace(changes) { change((s) => { for (const [id, value] of Object.entries(changes)) { if (value) s.projects[id] = value; else delete s.projects[id]; } }); },
-  plan: ({ name, next }) => edit({ title: next ? `${name}: ${next}` : `Work on ${name}`, kind: 'focus', ...freeSpot({ minutes: 60 }, todayKey()) }, true),
+  booked: bookedSteps,
+  plan({ name, next, task }) {
+    const title = next ? `${name}: ${shorter(next, 70)}` : `Work on ${name}`;
+    edit({ title, kind: 'focus', task, note: title.endsWith('…') ? next : undefined, ...freeSpot({ minutes: 60 }, todayKey()) }, true);
+  },
   changed: () => { render(); if (view === 'projects') paintSky(now); },
 });
 

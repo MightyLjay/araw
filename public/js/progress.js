@@ -8,9 +8,9 @@ const ASKS = /^(?:(?:open|my|your)\s+)?questions?\b/i;
 const LATER = /^(?:later|some ?day|ideas?|backlog|nice to have|not built|not now|to improve|improvements?|follow[- ]?ups?|out of scope)\b/i;
 const NOW = /^(?:doing|now|where we are|where it stands|status|in progress|current)\b/i;
 const ANSWERED = /^(?:~~|(?:none|nothing|answered)\b)/i;
-const MOST = { steps: 400, questions: 8 };
+const MOST = { steps: 400, questions: 8, line: 1000 };
 
-const short = (text, most) => (text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text);
+export const short = (text, most) => (text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text);
 /** Markdown down to its words. */
 const plain = (text, most = 200) => short(text
   .replace(/<!--.*?-->/g, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -29,7 +29,8 @@ export function readProgress(text) {
   let above = []; // the headings this line is under: [level, words]
   let fence = false;
   let stop = false; // the first paragraph has ended
-  for (const line of String(text ?? '').split(/\r?\n/)) {
+  for (const long of String(text ?? '').split(/\r?\n/)) {
+    const line = long.slice(0, MOST.line); // reading one endless line would take seconds
     if (/^\s*(```|~~~)/.test(line)) { fence = !fence; continue; }
     if (fence) continue;
     const heading = line.match(/^(#{1,6})\s+(.*?)\s*#*$/);
@@ -70,4 +71,12 @@ export function howFar(steps, own = []) {
   const open = all.filter((s) => !s.done).sort((a, b) => turn(a) - turn(b));
   const done = all.filter((s) => s.done);
   return { total: all.length, open, done, later: steps.filter((s) => s.later && !s.done), share: all.length ? done.length / all.length : null };
+}
+
+/** What a step is called on the calendar, so Araw knows it already has a time. A step from a file goes by its words. */
+export function stepKey(project, step) {
+  if (step.key) return step.key;
+  let n = 0;
+  for (const c of step.text) n = (Math.imul(n, 31) + c.codePointAt(0)) >>> 0;
+  return `${project}/step-${n.toString(36)}`;
 }

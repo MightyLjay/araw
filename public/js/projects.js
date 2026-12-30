@@ -3,7 +3,7 @@
 // project is waiting for you. They come from GitHub, or from this computer when Araw runs on it.
 import { arrange, boatIcon, chooseSails } from './boats.js';
 import { $, fill, h } from './dom.js';
-import { howFar } from './progress.js';
+import { howFar, stepKey } from './progress.js';
 
 const KEPT = 'araw.projects.v1';
 const HOUR = 36e5;
@@ -54,7 +54,8 @@ export function fleetHeadline(projects) {
 }
 
 /**
- * act: open(anchor, title, when, lines, actions), plan(project), notes() for what you saved about
+ * act: open(anchor, title, when, lines, actions), plan(project), booked() for the times steps have on
+ * the calendar as { key: "Thu 2:00 pm" }, notes() for what you saved about
  * your projects, note(id, fields), forget(id), replace(changes) as carried() returns them, toast(message, undo), changed(), signIn(), and
  * where(): "here" on your own computer, "in" or "out" with Araw's server, or "unknown" when offline
  */
@@ -212,9 +213,11 @@ export function createProjects(act) {
 
   const isOwn = (step) => Boolean(step.key);
   /** One step. Yours can be ticked here. The ones from the project's own file are ticked in that file. */
-  function stepRow(p, step, i, open) {
+  function stepRow(p, step, i, open, times = {}) {
+    const at = times[stepKey(p.id, step)];
     const words = h('span', {}, h('span', { class: 'task-title' }, step.text), step.part && open && far(p).open.some((s) => s.part !== step.part) && h('span', { class: 'meta' }, step.part));
-    const time = open && h('button', { type: 'button', class: 'text', 'data-key': `plan-step-${i}`, 'aria-label': `Schedule ${step.text}`, onclick: () => act.plan({ name: p.name, next: step.text }) }, 'Schedule');
+    const time = open && (at ? h('span', { class: 'at' }, h('span', { class: 'sr' }, 'On your calendar: '), at)
+      : h('button', { type: 'button', class: 'text', 'data-key': `plan-step-${i}`, 'aria-label': `Schedule ${step.text}`, onclick: () => act.plan({ name: p.name, next: step.text, task: stepKey(p.id, step) }) }, 'Schedule'));
     if (!isOwn(step)) return h('li', { class: `task step${step.done ? ' done' : ''}` }, h('div', { class: 'fixed' }, h('span', { class: 'mark', 'aria-hidden': 'true' }), words), time);
     return h('li', { class: `task step${step.done ? ' done' : ''}` },
       h('label', {}, h('input', { type: 'checkbox', checked: step.done, 'data-key': step.key, onchange: (e) => act.note(step.key, { done: e.currentTarget.checked }) }), words),
@@ -231,7 +234,7 @@ export function createProjects(act) {
     act.note(`${p.id}/${crypto.randomUUID()}`, { text, done: false, made: Date.now() });
   }
 
-  function tracker(p, f, stripes) {
+  function tracker(p, f, stripes, times) {
     const shownSteps = whole === p.id ? f.open : f.open.filter((s, i) => i < FIRST || isOwn(s));
     const more = f.open.length - shownSteps.length;
     const colours = stripes.map((c, i) => `${c} ${(i / 6) * 100}% ${((i + 1) / 6) * 100}%`).join(',');
@@ -240,7 +243,7 @@ export function createProjects(act) {
       h('h4', { id: 'tracker-title' }, !f.total ? 'Steps' : f.open.length ? count(f) : `All ${f.total} ${f.total === 1 ? 'step' : 'steps'} done`),
       // The bar is this boat's own sail, unrolled as far as the project has come.
       f.total > 0 && h('div', { class: 'voyage', role: 'progressbar', 'aria-labelledby': 'tracker-title', 'aria-valuemin': 0, 'aria-valuemax': f.total, 'aria-valuenow': f.done.length }, h('i', { style: `width:${f.share * 100}%;background-image:linear-gradient(90deg,${colours});background-size:${f.share ? 100 / f.share : 100}% 100%` })),
-      shownSteps.length > 0 && h('ul', { class: 'steps' }, shownSteps.map((s, i) => stepRow(p, s, i, true))),
+      shownSteps.length > 0 && h('ul', { class: 'steps' }, shownSteps.map((s, i) => stepRow(p, s, i, true, times))),
       more > 0 && h('button', { type: 'button', class: 'text', 'data-key': 'more-steps', onclick: () => { whole = p.id; act.changed(); } }, `Show ${more} more`),
       h('form', { class: 'field', autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); add(p, e.currentTarget.elements.step.value.trim()); } },
         h('label', { for: 'project-step' }, f.total ? 'Add a step of your own' : 'Break it into steps and the sail goes up as you finish them'),
@@ -256,6 +259,8 @@ export function createProjects(act) {
     box.hidden = !p;
     if (!p) return;
     const f = far(p);
+    const booked = act.booked();
+    const times = Object.fromEntries(f.open.map((s) => stepKey(p.id, s)).filter((key) => booked[key]).map((key) => [key, booked[key]]));
     // Someone may be typing in here while the list refreshes.
     if (box.contains(document.activeElement) && document.activeElement.matches('[type="text"]') && document.activeElement.value && box.dataset.id === p.id) return;
     const opened = box.dataset.id === p.id ? [...box.querySelectorAll('[data-pile][open]')].map((d) => d.dataset.pile) : [];
@@ -265,11 +270,11 @@ export function createProjects(act) {
       if (!href) return h('button', { type: 'button', ...look, onclick: run }, label);
       return h('a', { ...look, href, ...(/^http/.test(href) && { target: '_blank', rel: 'noopener' }) }, label);
     };
-    const drawn = fill(box, [mode, state, trouble, p.id, p.name, p.state, about(p), asks(p), p.recap, p.change, p.open, p.url, p.site, f, whole === p.id], () => [
+    const drawn = fill(box, [mode, state, trouble, p.id, p.name, p.state, about(p), asks(p), p.recap, p.change, p.open, p.url, p.site, f, times, whole === p.id], () => [
       h('div', { class: 'project-head' }, boatIcon(sails.get(p.id), f.share), h('div', {}, h('h3', {}, p.name), h('p', { class: 'meta' }, [status(p), about(p)].filter(Boolean).join('. ')))),
       asks(p).length > 0 && h('div', { class: `asking${p.state === 'waiting' ? ' flagged-box' : ''}` }, h('p', { class: 'meta' }, asks(p).length > 1 ? `${asks(p).length} questions for you` : asker(p)),
         asks(p).length > 1 ? h('ul', {}, asks(p).map((q) => h('li', {}, q))) : h('p', {}, h('strong', {}, asks(p)[0]))),
-      tracker(p, f, sails.get(p.id)),
+      tracker(p, f, sails.get(p.id), times),
       (p.recap || p.change?.text) && h('div', { class: 'stands' }, h('p', { class: 'meta' }, 'Where it stands'), p.recap && h('p', {}, p.recap),
         p.change?.text && h('p', p.recap ? { class: 'meta' } : {}, `Latest change${p.change.branch ? ` on ${p.change.branch}` : ''}: ${p.change.text}`)),
       h('div', { class: 'project-actions' }, ways(p).map(go),
