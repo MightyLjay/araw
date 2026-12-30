@@ -36,6 +36,7 @@
   <link rel="modulepreload" href="js/mine.js">
   <link rel="modulepreload" href="js/offline.js">
   <link rel="modulepreload" href="js/parse.js">
+  <link rel="modulepreload" href="js/reading.js">
   <link rel="modulepreload" href="js/planner.js">
   <link rel="modulepreload" href="js/projects.js">
   <link rel="modulepreload" href="js/progress.js">
@@ -94,6 +95,7 @@
         </svg>
         <div class="now-line" id="now-line" aria-hidden="true"></div>
         <div class="events" id="events"></div>
+        <div class="event soon" id="soon" aria-hidden="true" hidden><span></span></div>
         <div class="sun" id="sun" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="360" aria-valuemax="1380">
           <span class="disc"></span>
           <span class="sun-label"><b id="sun-time"></b><span id="hint">Drag the sun through the day</span></span>
@@ -141,6 +143,8 @@
               <input id="add-text" type="text" maxlength="120" placeholder="Call Lola Friday 7pm" aria-describedby="add-error">
               <button type="submit" class="outline">Add</button>
             </div>
+            <p id="add-reading" class="reading" aria-hidden="true" hidden></p>
+            <p id="add-heard" class="sr" role="status"></p>
             <p id="add-error" class="error" role="alert"></p>
           </form>
           <button type="button" class="text" id="save-plan" hidden>Put the plan on my calendar</button>

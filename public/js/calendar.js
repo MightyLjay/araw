@@ -41,6 +41,7 @@ export function createCalendar(act) {
   let view = 'week';
   let cursor = null;
   let first = DAY_START; // the hour the columns start at
+  let expected = null; // what is being typed into the to-do box, if it has a time
 
   const shown = () => (view === 'week' ? daysFrom(weekStart(cursor, FIRST), 7) : monthDays(cursor, FIRST));
 
@@ -75,6 +76,22 @@ export function createCalendar(act) {
       sun.hidden = now < first;
       sun.style.top = `${((now - first) / (END - first)) * 100}%`;
       sun.classList.toggle('moon', now < state.light(today).sunrise || now >= state.light(today).sunset);
+    }
+    drawExpected();
+  }
+
+  /** Where the words in the to-do box would land: a dashed block in the week, or a marked day in the month. */
+  function drawExpected() {
+    for (const el of root.querySelectorAll('.expected')) el.remove();
+    for (const el of root.querySelectorAll('.marked')) el.classList.remove('marked');
+    if (!expected) return;
+    for (const el of root.querySelectorAll('[data-date], .pick')) {
+      const day = el.dataset.date ?? el.dataset.key.slice(5);
+      const [part] = onDay([expected], day);
+      if (!part && !allDayOn([expected], day).length) continue;
+      if (!part || !el.matches('.column')) { el.classList.add('marked'); continue; }
+      const top = Math.max(part.start, first);
+      if (part.end > top) el.append(h('div', { class: 'slot-hint expected', 'aria-hidden': 'true', style: `top:${((top - first) / (END - first)) * 100}%;height:${((part.end - top) / (END - first)) * 100}%` }, expected.title));
     }
   }
 
@@ -353,6 +370,7 @@ export function createCalendar(act) {
 
   return {
     draw, go,
+    expect(slot) { if (expected || slot) { expected = slot; drawExpected(); } },
     get cursor() { return cursor ?? state?.today; },
     get days() { return shown(); },
     /** Starts carrying a task or an email towards the calendar. */

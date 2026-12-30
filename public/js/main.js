@@ -7,6 +7,7 @@ import { createEditor } from './editor.js';
 import { allDayOn, applied, onDay } from './events.js';
 import { findSlot, overlapping, planDay, planned } from './planner.js';
 import { asTask, parse } from './parse.js';
+import { reading } from './reading.js';
 import { createAccount, googlePass, signInPage } from './account.js';
 import * as google from './google.js';
 import { createMine } from './mine.js';
@@ -426,6 +427,7 @@ function render() {
   drawInbox(day);
   drawNotice();
   calendar.draw({ blind: day.blind, mode, today: todayKey(), now, version, events: all(), slots: planned(day.tasks, saved.plan), done: saved.done, light });
+  if ($('add-text').value) drawReading();
 }
 
 const hello = (b) => `${b.greeting}${source.person ? `, ${source.person}` : ''}. It's ${say(todayKey(), { weekday: 'long' })}.`;
@@ -548,7 +550,7 @@ function drawTasks(day) {
 const EXAMPLES = ['Call Lola Friday 7pm', 'Essay due Monday 5pm', 'Gym tomorrow 6am', 'Buy load 10 min'];
 /** What to do when there is nothing to do: each example goes in the box, ready to change. */
 const emptyList = () => h('li', { class: 'empty try' }, h('p', {}, 'Nothing to do yet. Type it the way you would say it:'),
-  h('div', { class: 'examples' }, EXAMPLES.map((text) => h('button', { type: 'button', class: 'example', onclick: () => { const box = $('add-text'); box.value = text; box.focus(); box.select(); } }, text))));
+  h('div', { class: 'examples' }, EXAMPLES.map((text) => h('button', { type: 'button', class: 'example', onclick: () => { const box = $('add-text'); box.value = text; box.focus(); box.select(); drawReading(); } }, text))));
 
 /** A to-do turned into a box, to change what it says. Its time and deadline stay as they are. */
 function renameRow(task) {
@@ -931,6 +933,29 @@ function drawHours() {
 
 /* ---------- adding things ---------- */
 
+let heard = 0;
+/** Shows what the box understands so far, under it and as a dashed block where it would land. */
+function drawReading() {
+  const input = $('add-text');
+  const found = input.getAttribute('aria-invalid') === 'true' ? null : reading(input.value, { now, today: todayKey(), events: all() });
+  const { kind, title, when, slot, clash, problem } = found ?? {};
+  const line = $('add-reading');
+  const tall = line.offsetHeight;
+  line.hidden = !found;
+  line.className = `reading${kind === 'event' ? ' event-to-be' : problem ? ' unread' : ''}`;
+  fill(line, [title, when, clash, problem], () => (problem ? [problem] : [h('strong', {}, title), when && when[0].toUpperCase() + when.slice(1), clash && [', ', h('em', {}, clash)]].flat()));
+  if (line.offsetHeight > tall && document.activeElement === input) line.scrollIntoView({ block: 'nearest' }); // often just below the edge
+  const here = slot && !slot.allDay && slot.date === todayKey() && slot.start < DAY_END && slot.end > DAY_START;
+  $('soon').hidden = !here;
+  if (here) { $('soon').style.cssText = place(slot); $('soon').firstChild.textContent = title; }
+  calendar.expect(slot ?? null);
+  // Read out once you pause, not at every letter.
+  clearTimeout(heard);
+  const told = found ? problem ?? `${title}, ${when}${clash ? `, ${clash}` : ''}` : '';
+  if (!told) $('add-heard').textContent = '';
+  else heard = setTimeout(() => { if ($('add-heard').textContent !== told) $('add-heard').textContent = told; }, 900);
+}
+
 async function add(e) {
   e.preventDefault();
   const input = $('add-text');
@@ -938,7 +963,7 @@ async function add(e) {
   if (!input.value.trim()) { say(''); return input.focus(); } // a second click on Add isn't a mistake
   const { error, ...found } = parse(input.value, now, todayKey());
   say(error ?? '');
-  if (error) return input.focus();
+  if (error) { drawReading(); return input.focus(); }
 
   const { type, ...fields } = found;
   const id = `own-${crypto.randomUUID()}`; // two devices can add something at the same moment
@@ -946,6 +971,7 @@ async function add(e) {
   const clash = type === 'event' && !fields.allDay && overlapping(fields, onDay(all(), fields.date));
   change((s) => { s.tasks.push({ id, made: Date.now(), custom: true, ...asTask(found) }); });
   input.value = '';
+  drawReading();
   point(id);
   if (type === 'task') return toast(`Added “${fields.title}”, ${fields.dueDate ? `due ${nearName(fields.dueDate, todayKey())}${byWhen(fields)}` : shortDuration(fields.minutes)}`, undo);
 
@@ -1122,6 +1148,7 @@ $('new-event').addEventListener('click', () => {
   edit({ minutes: 60, ...freeSpot({ minutes: 60 }, calendar.cursor > day ? calendar.cursor : day) }, true);
 });
 $('add').addEventListener('submit', add);
+$('add-text').addEventListener('input', () => { $('add-error').textContent = ''; $('add-text').removeAttribute('aria-invalid'); drawReading(); });
 $('calendar-notice').lastChild.addEventListener('click', () => (mine.status === 'on' && mine.canWrite ? sendWaiting() : mine.connect()));
 // Araw can be open in two tabs. Each takes in what the other saves, so neither undoes it.
 addEventListener('storage', (e) => {

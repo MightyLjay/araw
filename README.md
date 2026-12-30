@@ -118,6 +118,7 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/dates.js` | Days, weeks and months |
 | `public/js/planner.js` | Finds free time and fits tasks into it |
 | `public/js/parse.js` | Reads what you type into quick add |
+| `public/js/reading.js` | Shows what quick add understood while you type |
 | `public/js/sky.js` | Sky colours, and where the sun and moon sit |
 | `public/js/mine.js` | Puts your own day together |
 | `public/js/weather.js` | Live weather, and where the rain cloud goes |

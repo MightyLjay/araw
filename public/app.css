@@ -246,6 +246,8 @@ a.solid { display: inline-flex; align-items: center; text-decoration: none; }
 .event:hover, .event.current { height: calc(var(--block) + 10px); }
 .event.past { background: color-mix(in srgb, var(--fill) 58%, #8796bb); }
 .class { --fill: var(--class); } .work { --fill: var(--work); } .personal { --fill: var(--personal); } .focus { --fill: var(--focus); }
+/* Where the words in the box would land, before they are added. */
+.soon { z-index: 1; border: 2px dashed #12204a; border-bottom: 0; background: rgb(255 255 255 / .9); color: #12204a; pointer-events: none; transition: left .2s, width .2s; }
 @container (max-width: 34px) { .event span { display: none; } }
 @container (max-width: 52px) { .slot span { display: none; } }
 
@@ -281,6 +283,12 @@ a.solid { display: inline-flex; align-items: center; text-decoration: none; }
 .field input::placeholder { color: var(--muted); opacity: 1; }
 .field input[aria-invalid="true"] { border-color: var(--late); }
 .error { color: var(--late); } .error:not(:empty) { margin-top: 6px; }
+/* What the box understood so far: a circle for a to-do, a block for something on the calendar. */
+.reading { position: relative; margin-top: 8px; scroll-margin-bottom: 12px; padding-left: 28px; line-height: 1.35; color: var(--muted); }
+.reading::before { content: ''; position: absolute; left: 3px; top: 2px; width: 16px; height: 16px; border: 2px solid var(--muted); border-radius: 50%; }
+.reading.event-to-be::before { border: 0; border-radius: 4px; background: var(--focus); box-shadow: 0 0 0 1px rgb(18 32 74 / .4); }
+.reading.unread { padding-left: 0; } .reading.unread::before { display: none; }
+.reading strong { display: block; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; } .reading em { color: var(--late); font-style: normal; }
 
 .task { user-select: none; -webkit-user-select: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }
 .task label { flex: 1; display: flex; gap: 14px; padding: 12px 0; cursor: pointer; min-width: 0; line-height: 1.35; }
@@ -388,6 +396,7 @@ a.text { display: inline-flex; align-items: center; }
 .day-sun.moon::before { background: #eef2ff; box-shadow: inset -4px -2px 0 0 #b9c5ea, 0 0 0 2px #12204a, 0 0 12px 3px rgb(200 215 255 / .6); }
 
 .slot-hint { position: absolute; inset-inline: 0; padding: 4px 7px; border: 2px dashed #12204a; border-radius: 7px; background: rgb(255 255 255 / .82); color: #12204a; font-size: .8438rem; font-weight: 600; line-height: 1.2; overflow: hidden; pointer-events: none; }
+.expected { z-index: 2; min-height: 22px; padding-block: 1px; } .marked { outline: 2px dashed var(--action); outline-offset: -2px; border-radius: 10px; }
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-top: 12px; padding: 10px 10px 10px 14px; border-radius: 10px; background: var(--flash); }
 .notice p { flex: 1 1 260px; } .notice[hidden] { display: none; }
 
