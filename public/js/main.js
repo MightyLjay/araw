@@ -427,9 +427,11 @@ function render() {
   calendar.draw({ blind: day.blind, mode, today: todayKey(), now, version, events: all(), slots: planned(day.tasks, saved.plan), done: saved.done, light });
 }
 
+const hello = (b) => `${b.greeting}${source.person ? `, ${source.person}` : ''}. It's ${say(todayKey(), { weekday: 'long' })}.`;
+
 function drawBriefing(day) {
   const b = briefing(day);
-  $('greeting').textContent = `${b.greeting}${source.person ? `, ${source.person}` : ''}. It's ${say(todayKey(), { weekday: 'long' })}.`;
+  $('greeting').textContent = hello(b);
   fill($('headline'), b.headline, () => words(b.headline, 'headline'));
   fill($('summary'), b.sentences, () => b.sentences.flatMap((s, i) => [...words(s, `s${i}`), ' ']));
   const sun = $('sun');
@@ -439,23 +441,29 @@ function drawBriefing(day) {
 
 /**
  * Makes the briefing as tall as its longest version of the day, so the timeline
- * underneath stays still while the sun is being dragged.
+ * underneath stays still while the sun is being dragged. Measuring a whole day takes a while on a
+ * phone, so it only happens on Today, and only when the words or the width are new.
  */
+let held = '';
 function holdHeight() {
+  if (view !== 'today') return; // opening Today comes back here
   const day = today();
   const versions = new Map();
   const times = [now];
   for (let t = DAY_START; t <= DAY_END; t += 5) times.push(t);
   for (const t of times) {
     const b = briefing({ ...day, now: t });
-    const summary = b.sentences.map(plain).join(' ');
-    versions.set(plain(b.headline) + summary, [plain(b.headline), summary]);
+    const version = [hello(b), plain(b.headline), b.sentences.map(plain).join(' ')];
+    versions.set(version.join('\n'), version);
   }
-  const probes = [...versions.values()].map(([headline, summary]) => h('div', { class: 'briefing probe' },
-    h('p', { class: 'greeting' }, 'Good morning'), h('p', { class: 'headline' }, headline), h('p', { class: 'summary' }, summary)));
+  const key = JSON.stringify([size?.width, document.fonts.status, [...versions.keys()].sort()]);
+  if (key === held) return;
+  held = key;
+  const probes = [...versions.values()].map(([greeting, headline, summary]) => h('div', { class: 'briefing probe' },
+    h('p', { class: 'greeting' }, greeting), h('p', { class: 'headline' }, headline), h('p', { class: 'summary' }, summary)));
   const holder = h('div', { class: 'probes', 'aria-hidden': 'true' }, probes);
   $('sky').append(holder);
-  const tallest = Math.max(...probes.map((p) => p.offsetHeight));
+  const tallest = Math.ceil(Math.max(...probes.map((p) => p.getBoundingClientRect().height)));
   holder.remove();
   $('briefing').style.minHeight = `${tallest}px`;
 }

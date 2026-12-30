@@ -21,6 +21,7 @@ Small rounds of checking and fixing, on the `improvements` branch. One line for 
 15. Flipping quickly between sections could freeze the sea, so the boats stayed on the Today page. The live site has this too. Tested by making it happen on purpose, before and after the fix, and with a unit test.
 16. If what the browser saved was partly broken, the whole page stopped opening. It now opens with the parts that are fine, and a broken copy can't delete what is saved online. Tested with eight kinds of broken data in every saved item, and with a unit test.
 17. Read all of today's changes again and fixed two slips in them: "Gym Sat morning" lost its day, and Ctrl+Z could trip when the browser fills in a form. Tested with unit tests and random phrases.
+18. Switching sections did a lot of measuring that only Today needs. Projects now opens in 49 ms instead of 78, and Today in 38 instead of 54. On narrow phones the timeline also moved while dragging the sun, when "Good afternoon" took two lines. It stays still now. Tested side by side with the old version, and by moving the sun through the day at three sizes. There is no unit test, as it needs a real page to measure.
 
 ## Ideas for you to decide
 
