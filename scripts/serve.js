@@ -14,6 +14,9 @@ const types = {
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webmanifest': 'application/manifest+json',
 };
 
 /** Your project list is for this page only. Other sites open in the browser can't ask for it. */
@@ -35,7 +38,8 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
     res.end(body);
   } catch {
-    res.writeHead(404, { 'content-type': 'text/plain' });
-    res.end('Not found');
+    const body = await readFile(join(root, '404.html')).catch(() => 'Not found');
+    res.writeHead(404, { 'content-type': types['.html'] });
+    res.end(body);
   }
 }).listen(port, '127.0.0.1', () => console.log(`Araw is running at http://localhost:${port}`));

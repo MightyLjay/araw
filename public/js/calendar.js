@@ -88,7 +88,7 @@ export function createCalendar(act) {
     const long = minutes >= 60 && !draft;
     return h('button', {
       type: 'button', 'data-key': `${draft ? 'draft' : 'block'}-${e.id}-${d}`, 'data-id': draft ? null : e.id,
-      class: `block ${draft ? `draft${state.done[e.id] ? ' done' : ''}` : looks(e, d)}${minutes < 60 ? ' short' : minutes < 80 ? ' snug' : ''}${e.whole?.locked ? ' locked' : ''}`,
+      class: `block ${draft ? `draft${state.done[e.id] ? ' done' : ''}` : looks(e, d)}${minutes < 60 ? ' short' : minutes < 80 ? ' snug' : minutes < 110 ? ' mid' : ''}${e.whole?.locked ? ' locked' : ''}`,
       style: `top:${top};height:${height};left:${(lane / count) * 100}%;width:${100 / count}%`,
       onclick: draft ? (click) => act.openSlot(e, click.currentTarget) : open(e),
     }, h('strong', {}, e.title), long && ' ', long && h('span', {}, clock(e.start)),

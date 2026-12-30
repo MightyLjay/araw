@@ -4,14 +4,14 @@ What this round of checking and improving covers. The live site stays on `main`;
 
 ## Doing
 
-- [ ] Small phones, tablets and the jump while the page loads
 - [ ] What a full code review finds
-- [ ] Edit a to-do, and examples when the list is empty
-- [ ] Install it on a phone, open it offline, a preview card when the link is shared
 - [ ] Every test again, on desktop and phone sizes
 
 ## Done
 
+- [x] Install it on a phone, open it offline, a preview card when the link is shared
+- [x] Edit a to-do, and examples when the list is empty
+- [x] Small phones, tablets and the jump while the page loads
 - [x] Weather for where the visitor is, not always Manila
 - [x] Typed to-dos: "Gym 6am" at night, short day names, noon, "in 2 days"
 ## To improve

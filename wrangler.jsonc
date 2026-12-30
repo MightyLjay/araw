@@ -5,7 +5,8 @@
   "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  "assets": { "directory": "./public", "binding": "ASSETS" },
+  // With a 404 page, opening /api/google/start in the browser would get that page. The server has to be asked first.
+  "assets": { "directory": "./public", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
   "d1_databases": [{ "binding": "DB", "database_name": "araw", "database_id": "f6c71b0c-9973-48fa-bb93-ded214d60531", "migrations_dir": "migrations" }],
   "triggers": { "crons": ["0 19 * * *"] }
 }

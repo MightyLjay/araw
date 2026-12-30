@@ -118,7 +118,7 @@ body:is([data-view='calendar'], [data-view='inbox']) .stars { inset: 0; }
 body:is([data-view='today'], [data-view='inbox']) .desk { grid-template-columns: minmax(0, 1fr); }
 body[data-view='inbox'] .side { grid-template-columns: minmax(0, 860px); }
 /* On Today the list sits beside the box you add to. */
-body[data-view='today'] .side { grid-template-columns: minmax(0, 1fr); }
+body:is([data-view='today'], [data-view='calendar']) .side { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) {
   body[data-view='today'] .todo { display: grid; grid-template-columns: minmax(300px, 390px) minmax(0, 760px); grid-template-rows: repeat(4, auto) 1fr; gap: 0 clamp(32px, 5vw, 80px); align-items: start; }
   body[data-view='today'] .todo > * { grid-column: 1; }
@@ -128,6 +128,8 @@ body[data-view='today'] .drag-hint { display: none; }
 .drag-hint { margin-top: 14px; }
 #tasks:not(:has(.task)) + .drag-hint, #emails:not(:has(.email)) + .drag-hint { display: none; }
 main:focus { outline: none; }
+/* Nothing is shown until it has been measured, so the page doesn't jump while it loads. */
+body[data-view]:not([data-ready]) :is(.briefing, .band, main) { visibility: hidden; }
 
 .briefing { position: relative; padding: clamp(20px, 3.4vh, 40px) var(--pad) 12px; max-width: calc(860px + 2 * var(--pad)); }
 .probes { position: absolute; inset: 0 0 auto; height: 0; overflow: hidden; visibility: hidden; }
@@ -142,7 +144,7 @@ body[data-view='projects'] { --arc: 128px; --sea: clamp(270px, calc(100svh - 395
 body[data-view='projects'] .track { visibility: hidden; }
 body[data-view='projects'] .band { cursor: default; }
 body[data-view='projects'] .headline { font-size: clamp(2rem, 3.6vw, 2.875rem); margin: 0 0 10px; }
-.boats { position: absolute; inset: auto 0 0; height: var(--sea); }
+.boats { position: absolute; isolation: isolate; inset: auto 0 0; height: var(--sea); } /* a layer of its own, so no boat floats over the menu */
 body:not([data-view='projects']) .boats { visibility: hidden; }
 .boats li { position: absolute; width: 0; height: 0; }
 .boat { position: absolute; bottom: -6px; left: var(--left); width: var(--w); height: var(--h); padding: 0; }
@@ -250,13 +252,25 @@ a.solid { display: inline-flex; align-items: center; text-decoration: none; }
 
 .task { user-select: none; -webkit-user-select: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }
 .task label { flex: 1; display: flex; gap: 14px; padding: 12px 0; cursor: pointer; min-width: 0; line-height: 1.35; }
-.task input { appearance: none; flex: none; width: 26px; height: 26px; margin: 0; border: 2px solid var(--muted); border-radius: 50%; cursor: pointer; }
-.task input:hover { border-color: var(--action); }
-.task input:checked { border-color: #b98500; background: var(--sun) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2312204a' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 12.5l3.8 3.8 7.4-8.4'/%3E%3C/svg%3E") center / 100%; }
+.task [type="checkbox"] { appearance: none; flex: none; width: 26px; height: 26px; margin: 0; border: 2px solid var(--muted); border-radius: 50%; cursor: pointer; }
+.task [type="checkbox"]:hover { border-color: var(--action); }
+.task [type="checkbox"]:checked { border-color: #b98500; background: var(--sun) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2312204a' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 12.5l3.8 3.8 7.4-8.4'/%3E%3C/svg%3E") center / 100%; }
 .task-title { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .done .task-title { text-decoration: line-through; color: var(--muted); font-weight: 400; }
 .task-side { display: grid; justify-items: end; } .task-actions { display: flex; column-gap: 8px; } .task-actions .text { padding-right: 0; }
 .task-side .at:not(:only-child):has(+ .task-actions > *) { padding-top: 10px; }
+/* Where the list is narrow, the buttons go under the title instead of squeezing it. */
+#tasks { container-type: inline-size; }
+@container (max-width: 480px) {
+  .task:has(.task-actions > :nth-child(2)) { flex-wrap: wrap; row-gap: 0; }
+  .task:has(.task-actions > :nth-child(2)) label { flex-basis: 100%; padding-bottom: 0; }
+  .task:has(.task-actions > :nth-child(2)) .task-side { flex: 1; display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; min-height: 44px; padding-left: 40px; }
+  .task:has(.task-actions > :nth-child(2)) .task-side .at { padding: 0; }
+  .task:has(.task-actions > :nth-child(2)) .task-actions { column-gap: 18px; margin-right: auto; } .task:has(.task-actions > :nth-child(2)) .task-actions .text { padding-left: 0; }
+}
+.rename { flex: 1; display: flex; align-items: center; gap: 8px; padding: 9px 0; } .rename .text { padding-inline: 4px; }
+.try { max-width: 560px; } .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.empty .example { min-height: 44px; margin: 0; padding: 8px 14px; border: 1px solid var(--muted); border-radius: 10px; background: var(--field); color: var(--ink); } .example:hover { border-color: var(--action); }
 .at { font: 600 1.0625rem/1 var(--display); white-space: nowrap; }
 .slipped { color: var(--late); }
 
@@ -319,6 +333,7 @@ a.text { display: inline-flex; align-items: center; }
 .block strong { font-weight: 600; overflow: hidden; overflow-wrap: break-word; }
 .block span { flex: none; font-size: .8125rem; white-space: nowrap; }
 .block.short { padding-block: 0; justify-content: center; line-height: 1.05; } .block.short strong, .block.snug strong { white-space: nowrap; text-overflow: ellipsis; }
+.block.mid strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .block:hover, .block:focus-visible { z-index: 2; }
 .block.past, .chip.past { background: color-mix(in srgb, var(--fill) 62%, #a9b4cf); }
 .block.current { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #12204a; z-index: 1; }
@@ -408,14 +423,18 @@ dialog p { margin-top: 10px; } dialog h3 { margin-top: 20px; font: 600 1.25rem/1
 #google-button { margin-top: 12px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
 .noscript { padding: 20px var(--pad); }
+.lost { min-height: 100svh; padding: 28px var(--pad) calc(var(--band) + 30px); display: grid; grid-template-rows: 1fr auto auto 1.4fr; justify-items: start; }
+.lost .headline { margin-bottom: 0; } .lost .summary { margin: 14px 0 0; } .lost .solid { margin-top: 28px; align-self: start; } .lost .solid { background: #fff; color: #12204a; }
 
 /* ---------- smaller screens ---------- */
 @media (max-width: 1180px) {
   .desk { grid-template-columns: minmax(0, 1fr); }
   .calendar { position: static; }
-  .side { grid-template-columns: 1fr 1fr; gap: 40px clamp(28px, 4vw, 56px); align-items: start; }
 }
-@media (max-width: 1000px) { .sections a { padding-inline: 9px; } }
+@media (max-width: 1000px) {
+  .sections a { padding-inline: 9px; }
+  .high { width: 100%; margin: 0; }
+}
 @media (max-width: 860px) {
   .projects { grid-template-columns: minmax(0, 1fr); padding-top: 24px; }
   .project { order: -1; }
@@ -436,7 +455,6 @@ dialog p { margin-top: 10px; } dialog h3 { margin-top: 20px; font: 600 1.25rem/1
   .boat-label { font-size: .8438rem; padding-inline: 8px; }
   :root { --arc: 124px; --sea: 88px; --block: 36px; --size: 44px; }
   .desk { padding-top: 20px; gap: 40px; }
-  .side { grid-template-columns: minmax(0, 1fr); }
   .calendar-bar h2 { flex: 1; } .calendar-bar .solid { margin-left: auto; }
   .calendar-bar .turn { flex: 1 0 auto; }
   .tabs { column-gap: 13px; }
@@ -454,6 +472,16 @@ dialog p { margin-top: 10px; } dialog h3 { margin-top: 20px; font: 600 1.25rem/1
   .briefing { padding-top: 24px; }
   .ghost { padding-inline: 13px; }
   .rain { height: 60px; }
+}
+@media (max-width: 359px) {
+  .bar { gap: 8px; }
+  .wordmark { font-size: 1.5rem; }
+  .bar-actions { gap: 8px; }
+  .bar .ghost { padding-inline: 9px; font-size: .9375rem; }
+  .sun-label { padding-inline: 9px; font-size: .9375rem; }
+  .hours span { font-size: .8438rem; }
+  .tabs { column-gap: 10px; }
+  .tabs button { font-size: .8906rem; }
 }
 @media (hover: none) { .drag-hint { display: none; } }
 @media (prefers-reduced-motion: reduce) {

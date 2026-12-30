@@ -10,6 +10,7 @@ import { asTask, parse } from './parse.js';
 import { createAccount, googlePass, signInPage } from './account.js';
 import * as google from './google.js';
 import { createMine } from './mine.js';
+import { keepForLater } from './offline.js';
 import { createProjects } from './projects.js';
 import { createScene } from './scene.js';
 import { sky } from './sky.js';
@@ -69,6 +70,7 @@ const VIEWS = { today: 'Today', calendar: 'Calendar', inbox: 'Inbox', projects: 
 const viewIn = (hash) => (hash.slice(1) in VIEWS ? hash.slice(1) : null);
 let view = viewIn(location.hash) ?? 'today'; // one section at a time, so the page stays calm
 const openEmails = new Set();
+let renaming = null; // the to-do being edited, and what has been typed so far: { id, text }
 
 /* ---------- small helpers ---------- */
 
@@ -80,8 +82,8 @@ const stale = () => { everything = null; version++; };
 /** A task with its deadline and its place on the calendar, as they stand today. */
 function asOfToday(task, booked) {
   const today = todayKey();
-  const { dueDate } = task;
-  const when = !dueDate ? {} : dueDate <= today ? { due: 1439 } : { dueDay: nearName(dueDate, today), rank: daysBetween(today, dueDate) };
+  const { dueDate, dueTime } = task;
+  const when = !dueDate ? {} : dueDate <= today ? { due: (dueDate === today && dueTime) || 1439 } : { dueDay: nearName(dueDate, today), rank: daysBetween(today, dueDate) };
   const at = booked.get(task.id);
   const missed = at && !at.allDay && at.date === today && at.end <= now;
   return { ...task, ...when, at: missed ? undefined : at, missed: missed ? at : undefined };
@@ -474,7 +476,8 @@ const unplan = (id) => change((s) => { delete s.plan[id]; });
 
 const dueText = (item) => (item.dueDate < todayKey() ? `was due ${nearName(item.dueDate, todayKey())}` : item.due != null
   ? item.due >= 23 * 60 ? 'due tonight' : `${item.due <= now ? 'was due' : 'due'} ${clock(item.due)}`
-  : item.dueDay ? `due ${item.dueDay}` : null);
+  : item.dueDay ? `due ${item.dueDay}${byWhen(item)}` : null);
+const byWhen = ({ dueTime }) => (dueTime == null || dueTime >= 23 * 60 ? '' : `, ${clock(dueTime)}`);
 /** A task with a time of its own shows that instead of a deadline. */
 const deadline = (task) => (task.wish && (task.at || task.missed) ? null : dueText(task));
 
@@ -495,9 +498,11 @@ function drawTasks(day) {
     return t.missed && !done[t.id] ? { late: true, text: `Missed ${clock(t.missed.start)}` } : null;
   };
 
-  fill($('tasks'), list.map((t) => [t.id, t.title, !!done[t.id], spot(t), deadline(t)]), () => list.map((t) => {
+  const open = tasks.some((t) => !done[t.id]);
+  fill($('tasks'), [renaming?.id, list.map((t) => [t.id, t.title, !!done[t.id], spot(t), deadline(t)])], () => (list.length ? list.map((t) => {
     const isDone = !!done[t.id];
     const at = spot(t);
+    if (renaming?.id === t.id) return renameRow(t);
     return h('li', { class: isDone ? 'task done' : 'task', 'data-row': `task-${t.id}`, onpointerdown: (e) => { if (!isDone && !e.target.closest('button, input')) calendar.carry(asEvent(t), e); } },
       h('label', {},
         h('input', { type: 'checkbox', checked: isDone, 'data-key': `check-${t.id}`, onchange: (e) => tick(t, e.target.checked) }),
@@ -507,16 +512,47 @@ function drawTasks(day) {
         at && h('span', { class: at.late ? 'at slipped' : 'at' }, at.text),
         h('span', { class: 'task-actions' },
           !isDone && (!at || at.late) && h('button', { type: 'button', class: 'text', 'data-key': `find-${t.id}`, 'aria-label': `Schedule ${t.title}`, onclick: () => suggest(t) }, 'Schedule'),
+          t.custom && !isDone && h('button', { type: 'button', class: 'text quiet', 'data-key': `rename-${t.id}`, 'aria-label': `Edit ${t.title}`, onclick: () => { renaming = { id: t.id, text: t.title }; render(); $('rename').select(); } }, 'Edit'),
           t.custom && h('button', { type: 'button', class: 'text quiet', 'data-key': `delete-${t.id}`, 'aria-label': `Delete ${t.title}`, onclick: () => removeTask(t) }, 'Delete'))));
-  }));
+  }) : [emptyList()]));
 
   const drafts = tasks.some((t) => plan[t.id] != null && !done[t.id] && !slipped(t));
   const anyLoose = tasks.some((t) => !done[t.id] && !t.at && (plan[t.id] == null || slipped(t)) && findSlot(t, events, planned(tasks, plan).filter((s) => s.id !== t.id), now) != null);
   const button = $('plan-day');
+  button.hidden = !open && !drafts;
   button.dataset.mode = drafts && !anyLoose ? 'clear' : 'plan';
   button.className = button.dataset.mode === 'clear' ? 'outline' : 'solid';
   button.textContent = button.dataset.mode === 'clear' ? 'Clear the plan' : 'Plan my tasks';
   $('save-plan').hidden = !drafts;
+}
+
+const EXAMPLES = ['Call Lola Friday 7pm', 'Essay due Monday 5pm', 'Gym tomorrow 6am', 'Buy load 10 min'];
+/** What to do when there is nothing to do: each example goes in the box, ready to change. */
+const emptyList = () => h('li', { class: 'empty try' }, h('p', {}, 'Nothing to do yet. Type it the way you would say it:'),
+  h('div', { class: 'examples' }, EXAMPLES.map((text) => h('button', { type: 'button', class: 'example', onclick: () => { const box = $('add-text'); box.value = text; box.focus(); box.select(); } }, text))));
+
+/** A to-do turned into a box, to change what it says. Its time and deadline stay as they are. */
+function renameRow(task) {
+  const stop = () => { renaming = null; render(); document.querySelector(`[data-key="rename-${CSS.escape(task.id)}"]`)?.focus(); };
+  return h('li', { class: 'task', 'data-row': `task-${task.id}` },
+    h('form', { class: 'field rename', autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); const title = $('rename').value.trim(); stop(); if (title && title !== task.title) rename(task, title); } },
+      h('label', { for: 'rename', class: 'sr' }, 'Change this to-do'),
+      h('input', { id: 'rename', type: 'text', maxlength: 80, value: renaming.text, 'data-key': 'rename', oninput: (e) => { renaming.text = e.target.value; }, onkeydown: (e) => { if (e.key === 'Escape') { e.preventDefault(); stop(); } } }),
+      h('button', { type: 'submit', class: 'outline', 'data-key': 'rename-save' }, 'Save'),
+      h('button', { type: 'button', class: 'text quiet', 'data-key': 'rename-stop', onclick: stop }, 'Cancel')));
+}
+async function rename(task, title) {
+  const event = today().tasks.find((t) => t.id === task.id)?.at;
+  const undo = undoable();
+  const say = (text) => change((s) => { s.tasks = s.tasks.map((t) => (t.id === task.id ? { ...t, title: text, phrase: undefined } : t)); });
+  say(title);
+  // Its place on the calendar carries the same name, unless you gave that one a name of its own.
+  if (event?.google && !event.locked && event.title === task.title) {
+    const { problem } = await saveEvent(event, { title });
+    return toast(problem || `Changed to “${title}”`, () => { say(task.title); if (!problem) tell(mine.change({ ...event, title }, { title: task.title })); });
+  }
+  if (event && !event.google && event.title === task.title) await saveEvent(event, { title });
+  toast(`Changed to “${title}”`, undo);
 }
 
 function tick(task, isDone) {
@@ -874,7 +910,7 @@ async function add(e) {
   change((s) => { s.tasks.push({ id, made: Date.now(), custom: true, ...asTask(found) }); });
   input.value = '';
   point(id);
-  if (type === 'task') return toast(`Added “${fields.title}”, ${fields.dueDate ? `due ${nearName(fields.dueDate, todayKey())}` : shortDuration(fields.minutes)}`, undo);
+  if (type === 'task') return toast(`Added “${fields.title}”, ${fields.dueDate ? `due ${nearName(fields.dueDate, todayKey())}${byWhen(fields)}` : shortDuration(fields.minutes)}`, undo);
 
   const { event } = await saveEvent(null, { ...fields, kind: 'focus', task: id });
   if (!calendar.days.includes(fields.date)) calendar.go(fields.date);
@@ -972,6 +1008,7 @@ function drawSettings() {
 function show(next) {
   stopPlaying();
   hideToast();
+  renaming = null;
   mode = next;
   store.setSetting('mode', mode);
   saved = store.load(mode, todayKey());
@@ -1017,6 +1054,8 @@ drawHours();
 drawSettings();
 render();
 sunrise();
+document.body.dataset.ready = ''; // everything has its place now, so nothing jumps
+keepForLater();
 if (mode === 'mine') { mine.refresh(); projects.refresh(); }
 if (cameBack) {
   account.check().then(() => toast(cameBack === 'done' && account.state === 'in' ? "You're signed in, and your day is saved online" : {
