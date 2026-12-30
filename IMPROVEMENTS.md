@@ -19,6 +19,7 @@ Small rounds of checking and fixing, on the `improvements` branch. One line for 
 13. In Windows' high-contrast mode, the main buttons, calendar events and the choice between Week and Month had no visible edge. They do now. Tested in a browser with that mode on, and with a unit test.
 14. The to-do box now understands "in 2 hours", "tomorrow morning", "this afternoon" and "at 7 in the morning". "Call at 7 tomorrow morning" landed at 7 pm, and "shift 10-6am" landed on yesterday. Tested with unit tests, 400,000 random phrases, and by typing them on the page.
 15. Flipping quickly between sections could freeze the sea, so the boats stayed on the Today page. The live site has this too. Tested by making it happen on purpose, before and after the fix, and with a unit test.
+16. If what the browser saved was partly broken, the whole page stopped opening. It now opens with the parts that are fine, and a broken copy can't delete what is saved online. Tested with eight kinds of broken data in every saved item, and with a unit test.
 
 ## Ideas for you to decide
 

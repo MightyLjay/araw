@@ -109,7 +109,7 @@ export function createProjects(act) {
   }
   const far = (p) => howFar(p.steps ?? [], own(p));
 
-  function kept() { try { return JSON.parse(localStorage.getItem(KEPT)) ?? []; } catch { return []; } }
+  function kept() { try { return JSON.parse(localStorage.getItem(KEPT)).filter((p) => p?.id && p.name); } catch { return []; } } // nothing kept, or nothing usable
 
   /** Private projects don't stay behind in a browser that is signed out. */
   function leave() {

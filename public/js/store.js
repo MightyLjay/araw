@@ -9,10 +9,12 @@ const SETTINGS = 'araw.settings.v1';
 const SYNC = 'araw.sync.v1';
 const empty = () => ({ done: {}, answered: {}, plan: {}, tasks: [], events: [], changed: {}, projects: {} });
 
+const isMap = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
 function read(key) {
   try {
     const value = JSON.parse(localStorage.getItem(key));
-    return value && typeof value === 'object' ? value : null;
+    return isMap(value) ? value : null;
   } catch {
     return null;
   }
@@ -24,6 +26,17 @@ function write(key, value) {
     // Private windows can refuse storage. The page still works until it is closed.
   }
 }
+
+/** A saved day with a part missing or broken still opens, with the parts that are fine. */
+function mended(kept) {
+  const state = { ...kept };
+  for (const [part, none] of Object.entries(empty())) {
+    if (!Array.isArray(none)) state[part] = isMap(kept?.[part]) ? kept[part] : none;
+    else state[part] = Array.isArray(kept?.[part]) ? kept[part].filter((x) => x?.id != null && typeof x.title === 'string') : none;
+  }
+  return state;
+}
+const isBroken = (kept) => Object.entries(empty()).some(([part, none]) => kept[part] !== undefined && (Array.isArray(none) ? !Array.isArray(kept[part]) : !isMap(kept[part])));
 
 /** False in a private window that refuses storage. */
 export function works() {
@@ -39,11 +52,12 @@ export function newDay(state, date) {
 
 /** `date` is today on your own day. On the sample day it is the Tuesday the week is built around. */
 export function load(mode, date) {
-  const state = { ...empty(), ...read(KEYS[mode]) };
+  const state = mended(read(KEYS[mode]));
   return mode === 'mine' ? newDay(state, date) : rebase(state, date);
 }
 export const save = (mode, state) => write(KEYS[mode], state);
-export const has = (mode) => read(KEYS[mode]) !== null;
+/** A broken day doesn't count, or what is missing from it would look deleted and disappear online too. */
+export const has = (mode) => { const kept = read(KEYS[mode]); return kept !== null && !isBroken(kept); };
 
 export function clear(mode) {
   try {

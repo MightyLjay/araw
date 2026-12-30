@@ -152,3 +152,19 @@ test('a deletion that arrives months late still reaches a device in daily use', 
   }
   assert.deepEqual([laptop.tasks, phone.tasks], [['b'], ['b']]);
 });
+
+test('a broken saved day still opens, and never deletes what is online', (t) => {
+  const kept = new Map();
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) }, configurable: true, writable: true });
+  t.after(() => (before ? Object.defineProperty(globalThis, 'localStorage', before) : delete globalThis.localStorage));
+  const task = { id: 't1', title: 'Gym' };
+  const open = (value) => { kept.set('araw.mine.v1', typeof value === 'string' ? value : JSON.stringify(value)); return store.load('mine', '2026-12-31'); };
+
+  const half = open({ date: '2026-12-31', tasks: [task, null, { title: 5 }], events: 5, projects: [1] });
+  assert.deepEqual([half.tasks, half.events, half.projects, half.done], [[task], [], {}, {}], 'what is fine is kept');
+  assert.equal(store.has('mine'), false, 'so the copy online is read again in full');
+  for (const junk of ['{', 'null', '[]', '12', '"x"']) assert.deepEqual([open(junk).tasks, store.has('mine')], [[], false], junk);
+  open({ date: '2026-12-31', tasks: [task], events: [] });
+  assert.equal(store.has('mine'), true, 'an older day without every part is fine');
+});
