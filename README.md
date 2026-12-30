@@ -49,7 +49,7 @@ Press **Sample day**, then **Open my day**. No account is needed for:
 Projects come from GitHub, so they show up on every device you sign in on. Each repository you own is a boat, and forks are left out.
 
 - **Steps come from the project's `PROGRESS.md`.** A line like `- [x] Sign-in works` is a step that is done, and `- [ ] Dark mode` is one to go. Araw reads the branch you worked on last, and looks for `docs/PROGRESS.md` or `TODO.md` when there is no `PROGRESS.md`.
-- **Some headings mean something.** Open boxes under *Questions for you* raise the red flag. Steps under *Later*, *Ideas* or *To improve* are listed but don't count against the project. The first paragraph under *Doing* or *Where we are* says where it stands.
+- **Some headings mean something.** Open boxes under *Questions for you*, or a plain list there, raise the red flag. Steps under *Later*, *Ideas* or *To improve* are listed but don't count against the project until they are done. The first paragraph under *Doing* or *Where we are* says where it stands.
 - **No such file?** Type the steps in Araw. They are saved with your to-dos, and nothing is ever written to GitHub.
 - **Only you can see them.** The server asks GitHub with a key that can look and nothing else, and doesn't keep the answer. The last list stays in your browser so it opens offline, and signing out removes it.
 

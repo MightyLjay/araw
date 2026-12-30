@@ -76,3 +76,27 @@ test('a step keeps its name on the calendar', () => {
   assert.equal(stepKey('gh-1', { key: 'gh-1/x', text: 'Mine' }), 'gh-1/x');
   assert.match(stepKey('gh-1', a), /^[^\s]{1,180}$/);
 });
+
+test('a step can go on for more than one line', () => {
+  const { steps, recap } = readProgress('## Doing\n\n- [ ] Colour the rivers by water level and\n  check the legend on a phone\n- [x] Draw\nthe map\n\nNot part of a step.\n');
+  assert.deepEqual(steps.map((s) => s.text), ['Colour the rivers by water level and check the legend on a phone', 'Draw the map']);
+  assert.equal(recap, 'Not part of a step.');
+  assert.deepEqual(readProgress('## Questions for you\n- [ ] Blue or\n  green?\n- [ ] Big?\n').questions, ['Blue or green?', 'Big?']);
+  assert.equal(readProgress('## Doing\n- Map\n  - colours\n  - legend\n').recap, '', 'a list is not a paragraph');
+});
+
+test('a list that says there are no questions has none', () => {
+  for (const none of ['_None right now_', '**None.**', '(none)', 'N/A', 'No open questions.', 'Nothing yet', '~~Blue?~~']) assert.deepEqual(readProgress(`## Questions for you\n- ${none}\n`).questions, [], none);
+  assert.deepEqual(readProgress('## Questions for you\n- No dark mode in the first version, right?\n').questions, ['No dark mode in the first version, right?']);
+});
+
+test('sections can be numbered, or all have one #', () => {
+  const { steps, questions } = readProgress('# Map\n- [x] a\n# 2. Questions for you\n- [ ] Which?\n# Later\n- [ ] b\n');
+  assert.deepEqual([questions, steps.map((s) => Boolean(s.later))], [['Which?'], [false, true]]);
+  assert.deepEqual(readProgress('# Ideas\n- [ ] a\n').steps.map((s) => s.later), [undefined], 'the title of the file is not a section');
+});
+
+test('an idea that got done is counted', () => {
+  const { total, done, later } = howFar(readProgress('## Improvements\n- [x] a\n- [x] b\n- [ ] c\n').steps);
+  assert.deepEqual([total, done.length, later.length], [2, 2, 1]);
+});
