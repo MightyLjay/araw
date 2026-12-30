@@ -17,6 +17,7 @@ Small rounds of checking and fixing, on the `improvements` branch. One line for 
 11. Undo was almost out of reach with a keyboard: it left after six seconds and sits at the end of the page. The message now waits while you are on it, Ctrl+Z works while it shows, and the keyboard goes back to where you were. Tested with unit tests, at desktop and phone size, and with 30 seconds of random clicking.
 12. With text set to 200% in the browser, a phone cut off the "Sample day" button and the word "Projects". The top bar now takes a second line, only for larger text. Tested at 200% on a phone and a desktop, and the bar is unchanged at 16 widths with normal text.
 13. In Windows' high-contrast mode, the main buttons, calendar events and the choice between Week and Month had no visible edge. They do now. Tested in a browser with that mode on, and with a unit test.
+14. The to-do box now understands "in 2 hours", "tomorrow morning", "this afternoon" and "at 7 in the morning". "Call at 7 tomorrow morning" landed at 7 pm, and "shift 10-6am" landed on yesterday. Tested with unit tests, 400,000 random phrases, and by typing them on the page.
 
 ## Ideas for you to decide
 

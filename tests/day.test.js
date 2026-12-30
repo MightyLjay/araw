@@ -90,6 +90,42 @@ test('quick add tells events from tasks', () => {
   assert.ok(p('7pm').error);
 });
 
+test('quick add understands "in 2 hours"', () => {
+  const on = (text, now = at(9, 2)) => { const r = parse(text, now, '2026-12-29'); return [r.title, r.date ?? r.dueDate, r.start, r.minutes ?? r.end - r.start]; };
+  assert.deepEqual(on('meeting in 2 hours'), ['Meeting', '2026-12-29', at(11), 30]);
+  assert.deepEqual(on('take out laundry in 45 min'), ['Take out laundry', '2026-12-29', at(9, 45), 30]);
+  assert.deepEqual(on('call Ana in half an hour for 10 min'), ['Call Ana', '2026-12-29', at(9, 30), 10]);
+  assert.deepEqual(on('bus in an hour and a half'), ['Bus', '2026-12-29', at(10, 30), 30]);
+  assert.deepEqual(on('bus in 1 hour 15 min'), ['Bus', '2026-12-29', at(10, 15), 30]);
+  assert.deepEqual(on('call home in 2 hours', at(23)), ['Call home', '2026-12-30', at(1), 30], 'past midnight');
+  assert.deepEqual(on('study 2 hours'), ['Study', undefined, undefined, 120], 'how long, not when');
+  assert.deepEqual(on('trip in 3 days'), ['Trip', '2027-01-01', undefined, 30]);
+});
+
+test('quick add puts a night shift on the night to come', () => {
+  const on = (text, now) => { const r = parse(text, now, '2026-12-29'); return [r.title, r.date, r.start, r.end]; };
+  assert.deepEqual(on('shift 10-6am', at(12)), ['Shift', '2026-12-29', at(22), at(30)]);
+  assert.deepEqual(on('shift Friday 10 to 6am', at(12)), ['Shift', '2027-01-01', at(22), at(30)]);
+  assert.deepEqual(on('shift 10pm-6am', at(12)), ['Shift', '2026-12-29', at(22), at(30)]);
+  assert.match(parse('nap at noon for 30 hours', at(9), '2026-12-29').error, /longer than a day/);
+});
+
+test('quick add understands mornings, afternoons and nights', () => {
+  const on = (text, now = at(9)) => { const r = parse(text, now, '2026-12-29'); return [r.title, r.date ?? r.dueDate, r.start ?? r.dueTime]; };
+  assert.deepEqual(on('call at 7 tomorrow morning'), ['Call', '2026-12-30', at(7)]);
+  assert.deepEqual(on('call tomorrow morning at 7'), ['Call', '2026-12-30', at(7)]);
+  assert.deepEqual(on('gym tomorrow at 6 in the morning'), ['Gym', '2026-12-30', at(6)]);
+  assert.deepEqual(on('review Friday afternoon at 3'), ['Review', '2027-01-01', at(15)]);
+  assert.deepEqual(on('movie Friday night at 9'), ['Movie', '2027-01-01', at(21)]);
+  assert.deepEqual(on('run 5k tomorrow morning'), ['Run 5k', '2026-12-30', at(12)], 'before noon');
+  assert.deepEqual(on('pay bill this afternoon'), ['Pay bill', '2026-12-29', at(18)]);
+  assert.deepEqual(on('laundry Saturday night'), ['Laundry', '2027-01-02', undefined]);
+  assert.deepEqual(on('gym tomorrow morning 6am'), ['Gym', '2026-12-30', at(6)]);
+  assert.deepEqual(on('morning run tomorrow'), ['Morning run', '2026-12-30', undefined], 'part of its name');
+  assert.deepEqual(on('buy Good Morning towels'), ['Buy Good Morning towels', undefined, undefined]);
+  assert.deepEqual(on("write about this morning's talk"), ["Write about this morning's talk", undefined, undefined]);
+});
+
 test('quick add understands days', () => {
   const on = (text, now = at(12)) => { const r = parse(text, now, '2026-12-29'); return [r.title, r.date ?? r.dueDate, r.start]; };
   assert.deepEqual(on('Lunch tomorrow 12pm'), ['Lunch', '2026-12-30', at(12)]);

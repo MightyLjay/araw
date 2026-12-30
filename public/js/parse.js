@@ -21,6 +21,10 @@ const TWELVE = new RegExp(`${LEAD}\\b(\\d{1,2})(?::([0-5]\\d))?\\s*(am|pm)\\b`, 
 const TWENTYFOUR = new RegExp(`${LEAD}\\b([01]?\\d|2[0-3]):([0-5]\\d)\\b`, 'i');
 const BARE = /\b(at)\s+(\d{1,2})\b(?![\d:/%]|\s*[-–]?\s*eleven\b|[-–]\w)|\b(by|before)\s+(\d{1,2})(?=\s*(?:$|[,.]))/i; // 7-Eleven is a shop
 const EVENING = /\b(tonight|evening|dinner|drinks|party|movie|concert)\b/i;
+// "in 2 hours" is when it starts, and "2 hours" is how long it takes.
+const FROM_NOW = /\bin\s+(?:(half) an? hour|(an) hour( and a half)?|(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)(?:\s*(?:and\s+)?(\d{1,2})\s*(?:minutes?|mins?|m))?|(\d{1,3})\s*(?:minutes?|mins?))\b/i;
+// "tomorrow morning", "Friday night", "this afternoon", "at 7 in the morning". A "morning run" is just a run.
+const PART = /\b((?:to(?:day|morrow)|(?:sun|mon|tues|wednes|thurs|fri|satur)day|sun|mon|tue|wed|thu|fri|sat)|this|in the)\s+(morning|afternoon|evening|night)\b(?!['’]s)/i;
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -110,8 +114,10 @@ const to24 = (h, m, half) => ((h % 12) + (half.toLowerCase() === 'pm' ? 12 : 0))
 const until = (start, end) => start + ((((end - start) % 720) + 720) % 720 || 720);
 
 /** "at 3" says neither am nor pm. Today that is the next one to come, and never the middle of the night. */
-function likely(minutes, { now, elsewhere, evening }) {
+function likely(minutes, { now, elsewhere, evening, part }) {
   const early = minutes % 720;
+  if (part === 'morning') return early || 720;
+  if (part === 'afternoon') return early + 720;
   if (evening) return early < 300 && !elsewhere && now >= 1080 && early ? early + 1440 : early ? early + 720 : 1440;
   if (elsewhere) return early >= 480 ? early : early + 720; // eight to eleven are in the morning
   return early >= 360 && early > now ? early : early + 720;
@@ -119,9 +125,13 @@ function likely(minutes, { now, elsewhere, evening }) {
 
 /** `now` is minutes since midnight and `today` a date. `dayFirst` is how 5/1 is read. */
 export function parse(input, now, today, dayFirst = DAY_FIRST) {
-  const found = findDay(input.trim(), today, dayFirst);
+  const [, before, word] = input.match(PART) ?? [];
+  const part = word?.toLowerCase();
+  const said = part ? input.replace(PART, /^(this|in the)$/i.test(before) ? ' ' : before) : input;
+  const found = findDay(said.trim(), today, dayFirst);
+  if (/^this$/i.test(before)) found.date ??= today;
   let { text } = found;
-  const about = { now, elsewhere: Boolean(found.date && found.date !== today), evening: EVENING.test(input) };
+  const about = { now, elsewhere: Boolean(found.date && found.date !== today), evening: part === 'night' || (!['morning', 'afternoon'].includes(part) && EVENING.test(input)), part };
   let start = null;
   let end = null;
   let lead = '';
@@ -131,6 +141,7 @@ export function parse(input, now, today, dayFirst = DAY_FIRST) {
     end = to24(+match[5], +(match[6] ?? 0), match[7]);
     start = to24(+match[2], +(match[3] ?? 0), match[4] ?? match[7]);
     if (start >= end && !match[4]) start -= 720; // "11-1pm" starts in the morning
+    if (start < 0) { start += 1440; end += 1440; } // "10-6am" starts in the evening
   } else if ((match = text.match(HALF_RANGE)) && match[2] >= 1 && match[2] <= 12 && match[5] >= 1 && match[5] <= 12) {
     start = to24(+match[2], +(match[3] ?? 0), match[4]);
     end = until(start, match[5] * 60 + +(match[6] ?? 0));
@@ -154,6 +165,9 @@ export function parse(input, now, today, dayFirst = DAY_FIRST) {
   } else if ((match = text.match(BARE)) && (match[2] ?? match[4]) >= 1 && (match[2] ?? match[4]) <= 12) {
     lead = match[3];
     start = likely((match[2] ?? match[4]) * 60, about);
+  } else if (!found.date && (match = text.match(FROM_NOW))) {
+    const away = match[1] ? 30 : match[2] ? (match[3] ? 90 : 60) : match[4] ? match[4] * 60 + Number(match[5] ?? 0) : Number(match[6]);
+    start = Math.round((now + away) / 5) * 5;
   } else match = null;
   if (match) text = text.replace(match[0], ' ');
 
@@ -166,6 +180,8 @@ export function parse(input, now, today, dayFirst = DAY_FIRST) {
   spend(HOURS, (m) => m[1] * 60 + Number(m[2] ?? m[3] ?? 0));
   spend(MINUTES, (m) => Number(m[1] ?? m[2]));
   minutes = Math.round(minutes);
+
+  if (minutes > 1440) return { error: 'That is longer than a day. Try splitting it up.' };
 
   const allDay = /\ball[- ]day\b/i.test(text);
   if (allDay) text = text.replace(/\ball[- ]day\b/i, ' ');
@@ -180,7 +196,9 @@ export function parse(input, now, today, dayFirst = DAY_FIRST) {
   if (start == null || finish) {
     if (minutes > 480) return { error: 'That is longer than 8 hours. Try splitting it up.' };
     const task = { type: 'task', title: name, minutes: Math.max(5, minutes || 30) };
-    if (!finish) return { ...task, ...(found.date && { dueDate: found.date }) };
+    // "tomorrow morning" is before noon, and "tomorrow afternoon" before six.
+    const by = found.date && { morning: 720, afternoon: 1080 }[part];
+    if (!finish) return { ...task, ...(found.date && { dueDate: found.date }), ...(by && { dueTime: by }) };
     const gone = start <= now && (found.sameWeekday ? 7 : !found.date && 1); // "by 5pm", said at six, is tomorrow
     return { ...task, dueDate: shift(found.date ?? today, gone || 0), dueTime: Math.min(start, 1439) };
   }
