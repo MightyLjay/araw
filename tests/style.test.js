@@ -13,3 +13,10 @@ test("today's number keeps its dark ink on the sun, also in a month it isn't par
   const others = rules.filter(([selector, body]) => /\.other\b.*\bb$/.test(selector) && /(^|[\s;])color:/.test(body));
   assert.ok(others.length > 0 && others.every(([selector]) => selector.includes(':not(.today)')), 'days outside the month are paler, but not today');
 });
+
+test('on a phone, what gets the keyboard stops above the bar at the bottom', () => {
+  const small = css.slice(css.search(/@media[^{]*\{(?:(?!@media)[\s\S])*\.sections \{ position: fixed/));
+  const px = (rule) => Number(small.match(rule)[1]);
+  const bar = px(/body \{ padding-bottom: calc\((\d+)px/);
+  assert.ok(px(/html \{ scroll-padding-bottom: calc\((\d+)px/) >= bar);
+});
