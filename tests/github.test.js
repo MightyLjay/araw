@@ -12,7 +12,7 @@ const now = Date.UTC(2026, 11, 30, 4);
 const when = (days) => new Date(now - days * DAY).toISOString();
 let made = 0;
 const branch = (name, days, text = `work on ${name}`) => ({ name, target: { oid: (++made).toString(16).padStart(40, '0'), committedDate: when(days), messageHeadline: text } });
-const repo = (name, branches, more) => ({ id: `R_${name}`, databaseId: name.length * 100, name, nameWithOwner: `mika/${name}`, url: `https://github.com/mika/${name}`, homepageUrl: '', isArchived: false, pushedAt: when(0), defaultBranchRef: { name: 'main' }, refs: { nodes: branches }, ...more });
+const repo = (name, branches, more) => ({ id: `R_${name}`, databaseId: name.length * 100, name, nameWithOwner: `mika/${name}`, url: `https://github.com/mika/${name}`, homepageUrl: '', isArchived: false, pushedAt: when(0), defaultBranchRef: branches.find((b) => b.name === 'main'), refs: { nodes: branches }, ...more });
 
 /** Answers like GitHub: first the list, then the files that are asked for. files: { "name branch file": text } */
 function gitHub(t, repos, files = {}, bad) {
@@ -28,7 +28,7 @@ function gitHub(t, repos, files = {}, bad) {
     for (const [, r, id, body] of query.matchAll(/(r\d+): node\(id: "(.*?)"\) \{ \.\.\. on Repository \{ (.*) \} \}/g)) {
       const one = repos.find((x) => x.id === id);
       data[r] = Object.fromEntries([...body.matchAll(/(f\d+): object\(expression: "([^:"]+):([^"]+)"\)/g)].map(([, f, at, file]) => {
-        const b = at === 'HEAD' ? one.defaultBranchRef.name : one.refs.nodes.find((x) => x.target.oid === at).name;
+        const b = [one.defaultBranchRef, ...one.refs.nodes].find((x) => at === 'HEAD' || x?.target.oid === at).name;
         const text = files[`${one.name} ${b} ${file}`];
         return [f, text === undefined ? null : { text }];
       }));
@@ -57,6 +57,13 @@ test('each repo becomes a project, read from the branch you worked on last', asy
   assert.deepEqual([sheet.shown, sheet.state], [false, 'quiet'], 'an archived one stays out of the way');
   assert.equal(asked.length, 2);
   assert.ok(asked.every((a) => a.headers.authorization === 'Bearer look-only' && a.headers['user-agent'] === 'araw' && !JSON.parse(a.body).query.includes('mutation')));
+});
+
+test('the main branch counts even when it is not on the list', async (t) => {
+  const main = branch('main', 0, 'Today');
+  gitHub(t, [repo('busy', Array.from({ length: 100 }, (_, i) => branch(`old-${i}`, 60 + i)), { defaultBranchRef: main })], {});
+  const [busy] = await readRepos({ GITHUB_KEY: 'look-only' }, { now });
+  assert.deepEqual([busy.last, busy.change.text], [now, 'Today']);
 });
 
 test('only the owner gets the projects, and a bad key says so', async (t) => {

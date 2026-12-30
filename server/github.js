@@ -9,9 +9,10 @@ const MACHINE = /^(?:dependabot|renovate)\/|^gh-pages$/; // branches that progra
 const DAY = 864e5;
 
 const LIST = `{ viewer { repositories(first: ${REPOS}, ownerAffiliations: OWNER, isFork: false, orderBy: { field: PUSHED_AT, direction: DESC }) { nodes {
-  id databaseId name nameWithOwner url homepageUrl isArchived pushedAt defaultBranchRef { name }
-  refs(refPrefix: "refs/heads/", first: 30) { nodes { name target { oid ... on Commit { committedDate messageHeadline } } } }
-} } } }`;
+  id databaseId name nameWithOwner url homepageUrl isArchived pushedAt defaultBranchRef { ...branch }
+  refs(refPrefix: "refs/heads/", first: 100) { nodes { ...branch } }
+} } } }
+fragment branch on Ref { name target { oid ... on Commit { committedDate messageHeadline } } }`;
 
 async function ask(env, url, query) {
   // A stand-in can be used on your own computer, and only there.
@@ -34,7 +35,8 @@ const web = (address) => (/^https?:\/\//i.test(address ?? '') ? address : undefi
 
 /** The branch you worked on last, which is where the newest steps are. */
 function latest(repo) {
-  const branches = (repo.refs?.nodes ?? []).filter((b) => b.target?.committedDate);
+  // The main one is asked for by name, since a project with very many branches doesn't list them all.
+  const branches = [repo.defaultBranchRef, ...(repo.refs?.nodes ?? [])].filter((b) => b?.target?.committedDate);
   const yours = branches.filter((b) => !MACHINE.test(b.name));
   const main = repo.defaultBranchRef?.name;
   return (yours.length ? yours : branches).sort((a, b) => Date.parse(b.target.committedDate) - Date.parse(a.target.committedDate) || (b.name === main) - (a.name === main))[0];

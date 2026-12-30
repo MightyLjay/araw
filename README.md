@@ -46,7 +46,7 @@ Press **Sample day**, then **Open my day**. No account is needed for:
 
 ### Projects
 
-Projects come from GitHub, so they show up on every device you sign in on. Each repository you own is a boat, and forks are left out.
+Projects come from GitHub, so they show up on every device you sign in on. Each repository you own is a boat, up to the 50 you pushed to last. Forks are left out.
 
 - **Steps come from the project's `PROGRESS.md`.** A line like `- [x] Sign-in works` is a step that is done, and `- [ ] Dark mode` is one to go. Araw reads the branch you worked on last, and looks for `docs/PROGRESS.md` or `TODO.md` when there is no `PROGRESS.md`.
 - **Some headings mean something.** Open boxes under *Questions for you*, or a plain list there, raise the red flag. Steps under *Later*, *Ideas* or *To improve* are listed but don't count against the project until they are done. The first paragraph under *Doing* or *Where we are* says where it stands.
