@@ -26,6 +26,8 @@ Small rounds of checking and fixing, on the `improvements` branch. One line for 
 20. The README now mentions "in 2 hours", "tomorrow morning" and Ctrl+Z. Tested the server with 117 strange requests, and started a fresh copy the way the README says.
 21. Tried touch, six time zones and languages, days when the clocks change, and the real projects, and found nothing to fix.
 22. Faster: ticking a task takes 19 ms instead of 34, opening Today 36 instead of 52, and opening Projects 46 instead of 62. Only Today measures the briefing now, each piece of text once, and the tool that writes out dates is reused. Tested with unit tests and three timed comparisons with the version before number 18.
+23. Went through every screen again on desktop and phone sizes and found nothing to fix.
+24. Tried two devices, signing out, no connection, accessibility scans, touch and 620 random actions, and found nothing to fix. The sign-out test failed once at its first step while other tests ran beside it, then passed three times.
 
 ## Ideas for you to decide
 
