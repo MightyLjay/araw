@@ -1,0 +1,41 @@
+// A tiny static server for local use. It doesn't save anything online: server/ does that.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readProjects } from './projects.js';
+
+const root = fileURLToPath(new URL('../public/', import.meta.url));
+const port = Number(process.env.PORT) || 4173;
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+/** Your project list is for this page only. Other sites open in the browser can't ask for it. */
+const isOurs = ({ headers }) => [`localhost:${port}`, `127.0.0.1:${port}`].includes(headers.host) && ['same-origin', undefined].includes(headers['sec-fetch-site']);
+
+createServer(async (req, res) => {
+  try {
+    const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    if (path === '/local/projects.json') {
+      if (!isOurs(req)) { res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('Not allowed'); }
+      const projects = await readProjects();
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'cross-origin-resource-policy': 'same-origin' });
+      return res.end(JSON.stringify({ projects }));
+    }
+    if (path === '/api/me') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"server":false}'); }
+    const file = normalize(join(root, path.endsWith('/') ? path + 'index.html' : path));
+    if (!file.startsWith(normalize(root).replace(/[\\/]$/, '') + sep)) throw new Error('outside root');
+    const body = await readFile(file);
+    res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+    res.end(body);
+  } catch {
+    res.writeHead(404, { 'content-type': 'text/plain' });
+    res.end('Not found');
+  }
+}).listen(port, '127.0.0.1', () => console.log(`Araw is running at http://localhost:${port}`));

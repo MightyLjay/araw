@@ -1,0 +1,265 @@
+// Your own day: today's date, live weather, and Google when it is connected.
+import { keyOf, monthOf, shift } from './dates.js';
+import * as google from './google.js';
+import { fetchWeather, findCity } from './weather.js';
+import * as store from './store.js';
+
+const MANILA = { name: 'Manila', lat: 14.6, lon: 121 };
+
+/** `account` is Araw's own server, when there is one. */
+export function createMine(onChange, account) {
+  let city = store.setting('city') ?? MANILA;
+  let weather = null;
+  let weatherState = 'loading'; // loading, ready, failed
+  let months = new Map(); // "2026-12" -> its events, for the months that have been read
+  let emails = [];
+  let tabs = {}; // the other inbox tabs, read when they are opened
+  let view = [keyOf()]; // the days the calendar is showing
+  let status = google.available ? 'off' : 'missing'; // missing, off, asking, loading, on, expired, failed
+  let problem = '';
+  let asked = 0; // when the weather and Google were last read
+
+  const forget = () => { months = new Map(); emails = []; tabs = {}; };
+  const putAway = () => { emails = []; tabs = {}; }; // events already on screen stay when the sign-in runs out
+  const needed = () => [...new Set([keyOf(), shift(keyOf(), 7), ...view].map(monthOf))];
+
+  async function readWeather() {
+    const wanted = city;
+    try {
+      const next = await fetchWeather(wanted);
+      if (wanted !== city) return;
+      weather = next;
+      weatherState = 'ready';
+    } catch {
+      if (wanted !== city) return;
+      weatherState = weather ? 'ready' : 'failed';
+    }
+    onChange();
+  }
+
+  let renewed = false; // tried a new pass since Google last answered
+  function expire() {
+    google.forget();
+    if (google.served() && !renewed) { renewed = true; return readGoogle(); }
+    putAway();
+    status = 'expired';
+    onChange();
+  }
+
+  async function readGoogle() {
+    let kept = google.token();
+    if (!kept && google.served()) {
+      if (status !== 'on') { status = 'loading'; onChange(); }
+      try { kept = await google.renew(); } catch (error) {
+        status = 'failed';
+        problem = error.message;
+        return onChange();
+      }
+    }
+    if (!kept) {
+      if (status === 'asking') return;
+      if (google.available) status = store.setting('google') ? 'expired' : 'off';
+      if (status === 'expired') putAway(); else forget();
+      return onChange();
+    }
+    if (status !== 'on') { status = 'loading'; onChange(); }
+    const wanted = needed();
+    const before = edits;
+    const [calendar, inbox] = await Promise.allSettled([
+      kept.calendar ? Promise.all(wanted.map(async (m) => [m, await google.readMonth(kept, m)])) : [],
+      kept.mail ? google.readInbox(kept) : [],
+    ]);
+    if (google.token()?.value !== kept.value) return; // signed out while it was reading
+    if (edits !== before) return readGoogle(); // this answer may be older than your last change
+    const failed = [calendar, inbox].filter((r) => r.status === 'rejected').map((r) => r.reason);
+    if (failed.some((e) => e instanceof google.Expired)) return expire();
+    renewed = false;
+    if (calendar.status === 'fulfilled') months = new Map(calendar.value);
+    if (inbox.status === 'fulfilled') emails = inbox.value;
+    for (const tab of Object.values(tabs)) if (tab.state === 'ready') tab.state = 'stale';
+    const what = calendar.status === 'rejected' ? (inbox.status === 'rejected' ? 'Your calendar and inbox' : 'Your calendar') : 'Your inbox';
+    problem = failed.length ? `${what} didn't load. ${reason(failed[0])}` : '';
+    status = failed.length ? 'failed' : 'on';
+    onChange();
+    readView(); // the calendar may have moved on while this was loading
+  }
+  const reason = (e) => (e.name === 'TypeError' || e.name === 'TimeoutError' ? "Google can't be reached right now." : e.message);
+
+  /** Reads the months on screen that haven't been read yet. */
+  async function readView() {
+    if (!['on', 'failed'].includes(status)) return;
+    const kept = google.token() ?? await google.renew().catch(() => null);
+    if (!kept?.calendar) return;
+    const missing = needed().filter((m) => !months.has(m));
+    if (!missing.length) return;
+    try {
+      const found = await Promise.all(missing.map(async (m) => [m, await google.readMonth(kept, m)]));
+      if (google.token()?.value !== kept.value) return;
+      for (const [m, events] of found) months.set(m, events);
+      onChange();
+    } catch (error) {
+      if (error instanceof google.Expired) expire();
+    }
+  }
+
+  let edits = 0;
+  const everything = () => [...new Map([...months.values()].flat().map((e) => [e.id, e])).values()];
+  const drop = (match) => { edits++; for (const [m, events] of months) months.set(m, events.filter((e) => !match(e))); };
+  const put = (event) => { drop((e) => e.id === event.id); const m = monthOf(event.date); months.set(m, [...months.get(m) ?? [], event]); };
+
+  let asks = 0;
+  /** Opens Google's window. It can sit behind this one, so the page says it is waiting for it. */
+  async function ask(again) {
+    const turn = ++asks;
+    const before = status === 'asking' ? 'expired' : status;
+    status = 'asking';
+    onChange();
+    try {
+      const kept = await google.signIn(again);
+      store.setSetting('google', true);
+      return kept;
+    } catch (error) {
+      if (turn === asks) { status = before; onChange(); }
+      throw error;
+    }
+  }
+
+  /** Permission to change the calendar, asking Google for it if need be. */
+  async function writer() {
+    let kept = google.token() ?? await google.renew();
+    if (kept?.write) return kept;
+    // Signing in would leave this page, and the change you were making with it.
+    if (google.served()) throw new Error(kept ? "Araw isn't allowed to change your Google Calendar yet. Press “Allow changes” above the calendar first." : 'Sign in to Google first, then try that again.');
+    kept = await ask();
+    await readGoogle(); // first, or it could overwrite the change that follows
+    if (!kept.write) throw new Error("Google didn't give Araw permission to change your calendar. Try again and tick the calendar box.");
+    return kept;
+  }
+  /** Shows a change at once, then takes it back if Google refuses it. */
+  async function attempt(show, send) {
+    const before = new Map(months);
+    show?.();
+    onChange();
+    try {
+      const result = await send(await writer());
+      onChange();
+      return result;
+    } catch (error) {
+      months = before;
+      if (error instanceof google.Expired) expire(); else onChange();
+      throw new Error(reason(error));
+    }
+  }
+
+  return {
+    get city() { return city.name; },
+    get weatherState() { return weatherState; },
+    get status() { return status; },
+    get problem() { return problem; },
+    /** True once you've connected Google, even if the sign-in has since run out. */
+    get usesGoogle() { return google.available && Boolean(store.setting('google')); },
+    get canWrite() { return google.canWrite(); },
+    /** Whether Araw's server keeps you signed in. */
+    get served() { return google.served(); },
+    get hasEvents() { return [...months.values()].some((events) => events.length); },
+
+    source() {
+      return {
+        person: null,
+        sunrise: weather?.sunrise ?? 6 * 60, sunset: weather?.sunset ?? 18 * 60,
+        rains: weather?.rains ?? [], dry: Boolean(weather && !weather.rains.length),
+        days: weather?.days ?? {}, calendar: everything(), tasks: [], emails,
+      };
+    },
+    /** Reads everything again if it is getting old. */
+    refresh(force = false) {
+      if (!force && Date.now() - asked < 10 * 60000) return;
+      asked = Date.now();
+      const calendar = async () => {
+        await account.check(); // your saved day comes first, so an event isn't sent to Google twice
+        if (!google.served()) google.prepare().catch(() => {}); // tried again on the click, where the error is shown
+        return readGoogle();
+      };
+      return Promise.all([readWeather(), calendar()]);
+    },
+    look(days) { view = [days[0], days.at(-1)]; readView(); },
+
+    async add(fields, id) {
+      const event = await attempt(null, (kept) => google.addEvent(kept, fields, id));
+      // Google works out when a repeating event falls, so read those months again.
+      if (fields.repeat) readGoogle(); else { put(event); onChange(); }
+      return event;
+    },
+    change(event, fields) {
+      return attempt(() => put({ ...event, ...fields }), async (kept) => { const saved = await google.changeEvent(kept, event.id, fields); put(saved); return saved; });
+    },
+    remove(event, whole = false) {
+      const id = whole ? event.series ?? event.id : event.id;
+      return attempt(() => drop((e) => e.id === id || (whole && e.series === id)), (kept) => google.removeEvent(kept, id));
+    },
+
+    async restore(event, whole = false) {
+      await attempt(null, async (kept) => {
+        const id = whole ? event.series ?? event.id : event.id;
+        const back = await google.restoreEvent(kept, id).catch(() => null);
+        if (whole && !back) throw new Error("Google couldn't bring those events back.");
+        if (!whole) put(back ?? await google.addEvent(kept, event));
+      });
+      if (whole) readGoogle();
+    },
+
+    tab: (name) => tabs[name] ?? { items: [], next: null, state: 'new' },
+    /** Reads an inbox tab, or the next page of it. */
+    async openTab(name, more = false) {
+      const kept = google.token();
+      if (!kept && google.served()) return status === 'on' ? readGoogle() : undefined; // gets a new pass, and then this is asked again
+      const now = tabs[name];
+      if (!kept?.mail || now?.state === 'loading' || (now?.state === 'ready' && !more)) return;
+      tabs[name] = { items: now?.items ?? [], next: now?.next ?? null, state: 'loading' };
+      onChange();
+      const mine = tabs;
+      try {
+        const found = await google.readTab(kept, name, more ? now.next : undefined);
+        tabs === mine && (tabs[name] = { items: [...(more ? now.items : []), ...found.items], next: found.next, state: 'ready' });
+      } catch (error) {
+        if (error instanceof google.Expired) return expire();
+        if (tabs === mine) tabs[name] = { items: now?.items ?? [], next: now?.next ?? null, state: 'failed', problem: reason(error) };
+      }
+      onChange();
+    },
+
+    async setCity(name) {
+      const place = await findCity(name);
+      if (!place) return false;
+      city = place;
+      weather = null;
+      weatherState = 'loading';
+      store.setSetting('city', place);
+      await readWeather();
+      return true;
+    },
+    async connect() {
+      if (google.served() && status === 'failed') return this.refresh(true);
+      const turn = asks + 1;
+      try {
+        await ask(status === 'on'); // already on: it is for a permission that is missing
+        await readGoogle();
+      } catch (error) {
+        if (turn !== asks) return; // the window was opened again
+        status = 'failed';
+        problem = error.message;
+        onChange();
+      }
+    },
+    /** The sign-in ended somewhere else, so this browser's pass isn't used any more either. */
+    lapse() { google.forget(); return readGoogle(); },
+    disconnect() {
+      if (google.served()) google.forget(); else google.signOut();
+      store.setSetting('google', undefined);
+      forget();
+      status = 'off';
+      problem = '';
+      onChange();
+    },
+  };
+}

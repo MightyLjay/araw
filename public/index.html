@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://www.googleapis.com https://gmail.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Araw: your whole day on one page</title>
+  <meta name="description" content="A day dashboard. Calendar, emails and tasks on one page, with a briefing that changes with the time of day.">
+  <meta name="theme-color" content="#1a4aa0">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body data-view="today">
+  <a class="skip" href="#main">Skip to the content</a>
+
+  <header class="sky" id="sky">
+    <div class="stars" id="stars" aria-hidden="true"></div>
+    <div class="bar">
+      <h1 class="wordmark">Araw</h1>
+      <nav class="sections" id="sections" aria-label="Sections">
+        <a href="#today" data-key="nav-today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/><circle cx="12" cy="12" r="4"/></svg><span>Today</span><b class="count" hidden></b></a>
+        <a href="#calendar" data-key="nav-calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h16M8 3.5v4M16 3.5v4"/><rect x="4" y="5.5" width="16" height="15" rx="2.5"/></svg><span>Calendar</span><b class="count" hidden></b></a>
+        <a href="#inbox" data-key="nav-inbox"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 6 7.5-6"/></svg><span>Inbox</span><b class="count" hidden></b></a>
+        <a href="#projects" data-key="nav-projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 3.5v12M12.5 4.5c4 2.5 6 6 6.5 10h-6.5M10.5 7.5c-2.5 2-4 4.5-4.5 7h4.5M3.5 17.5h17c-1 2-2.5 3-4.5 3h-8c-2 0-3.5-1-4.5-3z"/></svg><span>Projects</span><b class="count" hidden></b></a>
+      </nav>
+      <div class="bar-actions">
+        <button type="button" class="ghost" id="play">Play the day</button>
+        <button type="button" class="ghost" id="open-about">Sample day</button>
+      </div>
+    </div>
+
+    <section class="briefing" id="briefing" aria-label="Briefing">
+      <p class="greeting" id="greeting"></p>
+      <h2 class="headline" id="headline"></h2>
+      <p class="summary" id="summary"></p>
+    </section>
+
+    <section class="briefing fleet-intro" aria-label="Your projects">
+      <h2 class="headline" id="fleet-headline"></h2>
+      <p class="summary" id="fleet-summary"></p>
+    </section>
+
+    <div class="band" id="band">
+      <canvas class="scene" id="scene" aria-hidden="true"></canvas>
+      <ul class="boats" id="boats" aria-label="Your projects, as boats"></ul>
+      <div class="track" id="track">
+        <svg class="rain" id="rain" viewBox="0 0 160 130" preserveAspectRatio="none" aria-hidden="true">
+          <path class="cloud" d="M22 46a18 18 0 0 1 6-35 30 30 0 0 1 55-6 24 24 0 0 1 42 8 17 17 0 0 1 12 33z"/>
+          <path class="drops" d="M30 58l-7 26M58 56l-10 38M86 58l-7 26M114 56l-10 38M138 58l-6 22M44 100l-5 20M72 100l-5 20M100 100l-5 20M126 94l-5 20"/>
+        </svg>
+        <div class="now-line" id="now-line" aria-hidden="true"></div>
+        <div class="events" id="events"></div>
+        <div class="sun" id="sun" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="360" aria-valuemax="1380">
+          <span class="disc"></span>
+          <span class="sun-label"><b id="sun-time"></b><span id="hint">Drag the sun through the day</span></span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="under-horizon">
+      <div class="track">
+        <div class="hours" id="hours" aria-hidden="true"></div>
+        <div class="plan" id="plan"></div>
+      </div>
+    </div>
+
+    <div class="desk">
+      <section class="calendar" aria-labelledby="calendar-title">
+        <div class="calendar-bar">
+          <h2 id="calendar-title"></h2>
+          <button type="button" class="solid" id="new-event">New event</button>
+          <div class="turn">
+            <button type="button" class="outline arrow" id="earlier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+            <button type="button" class="outline" id="to-today">Today</button>
+            <button type="button" class="outline arrow" id="later"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button>
+          </div>
+          <div class="views" role="group" aria-label="Show a week or a month">
+            <button type="button" id="view-week">Week</button><button type="button" id="view-month">Month</button>
+          </div>
+        </div>
+        <div class="notice" id="calendar-notice" role="status" hidden><p></p><button type="button" class="outline"></button></div>
+        <p class="week-briefing" id="week-briefing"></p>
+        <div id="calendar-body"></div>
+      </section>
+
+      <div class="side">
+        <section class="todo" id="todo" aria-labelledby="todo-title" tabindex="-1">
+          <div class="section-head">
+            <h2 id="todo-title">To do</h2>
+            <button type="button" class="solid" id="plan-day">Plan my tasks</button>
+          </div>
+          <form id="add" class="field" autocomplete="off">
+            <label for="add-text">Add a task, with a day or time if it has one</label>
+            <div class="add-row">
+              <input id="add-text" type="text" maxlength="120" placeholder="Call Lola Friday 7pm" aria-describedby="add-error">
+              <button type="submit" class="outline">Add</button>
+            </div>
+            <p id="add-error" class="error" role="alert"></p>
+          </form>
+          <button type="button" class="text" id="save-plan" hidden>Put the plan on my calendar</button>
+          <ul id="tasks"></ul>
+          <p class="meta drag-hint">Drag a task onto the calendar to give it a time.</p>
+        </section>
+
+        <section class="inbox" aria-labelledby="inbox-title">
+          <h2 id="inbox-title">Inbox</h2>
+          <div class="tabs" id="inbox-tabs" role="group" aria-label="Which emails to show"></div>
+          <ul id="emails"></ul>
+          <p class="meta drag-hint">Drag an email onto Calendar, at the top of the page, to give it a time.</p>
+        </section>
+      </div>
+    </div>
+
+    <div class="projects">
+      <section class="project-list" aria-labelledby="projects-title">
+        <h2 id="projects-title">Projects</h2>
+        <ul id="project-rows"></ul>
+        <details id="project-more" hidden><summary></summary><ul id="project-others"></ul></details>
+      </section>
+      <section class="project" id="project" aria-label="The project you picked" tabindex="-1" hidden></section>
+    </div>
+    <p class="credit" data-for="mine" hidden><span id="credit-place"></span> <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</p>
+  </main>
+
+  <div id="pop" class="pop" popover></div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <h2 id="editor-title">New event</h2>
+    <form id="editor-form" class="editor-form" autocomplete="off" novalidate>
+      <div class="field wide">
+        <label for="e-title">Name</label>
+        <input id="e-title" name="title" type="text" maxlength="200">
+      </div>
+      <fieldset class="kinds wide">
+        <legend>Kind</legend>
+        <label class="class"><input type="radio" name="kind" value="class"><span>Class</span></label>
+        <label class="work"><input type="radio" name="kind" value="work"><span>Work</span></label>
+        <label class="personal"><input type="radio" name="kind" value="personal"><span>Personal</span></label>
+        <label class="focus"><input type="radio" name="kind" value="focus"><span>Task</span></label>
+      </fieldset>
+      <label class="check wide"><input type="checkbox" name="allDay"><span>All day</span></label>
+      <div class="field day">
+        <label for="e-date">Date</label>
+        <input id="e-date" name="date" type="date">
+      </div>
+      <div class="field" data-when="all-day">
+        <label for="e-last">Last day</label>
+        <input id="e-last" name="last" type="date">
+      </div>
+      <div class="field" data-when="timed">
+        <label for="e-start">Starts</label>
+        <input id="e-start" name="start" type="time" step="300">
+      </div>
+      <div class="field" data-when="timed">
+        <label for="e-end">Ends</label>
+        <input id="e-end" name="end" type="time" step="300">
+        <p class="meta" id="ends-next" hidden>The next day</p>
+      </div>
+      <div class="field wide" id="repeat-field" hidden>
+        <label for="e-repeat">Repeats</label>
+        <select id="e-repeat" name="repeat">
+          <option value="">Doesn't repeat</option>
+          <option value="day">Every day</option>
+          <option value="weekdays">Every weekday</option>
+          <option value="week">Every week</option>
+          <option value="month">Every month</option>
+        </select>
+      </div>
+      <div class="field wide">
+        <label for="e-place">Place</label>
+        <input id="e-place" name="place" type="text" maxlength="200">
+      </div>
+      <div class="field wide">
+        <label for="e-note">Notes</label>
+        <textarea id="e-note" name="note" rows="2" maxlength="4000"></textarea>
+      </div>
+      <p class="meta wide" id="editor-where"></p>
+      <p class="error wide" id="editor-error" role="alert"></p>
+      <div class="dialog-actions wide">
+        <button type="button" class="outline" id="editor-cancel">Cancel</button>
+        <button type="submit" class="solid" id="editor-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="about" aria-labelledby="about-title">
+    <h2 id="about-title">This is a sample day</h2>
+    <div data-for="sample">
+      <p>Mika, the emails and the calendar are made up. Tick things off, add your own and plan the day: what you change is saved in this browser and goes nowhere else.</p>
+      <p>The briefing is worked out from the calendar, inbox, tasks and weather for the minute you're looking at.</p>
+      <h3>Your own day</h3>
+      <p>Open it for today's date, live weather and your own tasks. No account needed.</p>
+      <p class="etymology"><i lang="tl">Araw</i> is Tagalog for both “sun” and “day”.</p>
+    </div>
+    <div data-for="mine" hidden>
+      <p id="mine-kept">Today's date, live weather and your own tasks, saved in this browser. Unfinished tasks carry over to tomorrow.</p>
+      <form id="place" class="field" autocomplete="off">
+        <label for="city">City for the weather</label>
+        <div class="add-row">
+          <input id="city" type="text" maxlength="80" aria-describedby="city-error">
+          <button type="submit" class="outline">Change</button>
+        </div>
+        <p id="city-error" class="error" role="alert"></p>
+      </form>
+      <h3>Google Calendar and Gmail <span class="tag">Preview</span></h3>
+      <p>Araw shows your main calendar, and saves the events you add, move, edit or delete here. In Gmail it sees who wrote, when, and the subject. It can't open what an email says, send one or delete one.</p>
+      <p data-served="false">Nothing passes through a server of ours. While this is a preview, only approved accounts can sign in.</p>
+      <p data-served="true" hidden>Sign in once, stay signed in, and see the same to-dos on every device. Araw's server keeps your to-dos, next steps, events waiting for Google and an encrypted key to Google. Mail and calendar come straight from Google. An email is only saved if you make it a to-do, and then just its sender or subject. For now, only Araw's owner can sign in.</p>
+      <p id="google-status" class="status" role="status"></p>
+      <button type="button" class="outline" id="google-button">Connect Google</button>
+      <div id="online" hidden>
+        <h3>Saved online</h3>
+        <p id="online-status" class="status" role="status"></p>
+        <div class="online-actions">
+          <button type="button" class="outline" id="sign-out">Sign out</button>
+          <button type="button" class="text" id="erase">Delete what is saved online</button>
+        </div>
+      </div>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="outline" id="reset" data-for="sample">Start over</button>
+      <button type="button" class="outline" id="switch">Open my day</button>
+      <button type="button" class="solid" id="close-about" autofocus>Close</button>
+    </div>
+  </dialog>
+
+  <noscript><p class="noscript">Araw needs JavaScript to work out your day.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

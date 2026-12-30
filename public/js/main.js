@@ -1,0 +1,1114 @@
+import * as sample from './data.js';
+import { briefing, plain, waiting } from './briefing.js';
+import { createCalendar } from './calendar.js';
+import { daysBetween, keyOf, nearName, say, shift, weekStart } from './dates.js';
+import { $, fill, h, plainNote } from './dom.js';
+import { createEditor } from './editor.js';
+import { applied, onDay } from './events.js';
+import { findSlot, overlapping, planDay, planned } from './planner.js';
+import { asTask, parse } from './parse.js';
+import { createAccount, googlePass, signInPage } from './account.js';
+import * as google from './google.js';
+import { createMine } from './mine.js';
+import { createProjects } from './projects.js';
+import { createScene } from './scene.js';
+import { sky } from './sky.js';
+import * as store from './store.js';
+import { DAY_END, DAY_START, clamp, clock, percent, shortDuration, SPAN } from './time.js';
+import { cloudAt } from './weather.js';
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Can be before 6 am or after 11 pm. The moon then waits at the end of the timeline.
+const clockNow = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+
+// Coming back from Google's sign-in, the address says how it went.
+const cameBack = new URLSearchParams(location.search).get('signin');
+if (cameBack) {
+  history.replaceState(null, '', location.pathname + location.hash);
+  store.setSetting('mode', 'mine');
+}
+
+// The page opens on the sample day. "mine" is your own day, once you've chosen it.
+let mode = store.setting('mode') === 'mine' ? 'mine' : 'sample';
+let date = keyOf();
+const tuesday = shift(weekStart(date), 1); // the sample is always this week's Tuesday
+const sampleDay = { ...sample, calendar: sample.calendar(tuesday), days: sample.forecast(tuesday) };
+const todayKey = () => (mode === 'mine' ? date : tuesday);
+
+let reached = false;
+const account = createAccount({
+  // Another device changed your day. An Undo from before that would take its change away again.
+  onDay(day) { if (mode !== 'mine') return; hideToast(); saved = day; stale(); render(); holdHeight(); },
+  onChange() {
+    if (mode !== 'mine') return;
+    const back = account.state === 'in' && !account.trouble;
+    if (back && !reached && mine.status === 'failed') mine.refresh(true); // the connection is back
+    reached = back;
+    if (account.state === 'out' && mine.served && mine.status === 'on') mine.lapse(); // signed out from another device
+    drawSettings();
+    drawNotice();
+  },
+});
+google.useServer({
+  on: () => account.state !== 'none',
+  async pass() {
+    if (account.state === 'unknown') throw new Error("You're offline, or Araw's server can't be reached.");
+    if (account.state !== 'in') return null;
+    return googlePass().catch((error) => { if ([401, 409].includes(error.status)) return null; throw error; });
+  },
+  go: (again) => location.assign(signInPage(view, again)),
+});
+const mine = createMine(refreshed, account);
+let source = mode === 'mine' ? mine.source() : sampleDay;
+let saved = store.load(mode, todayKey());
+let now = mode === 'mine' ? clockNow() : sample.opensAt;
+let follow = mode === 'mine'; // the sun keeps up with the real clock until you move it
+let inboxTab = 'answer';
+const VIEWS = { today: 'Today', calendar: 'Calendar', inbox: 'Inbox', projects: 'Projects' };
+const viewIn = (hash) => (hash.slice(1) in VIEWS ? hash.slice(1) : null);
+let view = viewIn(location.hash) ?? 'today'; // one section at a time, so the page stays calm
+const openEmails = new Set();
+
+/* ---------- small helpers ---------- */
+
+let version = 0; // goes up whenever the calendar has to be drawn again
+let everything = null;
+const all = () => (everything ??= applied(source.calendar, saved));
+const stale = () => { everything = null; version++; };
+
+/** A task with its deadline and its place on the calendar, as they stand today. */
+function asOfToday(task, booked) {
+  const today = todayKey();
+  const { dueDate } = task;
+  const when = !dueDate ? {} : dueDate <= today ? { due: 1439 } : { dueDay: nearName(dueDate, today), rank: daysBetween(today, dueDate) };
+  const at = booked.get(task.id);
+  const missed = at && !at.allDay && at.date === today && at.end <= now;
+  return { ...task, ...when, at: missed ? undefined : at, missed: missed ? at : undefined };
+}
+
+function today() {
+  const day = todayKey();
+  const booked = new Map(all().filter((e) => e.task && (e.last ?? e.date) >= day).map((e) => [e.task, e]));
+  const next = onDay(all(), shift(day, 1)).find((e) => e.whole.date > day);
+  return {
+    now,
+    events: onDay(all(), day),
+    tasks: [...source.tasks, ...saved.tasks].map((t) => asOfToday(t, booked)),
+    emails: source.emails,
+    done: saved.done,
+    answered: saved.answered,
+    plan: saved.plan,
+    rains: source.rains,
+    dry: source.dry,
+    blind: blind(),
+    tomorrow: next && { time: next.start, text: next.title },
+  };
+}
+const SIGN_IN = [{ ref: 'google', id: 'sign-in', text: 'Sign in to Google' }, ' to see today.'];
+/** What to say in place of "nothing on the calendar" when your calendar isn't here to look at. */
+const blind = () => (usesGoogle() && !mine.hasEvents ? {
+  loading: ['Reading your calendar…'], asking: SIGN_IN, expired: SIGN_IN, failed: ["Your calendar isn't loaded."],
+}[mine.status] : undefined);
+const light = (day) => source.days[day] ?? { sunrise: source.sunrise, sunset: source.sunset, rains: day === todayKey() ? source.rains : [] };
+
+/** Keeps your day in this browser, and online if you're signed in. */
+function keep() {
+  store.save(mode, saved);
+  if (mode === 'mine') account.changed();
+}
+
+function change(update) {
+  hideToast(); // its Undo would also throw away this newer change
+  update(saved);
+  keep();
+  stale();
+  render();
+  holdHeight();
+}
+
+let toastTimer;
+function toast(message, undo) {
+  clearTimeout(toastTimer);
+  $('toast').replaceChildren(h('span', {}, message));
+  if (undo) $('toast').append(h('button', { type: 'button', onclick: () => { undo(); hideToast(); } }, 'Undo'));
+  $('toast').classList.add('show');
+  toastTimer = setTimeout(hideToast, 6000);
+}
+const hideToast = () => $('toast').classList.remove('show');
+
+/** Remembers the current state so a change can be undone. */
+function undoable() {
+  const before = structuredClone(saved);
+  return () => { saved = before; keep(); stale(); render(); holdHeight(); };
+}
+
+/* ---------- sky and sun ---------- */
+
+let size = null; // measured once, then again when the window changes
+function measure() {
+  const band = $('band');
+  const track = $('track').getBoundingClientRect();
+  const px = (name) => parseFloat(getComputedStyle(band).getPropertyValue(name));
+  size = {
+    width: band.clientWidth, height: $('scene').clientHeight || band.clientHeight,
+    left: track.left - band.getBoundingClientRect().left, track: track.width,
+    sea: $('boats').clientHeight, arc: band.clientHeight - $('boats').clientHeight, radius: px('--size') / 2,
+  };
+}
+
+const scene = createScene($('scene'), { still: () => calm.matches, onLost: () => $('sky').classList.add('flat') });
+$('sky').classList.toggle('flat', !scene);
+
+const across = (t) => size.left + (percent(t) / 100) * size.track;
+
+function paintSky(t) {
+  if (!size) measure();
+  const s = sky(t, source);
+  const x = percent(t);
+  // Height of the sun's centre above the horizon. It sinks fully out of sight at sunset.
+  const high = s.altitude * (size.arc - size.radius - 14);
+  const up = high - s.sunk * (size.radius + 8);
+
+  const root = document.documentElement.style;
+  root.setProperty('--sky-top', s.top);
+  root.setProperty('--sky-middle', s.middle);
+  root.setProperty('--sky-haze', s.haze);
+  root.setProperty('--sky-horizon', s.horizon);
+  root.setProperty('--water', s.deep);
+  root.setProperty('--sun-x', x);
+  root.setProperty('--sun-up', `${high.toFixed(2)}px`);
+  root.setProperty('--stars', s.stars.toFixed(3));
+  document.body.toggleAttribute('data-night', s.night);
+  $('sun').classList.toggle('moon', s.moon);
+  $('sun').classList.toggle('flip', x > (innerWidth < 700 ? 45 : 74));
+  $('sun-time').textContent = clock(t);
+  document.querySelector('meta[name="theme-color"]').content = s.top;
+
+  const cloud = cloudAt(source.rains, t);
+  const rain = cloud?.rain;
+  $('rain').style.cssText = rain ? `left:${percent(rain.start)}%;width:${percent(rain.end) - percent(rain.start)}%;opacity:${cloud.opacity}` : 'display:none';
+  const half = rain ? clamp((across(rain.end) - across(rain.start)) * 0.51, 26, size.arc * 0.62) : 60;
+
+  const low = s.moon ? 0 : 1 - clamp(s.altitude / 0.5, 0, 1);
+  if (size.width) scene?.set({
+    boats: view === 'projects' ? projects.boats : [],
+    ...size, ...s.paint, day: s.day, wet: s.wet,
+    light: s.moon ? [0.80, 0.86, 1] : [1, 0.86 - 0.26 * low, 0.58 - 0.26 * low],
+    sun: { x: across(t), up, radius: size.radius, moon: s.moon, low, glint: (s.moon ? 0.5 : 1) * (1 - 0.75 * s.sunk) * (1 - 0.65 * s.wet) },
+    cloud: {
+      // Over a long spell of rain the cloud drifts along with the sun.
+      x: !rain ? 0 : half * 2 >= across(rain.end) - across(rain.start) ? (across(rain.start) + across(rain.end)) / 2 : clamp(across(t), across(rain.start) + half, across(rain.end) - half),
+      // On Today the cloud marks when it will rain. Out at sea it's only there while it does.
+      up: size.arc * 0.66, half, opacity: view === 'projects' ? s.wet : cloud?.opacity ?? 0,
+    },
+  });
+}
+
+function setNow(t, { byHand = true } = {}) {
+  now = clamp(Math.round(t / 5) * 5, DAY_START, DAY_END);
+  if (byHand) { follow = false; stopPlaying(); $('hint').hidden = true; labelPlay(); }
+  paintSky(now);
+  render();
+}
+
+const minuteAt = (clientX) => {
+  const box = $('track').getBoundingClientRect();
+  return DAY_START + ((clientX - box.left) / box.width) * SPAN;
+};
+
+function setUpSun() {
+  const band = $('band');
+  const sun = $('sun');
+  let drag = null; // { id, x, live }
+
+  band.addEventListener('pointerdown', (e) => {
+    if (e.button || view !== 'today' || e.target.closest('.event')) return;
+    // On a touch screen this may be the start of a scroll, so wait and see.
+    const live = e.pointerType === 'mouse' || Boolean(e.target.closest('.sun'));
+    drag = { id: e.pointerId, x: e.clientX, live };
+    if (live) {
+      band.setPointerCapture(e.pointerId);
+      band.classList.add('dragging');
+      if (!e.target.closest('.sun')) setNow(minuteAt(e.clientX));
+    }
+  });
+  band.addEventListener('pointermove', (e) => {
+    if (drag?.id !== e.pointerId) return;
+    if (!drag.live && Math.abs(e.clientX - drag.x) > 6) {
+      drag.live = true;
+      band.setPointerCapture(e.pointerId);
+      band.classList.add('dragging');
+    }
+    if (drag.live) setNow(minuteAt(e.clientX));
+  });
+  const end = (e) => {
+    if (drag?.id !== e.pointerId) return;
+    if (!drag.live && e.type === 'pointerup') setNow(minuteAt(e.clientX));
+    drag = null;
+    band.classList.remove('dragging');
+  };
+  band.addEventListener('pointerup', end);
+  band.addEventListener('pointercancel', end);
+
+  sun.addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 60, PageDown: -60 }[e.key];
+    const target = step ? now + step : { Home: DAY_START, End: DAY_END }[e.key];
+    if (target == null) return;
+    e.preventDefault();
+    setNow(target);
+  });
+}
+
+function backToNow() {
+  follow = true;
+  now = clockNow();
+  labelPlay();
+  paintSky(now);
+  render();
+}
+
+let playing = null;
+const labelPlay = () => { $('play').textContent = playing ? 'Pause' : mode === 'mine' && !follow ? 'Back to now' : 'Play the day'; };
+function stopPlaying() {
+  if (!playing) return;
+  cancelAnimationFrame(playing.frame);
+  clearInterval(playing.timer);
+  playing = null;
+  labelPlay();
+}
+
+function play() {
+  if (playing) return stopPlaying();
+  if (mode === 'mine' && !follow) return backToNow();
+  follow = false;
+  const until = 22 * 60 + 30;
+  const from = now >= until - 30 ? DAY_START : Math.max(now, DAY_START);
+  $('hint').hidden = true;
+  playing = {};
+  labelPlay();
+  if (calm.matches) {
+    setNow(from, { byHand: false });
+    playing.timer = setInterval(() => {
+      if (now + 30 > until) return stopPlaying();
+      setNow(now + 30, { byHand: false });
+    }, 1500);
+    return;
+  }
+  const began = performance.now();
+  const step = (time) => {
+    const t = from + Math.max(0, time - began) * (SPAN / 30000);
+    if (t >= until) { setNow(until, { byHand: false }); return stopPlaying(); }
+    if (Math.round(t / 5) * 5 !== now) setNow(t, { byHand: false });
+    paintSky(t);
+    playing.frame = requestAnimationFrame(step);
+  };
+  playing.frame = requestAnimationFrame(step);
+}
+
+/** The one entrance: the sun comes up to the time the page opens at. */
+function sunrise() {
+  $('hint').hidden = mode === 'mine';
+  if (calm.matches || document.hidden || now < DAY_START) return paintSky(now);
+  const opening = now;
+  const from = Math.max(5 * 60 + 20, now - 150);
+  const began = performance.now();
+  $('hint').hidden = true;
+  const step = (time) => {
+    const k = clamp((time - began) / 2000, 0, 1);
+    if (now !== opening || playing) return;
+    paintSky(from + (now - from) * (1 - (1 - k) ** 3));
+    if (k < 1) requestAnimationFrame(step);
+    else $('hint').hidden = mode === 'mine';
+  };
+  requestAnimationFrame(step);
+}
+
+/* ---------- pointing at things ---------- */
+
+let popWasOpen = false; // the click that closes the pop-up shouldn't also start an event
+addEventListener('pointerdown', () => { popWasOpen = $('pop').matches(':popover-open'); }, true);
+
+function showEvent(id) {
+  const event = all().find((e) => e.id === id);
+  const block = document.querySelector(`.event[data-key="event-${CSS.escape(id)}"]`);
+  if (event && block) openEvent(event, block);
+}
+
+function openEvent(e, anchor) {
+  const day = (key) => (key === todayKey() ? 'Today' : say(key, { weekday: 'short', month: 'short', day: 'numeric' }));
+  const when = e.allDay ? `${day(e.date)}${e.last > e.date ? ` to ${day(e.last)}` : ''}, all day` : `${day(e.date)}, ${clock(e.start)} to ${clock(e.end)}`;
+  openPop(anchor, e.title, when, [e.place, plainNote(e.note), e.locked], e.locked ? [{ label: 'Open in Google Calendar', href: e.link }] : [
+    { label: 'Edit', run: () => edit(e) },
+    { label: e.series ? 'Delete this one' : 'Delete', run: () => remove(e) },
+    e.series && { label: 'Delete them all', run: () => remove(e, true) },
+  ]);
+}
+
+const openSlot = (s, anchor) => openPop(anchor, s.title, `${clock(s.start)} to ${clock(s.end)}`, [saved.done[s.id] ? 'Done' : 'Planned, not on your calendar yet.'], [
+  !saved.done[s.id] && { label: 'Put on calendar', run: () => schedule(s, { date: todayKey(), start: s.start, end: s.end }) },
+  { label: 'Take off the plan', run: () => unplan(s.id) },
+]);
+
+let popAt = 0;
+function openPop(anchor, title, when, lines, actions = []) {
+  const pop = $('pop');
+  pop.replaceChildren(
+    h('h3', {}, title),
+    h('p', { class: 'when' }, when),
+    ...lines.filter(Boolean).map((line) => h('p', { class: 'pop-line' }, line)),
+    h('div', { class: 'pop-actions' }, actions.filter(Boolean).map((a) => (a.href
+      ? h('a', { class: 'text', href: a.href, target: '_blank', rel: 'noopener' }, a.label)
+      : h('button', { type: 'button', class: 'text', onclick: () => { pop.hidePopover(); a.run(); } }, a.label)))),
+  );
+  pop.showPopover();
+  popAt = scrollY;
+  // Clicking can redraw the list, so find the thing that was clicked again.
+  const there = anchor.isConnected ? anchor : document.querySelector(`[data-key="${CSS.escape(anchor.dataset.key ?? '')}"]`) ?? anchor;
+  const box = there.getBoundingClientRect();
+  const left = clamp(box.left + box.width / 2 - pop.offsetWidth / 2, 12, innerWidth - pop.offsetWidth - 12);
+  const above = box.top - pop.offsetHeight - 10;
+  pop.style.left = `${left}px`;
+  pop.style.top = `${clamp(above > 8 ? above : box.bottom + 10, 8, Math.max(8, innerHeight - pop.offsetHeight - 8))}px`;
+}
+
+function goTo(ref, id) {
+  if (ref === 'google') return mine.connect();
+  if (ref === 'event') return showEvent(id);
+  if (ref === 'email') { inboxTab = 'answer'; openEmails.add(id); open('inbox'); }
+  const row = document.querySelector(`[data-row="${ref}-${CSS.escape(id)}"]`);
+  if (!row) return;
+  row.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
+  row.querySelector('button, input')?.focus({ preventScroll: true });
+  flash(row);
+}
+
+function flash(row) {
+  row.classList.remove('flash');
+  void row.offsetWidth; // restart the highlight if it is already running
+  row.classList.add('flash');
+}
+
+/** Shows where a new task went, and leaves you in the box to type the next one. */
+function point(id) {
+  const row = document.querySelector(`[data-row="task-${CSS.escape(id)}"]`);
+  if (!row) return;
+  row.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
+  flash(row);
+}
+
+const words = (parts, where) => parts.map((p, i) => (typeof p === 'string' ? p
+  : h('a', { href: `#${p.ref}-${p.id}`, class: 'ref', 'data-key': `${where}-${i}-${p.id}`, onclick: (e) => { e.preventDefault(); goTo(p.ref, p.id); } }, p.text)));
+
+/* ---------- drawing ---------- */
+
+function render() {
+  const day = today();
+  drawSections(day);
+  drawBriefing(day);
+  drawEvents(day);
+  drawPlan(day);
+  drawTasks(day);
+  drawInbox(day);
+  drawNotice();
+  calendar.draw({ blind: day.blind, mode, today: todayKey(), now, version, events: all(), slots: planned(day.tasks, saved.plan), done: saved.done, light });
+}
+
+function drawBriefing(day) {
+  const b = briefing(day);
+  $('greeting').textContent = `${b.greeting}${source.person ? `, ${source.person}` : ''}. It's ${say(todayKey(), { weekday: 'long' })}.`;
+  fill($('headline'), b.headline, () => words(b.headline, 'headline'));
+  fill($('summary'), b.sentences, () => b.sentences.flatMap((s, i) => [...words(s, `s${i}`), ' ']));
+  const sun = $('sun');
+  sun.setAttribute('aria-valuenow', clamp(now, DAY_START, DAY_END));
+  sun.setAttribute('aria-valuetext', `${clock(now)}. ${plain(b.headline)}`);
+}
+
+/**
+ * Makes the briefing as tall as its longest version of the day, so the timeline
+ * underneath stays still while the sun is being dragged.
+ */
+function holdHeight() {
+  const day = today();
+  const versions = new Map();
+  const times = [now];
+  for (let t = DAY_START; t <= DAY_END; t += 5) times.push(t);
+  for (const t of times) {
+    const b = briefing({ ...day, now: t });
+    const summary = b.sentences.map(plain).join(' ');
+    versions.set(plain(b.headline) + summary, [plain(b.headline), summary]);
+  }
+  const probes = [...versions.values()].map(([headline, summary]) => h('div', { class: 'briefing probe' },
+    h('p', { class: 'greeting' }, 'Good morning'), h('p', { class: 'headline' }, headline), h('p', { class: 'summary' }, summary)));
+  const holder = h('div', { class: 'probes', 'aria-hidden': 'true' }, probes);
+  $('sky').append(holder);
+  const tallest = Math.max(...probes.map((p) => p.offsetHeight));
+  holder.remove();
+  $('briefing').style.minHeight = `${tallest}px`;
+}
+
+const place = (item) => `left:${percent(item.start)}%;width:${percent(item.end) - percent(item.start)}%`;
+const phase = (item) => (item.end <= now ? 'past' : item.start <= now ? 'current' : 'ahead');
+
+function drawEvents({ events }) {
+  const list = events.filter((e) => e.end > DAY_START && e.start < DAY_END).sort((a, b) => a.start - b.start);
+  const signature = [mode, ...list.map((e) => [e.id, e.title, e.start, e.end, phase(e)])];
+  fill($('events'), signature, () => list.map((e) => h('button', {
+    type: 'button', class: `event ${e.kind} ${phase(e)}`, style: place(e), 'data-key': `event-${e.id}`,
+    'aria-label': `${e.title}, ${clock(e.start)} to ${clock(e.end)}`, onclick: () => showEvent(e.id),
+  }, h('span', {}, e.title))));
+}
+
+function drawPlan({ tasks, done, plan }) {
+  const slots = planned(tasks, plan);
+  fill($('plan'), slots.map((s) => [s.id, s.start, phase(s), !!done[s.id]]), () => (slots.length
+    ? slots.map((s) => h('button', {
+      type: 'button', class: `slot ${phase(s)}${done[s.id] ? ' done' : ''}`, style: place(s), 'data-key': `slot-${s.id}`,
+      'aria-label': `${s.title}, planned for ${clock(s.start)}`,
+      onclick: (e) => openSlot(s, e.currentTarget),
+    }, h('span', {}, s.title)))
+    : [h('p', { class: 'plan-empty' }, 'Planned tasks show up here.')]));
+}
+
+const unplan = (id) => change((s) => { delete s.plan[id]; });
+
+const dueText = (item) => (item.dueDate < todayKey() ? `was due ${nearName(item.dueDate, todayKey())}` : item.due != null
+  ? item.due >= 23 * 60 ? 'due tonight' : `${item.due <= now ? 'was due' : 'due'} ${clock(item.due)}`
+  : item.dueDay ? `due ${item.dueDay}` : null);
+/** A task with a time of its own shows that instead of a deadline. */
+const deadline = (task) => (task.wish && (task.at || task.missed) ? null : dueText(task));
+
+function drawTasks(day) {
+  const { tasks, done, plan, events } = day;
+  const time = (t) => plan[t.id] ?? (t.at ? daysBetween(todayKey(), t.at.date) * 1440 + (t.at.start ?? 0) : Infinity);
+  // Your newest task comes first, next to the box you typed it in.
+  const newest = (a, b) => !!b.t.custom - !!a.t.custom || (a.t.custom ? b.i - a.i : a.i - b.i);
+  const list = tasks
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => !!done[a.t.id] - !!done[b.t.id] || (time(a.t) === time(b.t) ? newest(a, b) : time(a.t) - time(b.t)))
+    .map(({ t }) => t);
+  const slipped = (t) => plan[t.id] != null && !done[t.id] && plan[t.id] + t.minutes <= now;
+  const spot = (t) => { // when it is happening, or was meant to
+    if (slipped(t)) return { late: true, text: `Missed ${clock(plan[t.id])}` };
+    if (plan[t.id] != null) return { text: clock(plan[t.id]) };
+    if (t.at) return { text: `${t.at.date === todayKey() ? '' : `${say(t.at.date, daysBetween(todayKey(), t.at.date) < 7 ? { weekday: 'short' } : { month: 'short', day: 'numeric' })} `}${t.at.allDay ? 'all day' : clock(t.at.start)}`.trim() };
+    return t.missed && !done[t.id] ? { late: true, text: `Missed ${clock(t.missed.start)}` } : null;
+  };
+
+  fill($('tasks'), list.map((t) => [t.id, t.title, !!done[t.id], spot(t), deadline(t)]), () => list.map((t) => {
+    const isDone = !!done[t.id];
+    const at = spot(t);
+    return h('li', { class: isDone ? 'task done' : 'task', 'data-row': `task-${t.id}`, onpointerdown: (e) => { if (!isDone && !e.target.closest('button, input')) calendar.carry(asEvent(t), e); } },
+      h('label', {},
+        h('input', { type: 'checkbox', checked: isDone, 'data-key': `check-${t.id}`, onchange: (e) => tick(t, e.target.checked) }),
+        h('span', {}, h('span', { class: 'task-title' }, t.title),
+          h('span', { class: 'meta' }, [t.wish?.allDay ? null : shortDuration(t.minutes), deadline(t)].filter(Boolean).join(', ')))),
+      h('span', { class: 'task-side' },
+        at && h('span', { class: at.late ? 'at slipped' : 'at' }, at.text),
+        h('span', { class: 'task-actions' },
+          !isDone && (!at || at.late) && h('button', { type: 'button', class: 'text', 'data-key': `find-${t.id}`, 'aria-label': `Schedule ${t.title}`, onclick: () => suggest(t) }, 'Schedule'),
+          t.custom && h('button', { type: 'button', class: 'text quiet', 'data-key': `delete-${t.id}`, 'aria-label': `Delete ${t.title}`, onclick: () => removeTask(t) }, 'Delete'))));
+  }));
+
+  const drafts = tasks.some((t) => plan[t.id] != null && !done[t.id] && !slipped(t));
+  const anyLoose = tasks.some((t) => !done[t.id] && !t.at && (plan[t.id] == null || slipped(t)) && findSlot(t, events, planned(tasks, plan).filter((s) => s.id !== t.id), now) != null);
+  const button = $('plan-day');
+  button.dataset.mode = drafts && !anyLoose ? 'clear' : 'plan';
+  button.className = button.dataset.mode === 'clear' ? 'outline' : 'solid';
+  button.textContent = button.dataset.mode === 'clear' ? 'Clear the plan' : 'Plan my tasks';
+  $('save-plan').hidden = !drafts;
+}
+
+function tick(task, isDone) {
+  change((s) => {
+    if (isDone) s.done[task.id] = true; else delete s.done[task.id];
+    // A task made from an email answers that email too.
+    if (task.email) { if (isDone) s.answered[task.email] = true; else delete s.answered[task.email]; }
+  });
+}
+
+/* ---------- the calendar ---------- */
+
+const calendar = createCalendar({
+  open: openEvent, openSlot, move,
+  create: (fields) => edit(fields.start == null ? { ...fields, ...freeSpot({ minutes: 60 }, fields.date) } : fields, true),
+  drop: (item, to) => schedule(item, to.start == null ? freeSpot(item, to.date) : to),
+  look: (days) => { if (mode === 'mine') mine.look(days); },
+  busy: () => popWasOpen,
+  // Holding something over Calendar opens it, so it can be dropped on a day.
+  pass: (x, y) => { if (view !== 'calendar' && document.elementFromPoint(x, y)?.closest('#sections a[href="#calendar"]')) open('calendar'); },
+});
+const editor = createEditor({ save: async (event, fields) => {
+  if (event?.google && !mine.canWrite) $('editor-where').textContent = "Finish signing in in Google's window. It may be behind this one.";
+  const isNew = !event;
+  const undo = isNew ? null : await undoFor(event, fields);
+  const { problem, event: made } = await saveEvent(event, fields);
+  if (problem) return problem;
+  toast(isNew ? `Added “${fields.title}”` : `Saved “${fields.title ?? event.title}”`, undo ?? (() => remove(made, Boolean(fields.repeat), true)));
+  if (fields.date && !calendar.days.includes(fields.date)) calendar.go(fields.date);
+  return '';
+} });
+
+const usesGoogle = () => mode === 'mine' && mine.usesGoogle;
+/** Saves an event where it belongs: in Google Calendar, or in this browser. */
+async function saveEvent(event, fields) {
+  if (event?.google) {
+    try {
+      return { event: await mine.change(event, fields) };
+    } catch (error) {
+      return { problem: error.message };
+    }
+  }
+  const id = crypto.randomUUID();
+  // A new event never waits for Google. If it can't go there now, it is kept here and sent later.
+  const pending = !event && usesGoogle();
+  if (pending && mine.canWrite) {
+    try { return { event: await mine.add(fields, googleId(id)) }; } catch (error) { sendProblem = error.message; }
+  }
+  const made = event ?? { id: `own-${id}`, own: true, kind: 'personal', ...(pending && { pending }) };
+  change((s) => {
+    if (!event) s.events.push({ ...made, ...fields });
+    else if (event.own) s.events = s.events.map((e) => (e.id === event.id ? { ...e, ...fields } : e));
+    // A new name also replaces how the briefing talks about it.
+    else s.changed[event.id] = { ...s.changed[event.id], ...fields, ...(fields.title && { noun: null, during: null }) };
+  });
+  return { event: { ...made, ...fields } };
+}
+
+const googleId = (id) => id.replace('own-', '').replaceAll('-', '');
+let sending = false;
+let sendProblem = '';
+/** Sends the events that are still waiting to go to Google Calendar. */
+async function sendWaiting() {
+  if (sending || mode !== 'mine' || mine.status !== 'on' || !mine.canWrite) return;
+  const list = saved.events.filter((e) => e.pending);
+  if (!list.length) return;
+  sending = true;
+  sendProblem = '';
+  let sent = 0;
+  for (const { id, own, pending, ...fields } of list) {
+    try { await mine.add(fields, googleId(id)); } catch (error) { sendProblem = error.message; break; }
+    if (mode !== 'mine') break;
+    change((s) => { s.events = s.events.filter((e) => e.id !== id); });
+    sent++;
+  }
+  sending = false;
+  drawNotice();
+  if (sent) toast(sent === 1 ? `“${list[0].title}” is now on Google Calendar` : `${sent} events are now on Google Calendar`);
+}
+
+/** Says why your Google events may be missing or not saved there yet, next to the way to fix it. */
+function drawNotice() {
+  const own = mode === 'mine';
+  const waiting = own ? saved.events.filter((e) => e.pending) : [];
+  const kept = waiting.length === 1 ? `“${waiting[0].title}” is saved here. It goes` : `${waiting.length} events are saved here. They go`;
+  const [text, label] = (own && {
+    off: ['Connect Google to see your own calendar here.', 'Connect Google'],
+    asking: ["Finish signing in in Google's window. If you can't see it, it may be behind this one.", 'Open it again'],
+    expired: [waiting.length ? `${kept} to Google Calendar once you sign in.` : mine.hasEvents ? (mine.served ? "You're signed out of Google, so what you see may be out of date." : 'Google signs you out every hour, so what you see may be out of date.') : "You're signed out of Google, so your events aren't shown.", 'Sign in to Google'],
+    failed: [mine.problem, 'Try again'],
+    on: !mine.canWrite ? [waiting.length ? `${kept} to Google Calendar once you allow changes.` : "Araw isn't allowed to change your Google Calendar yet.", 'Allow changes']
+      : waiting.length && !sending ? [`${kept} to Google Calendar when it answers. ${sendProblem}`.trim(), 'Try again'] : null,
+  }[mine.status]) || [];
+  const notice = $('calendar-notice');
+  notice.hidden = !text;
+  if (!text) return;
+  if (notice.firstChild.textContent !== text) notice.firstChild.textContent = text;
+  notice.lastChild.textContent = label;
+}
+
+/** Puts back the fields a change is about to touch. */
+function undoFor(event, fields) {
+  if (!event.google) return undoable();
+  const before = Object.fromEntries(Object.keys(fields).map((key) => [key, event[key]]));
+  if (fields.date) Object.assign(before, { date: event.date, allDay: Boolean(event.allDay), ...(event.allDay ? { last: event.last } : { start: event.start, end: event.end }) });
+  return () => tell(mine.change({ ...event, ...fields }, before));
+}
+const tell = (promise, done) => promise.then(() => done && toast(done), (error) => toast(error.message));
+
+async function move(event, to) {
+  const undo = undoFor(event, to);
+  const { problem } = await saveEvent(event, to);
+  if (problem) return toast(problem);
+  toast(`Moved to ${nearName(to.date, todayKey())}${to.start == null ? '' : `, ${clock(to.start)}`}`, undo);
+}
+
+async function remove(event, whole = false, quiet = false) {
+  if (event.google) {
+    try { await mine.remove(event, whole); } catch (error) { return toast(error.message); }
+    return quiet || toast(whole ? `Deleted every “${event.title}”` : `Deleted “${event.title}”`, () => tell(mine.restore(event, whole)));
+  }
+  const undo = undoable();
+  change((s) => {
+    if (event.own) s.events = s.events.filter((e) => e.id !== event.id);
+    else s.changed[event.id] = null;
+  });
+  if (!quiet) toast(`Deleted “${event.title}”`, undo);
+}
+
+function edit(event, isNew = false) {
+  const where = isNew || event.google
+    ? (event.google ? `${event.series ? 'This event repeats. Changes here affect this day only. ' : ''}Saves to your Google Calendar.${mine.canWrite ? '' : mine.served ? ' Sign in to Google first.' : ' Google will ask you to sign in first.'}`
+      : usesGoogle() ? (mine.canWrite ? 'Saves to your Google Calendar.' : 'Saves here now, and to Google Calendar once you sign in.')
+      : mode === 'mine' ? 'Saves in this browser only. Connect Google to put it on your real calendar.' : 'This is the sample, so it saves in this browser only.')
+    : 'Saved in this browser only.';
+  editor.open(event, { isNew, where, repeats: isNew && usesGoogle() });
+}
+
+const asEvent = (task) => ({ title: task.title, minutes: task.minutes, kind: 'focus', task: task.id });
+/** The first gap on a day that fits a task, or nine o'clock if there is none. */
+function freeSpot(item, date) {
+  const isToday = date === todayKey();
+  const day = today();
+  const from = isToday ? Math.max(480, Math.ceil(now / 30) * 30) : 480;
+  const start = findSlot({ minutes: item.minutes }, isToday ? day.events : onDay(all(), date), isToday ? planned(day.tasks, saved.plan).filter((s) => s.id !== item.task) : [], from);
+  return { date, start: start ?? 540, end: (start ?? 540) + item.minutes, none: start == null };
+}
+/** Opens the editor on the next time that fits, so it can be checked or changed. */
+function suggest(task) {
+  const { dueDate: date, wish } = task;
+  const ahead = wish && (date > todayKey() || (date === todayKey() && wish.start > now));
+  if (ahead) return edit({ ...asEvent(task), date, ...(wish.allDay ? { allDay: true, last: date } : wish) }, true);
+  let spot = freeSpot(asEvent(task), todayKey());
+  if (spot.none) spot = freeSpot(asEvent(task), shift(todayKey(), 1));
+  edit({ ...asEvent(task), ...spot }, true);
+}
+
+/** Puts a task or an email on the calendar. */
+async function schedule(item, to) {
+  const title = item.email ? item.email.task : item.title;
+  const task = item.email ? `mail-${item.email.id}` : item.task ?? item.id;
+  const { event } = await saveEvent(null, { title, kind: 'focus', task, date: to.date, start: to.start, end: to.end });
+  const before = structuredClone(saved);
+  change((s) => {
+    delete s.plan[task];
+    if (item.email && !s.tasks.some((t) => t.id === task)) s.tasks.push(taskFrom(item.email));
+  });
+  toast(`On your calendar ${nearName(to.date, todayKey())}, ${clock(to.start)}`, async () => {
+    await remove(event, false, true);
+    change((s) => { s.plan = before.plan; s.tasks = before.tasks; });
+  });
+}
+
+/** Turns the plan into real events. */
+async function savePlan() {
+  const day = today();
+  const slots = planned(day.tasks, saved.plan).filter((s) => !saved.done[s.id] && s.end > now);
+  const { plan } = structuredClone(saved);
+  const made = [];
+  $('save-plan').disabled = true;
+  for (const s of slots) {
+    const { event } = await saveEvent(null, { title: s.title, kind: 'focus', task: s.id, date: todayKey(), start: s.start, end: s.end });
+    made.push(event);
+  }
+  $('save-plan').disabled = false;
+  change((s) => { for (const e of made) delete s.plan[e.task]; });
+  toast(`Put ${made.length} ${made.length === 1 ? 'task' : 'tasks'} on your calendar`, async () => {
+    for (const e of made) await remove(e, false, true);
+    change((s) => { s.plan = plan; });
+  });
+}
+
+/** Takes a task off the list, and off the calendar if it has a time there. */
+async function removeTask(task) {
+  const undo = undoable();
+  const { at, missed } = today().tasks.find((t) => t.id === task.id) ?? {};
+  const event = at ?? missed;
+  if (event?.google && !event.locked) {
+    try { await mine.remove(event); } catch (error) { return toast(error.message); }
+  } else if (event && !event.google) remove(event, false, true);
+  change((s) => {
+    s.tasks = s.tasks.filter((t) => t.id !== task.id);
+    delete s.plan[task.id];
+    delete s.done[task.id];
+  });
+  toast(`Deleted “${task.title}”`, () => { undo(); if (event?.google && !event.locked) tell(mine.restore(event)); });
+}
+
+function planOrClear() {
+  const undo = undoable();
+  if ($('plan-day').dataset.mode === 'clear') {
+    change((s) => { s.plan = {}; });
+    return toast('Cleared the plan', undo);
+  }
+  const before = saved.plan;
+  const day = today();
+  const result = planDay({ ...day, tasks: day.tasks.filter((t) => !t.at) });
+  const added = Object.keys(result.plan).filter((id) => result.plan[id] !== before[id]).length;
+  const left = result.noRoom.length;
+  if (!added) return toast(left ? "The tasks that are left don't fit in today's free time." : 'Nothing left to plan.');
+  change((s) => { s.plan = result.plan; });
+  toast(`Planned ${added} ${added === 1 ? 'task' : 'tasks'}${left ? `. No room today for ${left === 1 ? result.noRoom[0].title : `${left} more`}` : ''}`, undo);
+}
+
+const TABS = { answer: 'To answer', primary: 'Primary', updates: 'Updates', promotions: 'Promos', social: 'Social' };
+
+function drawInbox(day) {
+  fill($('inbox-tabs'), [inboxTab], () => Object.entries(TABS).map(([name, label]) => h('button', {
+    type: 'button', 'aria-pressed': String(name === inboxTab), 'data-key': `tab-${name}`, onclick: () => { inboxTab = name; render(); },
+  }, label)));
+  if (inboxTab === 'answer') drawEmails(day); else drawTab(day);
+}
+
+/** One of Gmail's own tabs, with nothing filtered out. */
+function drawTab({ emails, answered, now: t }) {
+  const own = mode === 'mine';
+  const name = inboxTab;
+  if (own && ['new', 'stale'].includes(mine.tab(name).state) && ['on', 'failed'].includes(mine.status)) mine.openTab(name);
+  const { items, next, state, problem } = own ? mine.tab(name) : {
+    state: 'ready',
+    items: [...(name === 'primary' ? emails.map((m) => ({ ...m, sent: m.arrived, seen: Boolean(answered[m.id]) })) : []), ...sample.mail[name]].filter((m) => m.sent <= t).sort((a, b) => b.sent - a.sent),
+  };
+  const when = (m) => {
+    if (!own) return m.sent >= 0 ? clock(m.sent) : 'Yesterday';
+    const sent = new Date(m.sent);
+    return keyOf(sent) === date ? clock(sent.getHours() * 60 + sent.getMinutes()) : say(keyOf(sent), { month: 'short', day: 'numeric' });
+  };
+  const onList = (m) => saved.tasks.some((task) => task.email === m.id);
+  fill($('emails'), [mode, name, state, problem, next, own && [mine.status, mine.problem], items.map((m) => [m.id, m.seen, openEmails.has(m.id), onList(m)])], () => {
+    if (own && !['on', 'failed'].includes(mine.status)) return [connectRow()];
+    if (!items.length) return [h('li', { class: 'empty' }, h('p', {}, { new: 'Reading…', loading: 'Reading…', failed: problem }[state] ?? 'Nothing here.'), state === 'failed' && h('button', { type: 'button', class: 'outline', 'data-key': 'again', onclick: () => mine.openTab(name) }, 'Try again'))];
+    return [...items.map((m) => {
+      const item = { ...m, task: m.task ?? m.subject, minutes: m.minutes ?? 10 };
+      return emailRow(item, h('span', { class: 'by' }, when(m)), [
+        m.link && h('a', { class: 'text', href: m.link, target: '_blank', rel: 'noopener', 'data-key': `open-${m.id}` }, 'Read in Gmail'),
+        onList(m) ? h('span', { class: 'meta' }, 'On your to-do list') : h('button', { type: 'button', class: 'text', 'data-key': `make-${m.id}`, onclick: () => makeTask(item) }, 'Make it a task'),
+      ], !m.seen);
+    }), next && h('li', { class: 'empty' }, h('button', { type: 'button', class: 'outline', 'data-key': 'older', disabled: state === 'loading', onclick: () => mine.openTab(name, true) }, state === 'loading' ? 'Reading…' : 'Show older'))];
+  });
+}
+
+/** One email: a line that opens, and can be dragged onto the calendar. */
+function emailRow(m, when, actions, unread = false) {
+  const open = openEmails.has(m.id);
+  return h('li', { class: unread ? 'email unread' : 'email', 'data-row': `email-${m.id}` },
+    h('button', {
+      type: 'button', class: 'email-head', 'aria-expanded': String(open), 'aria-controls': `email-${m.id}`, 'data-key': `email-${m.id}`,
+      onpointerdown: (e) => calendar.carry({ title: m.task, minutes: m.minutes, kind: 'focus', email: m }, e),
+      onclick: () => { if (open) openEmails.delete(m.id); else openEmails.add(m.id); render(); },
+    }, h('strong', {}, m.from, unread && h('span', { class: 'sr' }, ', unread')), when, h('span', { class: 'subject' }, m.subject)),
+    h('div', { id: `email-${m.id}`, class: 'email-body', hidden: !open }, ...(m.body ?? []).map((p) => h('p', {}, p)), h('div', { class: 'email-actions' }, actions)));
+}
+
+function drawEmails({ emails, answered, now: t }) {
+  const list = waiting(emails, answered, t).sort((a, b) => (a.due ?? 9999) - (b.due ?? 9999));
+  const onList = (m) => saved.tasks.some((task) => task.email === m.id);
+  fill($('emails'), [mode, 'answer', mode === 'mine' && [mine.status, mine.problem], ...list.map((m) => [m.id, openEmails.has(m.id), onList(m), dueText(m)])], () => {
+    if (mode === 'mine' && mine.status !== 'on' && !list.length) return [connectRow()];
+    if (!list.length) return [h('li', { class: 'empty' }, 'Nobody is waiting for you right now.')];
+    const rows = list.map((m) => emailRow(m,
+      h('span', { class: m.due != null && m.due <= t ? 'by late' : 'by' }, m.due != null ? `${m.due <= t ? 'was due' : 'by'} ${clock(m.due)}` : m.dueDay ? `by ${m.dueDay}` : m.since ? `since ${m.since}` : `since ${clock(m.arrived)}`),
+      [
+        h('button', { type: 'button', class: 'outline', 'data-key': `answer-${m.id}`, onclick: () => answer(m) }, 'Mark as answered'),
+        m.link && h('a', { class: 'text', href: m.link, target: '_blank', rel: 'noopener', 'data-key': `open-${m.id}` }, 'Open in Gmail'),
+        onList(m) ? h('span', { class: 'meta' }, 'On your to-do list') : h('button', { type: 'button', class: 'text', 'data-key': `make-${m.id}`, onclick: () => makeTask(m) }, 'Make it a task'),
+      ]));
+    // One of the two can load while the other fails.
+    return mode === 'mine' && mine.status === 'failed' ? [connectRow(), ...rows] : rows;
+  });
+}
+
+/** What the inbox says until Google is connected. */
+function connectRow() {
+  const { status, problem } = mine;
+  const text = {
+    missing: "Google sign-in isn't switched on for this copy of Araw yet. The weather and your own tasks work without it.",
+    off: "Connect Google to bring in today's calendar and the emails waiting for you.",
+    loading: 'Reading your calendar and inbox…',
+    asking: "Waiting for Google's window.",
+    expired: mine.served ? 'Sign in again to see your mail and calendar.' : 'Google asks you to sign in again after an hour.',
+    failed: problem,
+  }[status];
+  const label = { off: 'Connect Google', expired: 'Sign in again', failed: 'Try again' }[status];
+  return h('li', { class: 'empty' }, h('p', {}, text), label && h('button', { type: 'button', class: 'outline', 'data-key': 'connect', onclick: () => mine.connect() }, label));
+}
+
+function answer(email) {
+  const undo = undoable();
+  change((s) => {
+    s.answered[email.id] = true;
+    const task = s.tasks.find((t) => t.email === email.id);
+    if (task) s.done[task.id] = true;
+  });
+  toast('Marked as answered', undo);
+  $('inbox-title').scrollIntoView({ block: 'nearest' });
+}
+
+const taskFrom = ({ id, task, minutes, due, dueDay }) => ({ id: `mail-${id}`, made: Date.now(), email: id, custom: true, title: task, phrase: task[0].toLowerCase() + task.slice(1), minutes, due, dueDay, rank: dueDay ? 1 : undefined });
+function makeTask(email) {
+  const undo = undoable();
+  change((s) => { s.tasks.push(taskFrom(email)); });
+  toast(`Added “${email.task}” to your list`, undo);
+}
+
+function drawHours() {
+  $('hours').replaceChildren(...Array.from({ length: 18 }, (_, i) => {
+    const hour = 6 + i;
+    const label = hour % 12 || 12;
+    return h('span', { class: i % 3 ? '' : 'major', style: `left:${percent(hour * 60)}%` }, i % 3 ? `${label}` : `${label} ${hour < 12 ? 'am' : 'pm'}`);
+  }));
+  // Scattered the same way each time, and mostly to the right of the words.
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  $('stars').replaceChildren(...Array.from({ length: 80 }, () => {
+    const size = 1 + random() * 1.6;
+    return h('i', { style: `left:${Math.sqrt(random()) * 100}%;top:${random() * 100}%;width:${size}px;height:${size}px;opacity:${0.4 + random() * 0.6}` });
+  }));
+}
+
+/* ---------- adding things ---------- */
+
+async function add(e) {
+  e.preventDefault();
+  const input = $('add-text');
+  const say = (text) => { $('add-error').textContent = text; input.setAttribute('aria-invalid', String(!!text)); };
+  if (!input.value.trim()) { say(''); return input.focus(); } // a second click on Add isn't a mistake
+  const { error, ...found } = parse(input.value, now, todayKey());
+  say(error ?? '');
+  if (error) return input.focus();
+
+  const { type, ...fields } = found;
+  const id = `own-${crypto.randomUUID()}`; // two devices can add something at the same moment
+  const undo = undoable();
+  const clash = type === 'event' && !fields.allDay && overlapping(fields, onDay(all(), fields.date));
+  change((s) => { s.tasks.push({ id, made: Date.now(), custom: true, ...asTask(found) }); });
+  input.value = '';
+  point(id);
+  if (type === 'task') return toast(`Added “${fields.title}”, ${fields.dueDate ? `due ${nearName(fields.dueDate, todayKey())}` : shortDuration(fields.minutes)}`, undo);
+
+  const { event } = await saveEvent(null, { ...fields, kind: 'focus', task: id });
+  if (!calendar.days.includes(fields.date)) calendar.go(fields.date);
+  point(id);
+  toast(`Added “${fields.title}”. It's on your calendar ${nearName(fields.date, todayKey())}${fields.allDay ? '' : `, ${clock(fields.start)}`}${clash ? `, and overlaps ${clash.noun ?? clash.title}` : ''}`, async () => {
+    if (event.google) await remove(event, false, true);
+    change((s) => { s.tasks = s.tasks.filter((t) => t.id !== id); s.events = s.events.filter((x) => x.id !== event.id); });
+  });
+}
+
+/* ---------- the four sections ---------- */
+
+const projects = createProjects({
+  open: openPop, toast,
+  async local() { await account.check(); return account.state === 'none'; },
+  notes: () => saved.projects,
+  note: (id, fields) => change((s) => { s.projects[id] = { ...s.projects[id], ...fields }; }),
+  plan: ({ name, next }) => edit({ title: next ? `${name}: ${next}` : `Work on ${name}`, kind: 'focus', ...freeSpot({ minutes: 60 }, todayKey()) }, true),
+  changed: () => { render(); if (view === 'projects') paintSky(now); },
+});
+
+/** Shows one section and puts its address in the bar, so Back works. */
+function open(next) {
+  if (next !== view) history.pushState(null, '', `#${next}`);
+  arrive(next);
+}
+function arrive(next) {
+  if (next === view) return render();
+  view = next;
+  if (view !== 'today') stopPlaying();
+  document.body.dataset.view = view;
+  $('pop').hidePopover();
+  scrollTo(0, 0);
+  measure();
+  render();
+  paintSky(now);
+  holdHeight();
+  if (view === 'projects') projects.refresh();
+}
+
+function drawSections(day) {
+  document.body.dataset.view = view;
+  document.title = view === 'today' ? 'Araw: your whole day on one page' : `${VIEWS[view]} | Araw`;
+  if (!size) measure();
+  if (view === 'projects') projects.draw({ width: size.width, sea: size.sea });
+  const counts = { inbox: [waiting(day.emails, day.answered, day.now).length, 'to answer'], projects: [projects.waiting, 'waiting for you'] };
+  for (const link of $('sections').children) {
+    const name = link.hash.slice(1);
+    if (name === view) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+    const [count, what] = counts[name] ?? [0];
+    const badge = link.lastElementChild;
+    badge.hidden = !count;
+    if (count) badge.replaceChildren(String(count), h('span', { class: 'sr' }, ` ${what}`));
+  }
+}
+
+/* ---------- the sample day and your own day ---------- */
+
+/** Runs whenever the weather or Google brings something new. */
+function refreshed() {
+  if (mode !== 'mine') return;
+  source = mine.source();
+  stale();
+  drawSettings();
+  if (!playing) paintSky(now);
+  render();
+  holdHeight();
+  sendWaiting();
+}
+
+function drawSettings() {
+  const own = mode === 'mine';
+  for (const el of document.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== mode;
+  $('open-about').textContent = own ? 'My day' : 'Sample day';
+  $('about-title').textContent = own ? 'This is your day' : 'This is a sample day';
+  $('switch').textContent = own ? 'Back to the sample' : 'Open my day';
+  if (!own) return;
+  $('credit-place').textContent = { loading: 'Getting the weather for', failed: "The weather isn't loading for", ready: 'Weather for' }[mine.weatherState] + ` ${mine.city}.`;
+  if (document.activeElement !== $('city')) $('city').value = mine.city;
+  $('google-status').textContent = {
+    missing: "Not switched on for this copy of Araw yet. The weather and your own tasks work without it.",
+    off: 'Not connected.', asking: "Waiting for Google's window.", loading: 'Reading your calendar and inbox…', on: mine.served ? 'Signed in.' : 'Connected for this tab.',
+    expired: mine.served ? (account.state === 'in' ? 'Google needs you to sign in again.' : 'Signed out.') : 'Signed out. Google asks you to sign in again after an hour.', failed: mine.problem,
+  }[mine.status];
+  const online = account.state === 'in';
+  for (const el of document.querySelectorAll('[data-served]')) el.hidden = el.dataset.served !== String(mine.served);
+  $('mine-kept').textContent = `Today's date, live weather and your own tasks, saved in this browser${online ? ' and online' : ''}. Unfinished tasks carry over to tomorrow.`;
+  $('online').hidden = !online;
+  if (!$('erase').dataset.sure) $('online-status').textContent = !online ? '' : account.trouble ? `${account.waiting ? 'Your last changes are only in this browser for now.' : 'Looking for changes from your other devices failed.'} ${account.trouble}` : 'Everything is saved online.';
+  const button = $('google-button');
+  button.hidden = ['missing', 'loading'].includes(mine.status) || (mine.served && mine.status === 'on' && mine.canWrite);
+  button.textContent = { on: mine.served ? 'Allow changes' : 'Disconnect Google', off: 'Connect Google', expired: 'Sign in again', asking: 'Open it again' }[mine.status] ?? 'Try again';
+}
+
+function show(next) {
+  stopPlaying();
+  hideToast();
+  mode = next;
+  store.setSetting('mode', mode);
+  saved = store.load(mode, todayKey());
+  source = mode === 'mine' ? mine.source() : sampleDay;
+  stale();
+  inboxTab = 'answer';
+  follow = mode === 'mine';
+  now = follow ? clockNow() : sample.opensAt;
+  openEmails.clear();
+  projects.show(mode, sample.projects);
+  $('hint').hidden = true;
+  labelPlay();
+  drawSettings();
+  render();
+  paintSky(now);
+  holdHeight();
+  if (mode === 'mine') { mine.refresh(); projects.refresh(); }
+}
+
+function everyMinute() {
+  if (mode !== 'mine') return;
+  if (document.hidden) return account.hurry();
+  const changed = date !== keyOf();
+  if (changed) {
+    date = keyOf();
+    saved = store.load(mode, date);
+    keep();
+    source = mine.source();
+    stale();
+  }
+  account.tick();
+  mine.refresh(changed);
+  projects.refresh();
+  if (follow && !playing && now !== clockNow()) backToNow();
+}
+
+/* ---------- start ---------- */
+
+projects.show(mode, sample.projects);
+document.body.dataset.view = view;
+setUpSun();
+drawHours();
+drawSettings();
+render();
+sunrise();
+if (mode === 'mine') { mine.refresh(); projects.refresh(); }
+if (cameBack) {
+  account.check().then(() => toast(cameBack === 'done' && account.state === 'in' ? "You're signed in, and your day is saved online" : {
+    cancelled: 'Google sign-in was cancelled.', expired: 'That took too long. Try signing in again.',
+    other: "That Google account can't be used here. This copy of Araw only works for its owner.",
+    unready: "Signing in isn't set up on this copy of Araw yet.",
+  }[cameBack] ?? "Google sign-in didn't work. Try again in a minute."));
+}
+setInterval(everyMinute, 15000);
+document.addEventListener('visibilitychange', everyMinute);
+
+addEventListener('popstate', () => { const next = viewIn(location.hash) ?? (location.hash ? null : 'today'); if (next) arrive(next); });
+$('sections').addEventListener('click', (e) => { const link = e.target.closest('a'); if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); open(link.hash.slice(1)); });
+$('play').addEventListener('click', play);
+$('plan-day').addEventListener('click', planOrClear);
+$('save-plan').addEventListener('click', savePlan);
+$('new-event').addEventListener('click', () => {
+  const day = calendar.days.includes(todayKey()) ? todayKey() : calendar.cursor;
+  edit({ minutes: 60, ...freeSpot({ minutes: 60 }, calendar.cursor > day ? calendar.cursor : day) }, true);
+});
+$('add').addEventListener('submit', add);
+$('calendar-notice').lastChild.addEventListener('click', () => (mine.status === 'on' && mine.canWrite ? sendWaiting() : mine.connect()));
+// Araw can be open in two tabs. Each takes in what the other saves, so neither undoes it.
+addEventListener('storage', (e) => {
+  if (e.key !== store.keyFor(mode)) return;
+  hideToast(); // its Undo would take away what the other tab did
+  saved = store.load(mode, todayKey());
+  stale();
+  render();
+  holdHeight();
+});
+$('open-about').addEventListener('click', () => { stopPlaying(); $('about').showModal(); });
+$('close-about').addEventListener('click', () => $('about').close());
+$('about').addEventListener('click', (e) => { if (e.target === $('about')) $('about').close(); });
+$('switch').addEventListener('click', () => { $('about').close(); show(mode === 'mine' ? 'sample' : 'mine'); });
+$('google-button').addEventListener('click', () => (mine.status === 'on' && !mine.served ? mine.disconnect() : mine.connect()));
+$('sign-out').addEventListener('click', async () => {
+  try { await account.signOut(); } catch (error) { $('online-status').textContent = error.message; return; }
+  signedOut("Signed out. Your day is saved online, and isn't in this browser any more.");
+});
+$('erase').addEventListener('click', async () => {
+  const button = $('erase');
+  if (!button.dataset.sure) {
+    button.dataset.sure = 'yes';
+    button.textContent = 'Yes, delete it on the server';
+    $('online-status').textContent = 'This deletes what is saved online, signs out every device and takes back the key to Google. This browser keeps its own copy.';
+    return;
+  }
+  calmErase();
+  try { await account.erase(); } catch (error) { $('online-status').textContent = error.message; return; }
+  signedOut('Deleted everything that was saved online');
+});
+const calmErase = () => { delete $('erase').dataset.sure; $('erase').textContent = 'Delete what is saved online'; };
+$('about').addEventListener('close', calmErase);
+function signedOut(message) {
+  mine.disconnect();
+  saved = store.load(mode, todayKey());
+  stale();
+  $('about').close();
+  render();
+  holdHeight();
+  toast(message);
+}
+// Pressing Back on Google's page can bring this one back just as it was left.
+addEventListener('pageshow', (e) => { if (e.persisted && mode === 'mine') mine.refresh(true); });
+$('place').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('city').value.trim();
+  const say = (text) => { $('city-error').textContent = text; $('city').setAttribute('aria-invalid', String(!!text)); };
+  if (!name) return say('Type a city.');
+  try {
+    say(await mine.setCity(name) ? '' : `No city called “${name}” was found.`);
+  } catch {
+    say("The weather service can't be reached right now.");
+  }
+  if (!$('city-error').textContent) $('city').value = mine.city;
+});
+$('reset').addEventListener('click', () => {
+  store.clear(mode);
+  saved = store.load(mode, todayKey());
+  stale();
+  openEmails.clear();
+  $('about').close();
+  setNow(sample.opensAt);
+  holdHeight();
+  toast('Started the sample over');
+});
+const fit = () => { measure(); if (view === 'projects') render(); paintSky(now); holdHeight(); };
+addEventListener('resize', fit);
+// The width can also change without the window changing, when a scrollbar appears.
+new ResizeObserver(() => { if ($('band').clientWidth !== size?.width) fit(); }).observe($('band'));
+calm.addEventListener('change', () => paintSky(now));
+document.fonts.ready.then(holdHeight);
+// A pop-up stays beside what it describes, so it closes once the page has moved from under it.
+addEventListener('scroll', () => { if (Math.abs(scrollY - popAt) > 8 && $('pop').matches(':popover-open')) $('pop').hidePopover(); }, { passive: true });
