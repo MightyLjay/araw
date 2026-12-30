@@ -60,7 +60,8 @@ export function arrange(list, { width, sea }) {
     const w = LENGTH * unit;
     const h = HEIGHT * unit;
     const seed = hash(boat.id);
-    const tag = { w: boat.name.length * 7.4 + 22, h: (boat.state === 'waiting' ? 46 : 28) + (boat.share == null ? 0 : 6) };
+    const tag = { w: Math.max(boat.name.length * 7.4, boat.state === 'waiting' ? 98 : 0) + 22, // "Waiting for you" can be the longer line
+      h: (boat.state === 'waiting' ? 46 : 28) + (boat.share == null ? 0 : 6) };
     const margin = Math.max(w * 0.55, Math.min(tag.w / 2, width * 0.4)) + 6;
     const home = margin + ((seed % 997) / 996) * Math.max(0, width - margin * 2);
     const rects = (x) => ({

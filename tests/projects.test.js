@@ -85,6 +85,8 @@ test('newer boats float closer, all of them on the water', () => {
     const busy = arrange(list.map((p) => ({ ...p, days: 0 })), size);
     assert.ok(busy.filter((b) => b.down > busy[0].down * 0.6).length <= 4, 'the water never fills up with close boats');
   }
+  const short = arrange(Array.from({ length: 20 }, (_, i) => ({ id: `s${i}`, name: 'Map', days: i, state: 'waiting', share: 0 })), { width: 1440, sea: 480 });
+  assert.ok(short.every((b) => b.x >= 60 && b.x <= 1380), 'the words "Waiting for you" fit beside a short name');
   assert.deepEqual(arrange([], { width: 1000, sea: 300 }), []);
   assert.equal(arrange([{ id: 'one', name: 'One', days: 0, state: 'quiet' }], { width: 1000, sea: 300 }).length, 1);
 });
@@ -110,8 +112,8 @@ test('says who is waiting, and how long ago you were there', () => {
 test('what you saved moves along when a project turns out to be on GitHub', () => {
   const step = { text: 'Ask Ana', done: true, made: 5 };
   const notes = { a1: { hidden: true, next: 'Pick a title' }, 'a1/x': step, 'a11/y': step, 'gh-2/z': step };
-  const changes = carried(notes, [{ id: 'gh-1', was: 'a1' }, { id: 'gh-2' }]);
+  const changes = carried(notes, [{ id: 'gh-1', was: ['b7', 'a1'] }, { id: 'gh-2' }]);
   assert.deepEqual(changes, { a1: null, 'a1/x': null, 'gh-1': { hidden: true }, 'gh-1/x': step, 'gh-1/next': { text: 'Pick a title', done: false, made: 0 } });
   const after = Object.fromEntries(Object.entries({ ...notes, ...changes }).filter(([, v]) => v));
-  assert.deepEqual(carried(after, [{ id: 'gh-1', was: 'a1' }]), {}, 'it happens once');
+  assert.deepEqual(carried(after, [{ id: 'gh-1', was: ['b7', 'a1'] }]), {}, 'it happens once');
 });

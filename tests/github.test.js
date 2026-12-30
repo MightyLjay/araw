@@ -89,8 +89,10 @@ test('a project on this computer and on GitHub is one boat', () => {
   const here = [{ id: 'a1', name: 'My map', repo: 'Mika/Flood-Map', last: 5, state: 'waiting', question: 'Red?', steps: [{ text: 'new', done: true }], questions: [], file: 'PROGRESS.md', shown: true }, { id: 'b2', name: 'Notes', last: 9, state: 'quiet', shown: true }];
   const repos = [{ id: 'gh-1', name: 'Flood map', repo: 'mika/flood-map', last: 7, state: 'quiet', steps: [], questions: [], url: 'https://github.com/mika/flood-map', shown: false }, { id: 'gh-2', name: 'Film', repo: 'mika/film', last: 8, state: 'waiting', shown: true }];
   const list = joined(here, repos);
-  assert.deepEqual(list.map((p) => [p.id, p.name, p.state, p.last]), [['b2', 'Notes', 'quiet', 9], ['gh-2', 'Film', 'waiting', 8], ['gh-1', 'My map', 'waiting', 7]]);
+  assert.deepEqual(list.map((p) => [p.id, p.name, p.state, p.last]), [['b2', 'Notes', 'quiet', 9], ['gh-2', 'Film', 'waiting', 8], ['gh-1', 'Flood map', 'waiting', 7]]);
   assert.deepEqual([list[2].steps[0].text, list[2].url, list[2].shown], ['new', 'https://github.com/mika/flood-map', true]);
+  const [copy] = joined([{ id: 'c3', name: 'Copy', repo: 'mika/flood-map', last: 6, state: 'quiet', shown: true }, ...here.slice(0, 1)], repos.slice(0, 1));
+  assert.deepEqual([copy.was, copy.state, copy.question, copy.steps.length], [['c3', 'a1'], 'waiting', 'Red?', 1], 'two copies are still one boat');
 });
 
 test('reads the steps and the GitHub address from a folder', async (t) => {
@@ -104,4 +106,18 @@ test('reads the steps and the GitHub address from a folder', async (t) => {
   await writeFile(join(root, 'sessions', 'local_1.json'), JSON.stringify({ sessionId: 'local_1', cwd: folder, title: 'Map', lastActivityAt: now }));
   const [p] = await readProjects({ sessions: [join(root, 'sessions')], logs: join(root, 'none'), now, git: () => 0 });
   assert.deepEqual([p.repo, p.recap, p.steps.length, p.file], ['mika/flood-map', 'The legend.', 2, 'PROGRESS.md']);
+});
+
+test('finds a project one folder deeper, unless there are several', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'araw-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const copy = async (folder, name) => { await mkdir(join(folder, '.git'), { recursive: true }); await writeFile(join(folder, '.git', 'config'), `[remote "origin"]\n\turl = git@github.com:mika/${name}.git\n`); };
+  await copy(join(root, 'gym', 'gym'), 'gym');
+  await writeFile(join(root, 'gym', 'gym', 'PROGRESS.md'), '- [x] a\n');
+  await copy(join(root, 'mixed', 'one'), 'one');
+  await copy(join(root, 'mixed', 'two'), 'two');
+  await mkdir(join(root, 'sessions'));
+  for (const [i, name] of ['gym', 'mixed'].entries()) await writeFile(join(root, 'sessions', `local_${i}.json`), JSON.stringify({ sessionId: `local_${i}`, cwd: join(root, name), title: name, lastActivityAt: now - i }));
+  const [gym, mixed] = await readProjects({ sessions: [join(root, 'sessions')], logs: join(root, 'none'), now, git: () => undefined });
+  assert.deepEqual([gym.repo, gym.steps.length, mixed.repo], ['mika/gym', 1, undefined]);
 });

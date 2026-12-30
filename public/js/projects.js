@@ -26,9 +26,13 @@ export function ago(last, now = Date.now()) {
  */
 export function carried(notes, projects) {
   const changes = {};
-  for (const { id, was } of projects) {
+  for (const { id, was = [] } of projects) {
     for (const [key, value] of Object.entries(notes)) {
-      if (was && (key === was || key.startsWith(`${was}/`))) { changes[key] = null; changes[id + key.slice(was.length)] ??= notes[id + key.slice(was.length)] ?? value; }
+      const old = was.find((w) => key === w || key.startsWith(`${w}/`));
+      if (!old) continue;
+      const now = id + key.slice(old.length);
+      changes[key] = null;
+      changes[now] ??= notes[now] ?? value;
     }
     const about = changes[id] ?? notes[id];
     if (about?.next) {

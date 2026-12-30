@@ -134,6 +134,21 @@ async function repoIn(folder) {
   const config = await readFile(join(folder, '.git', 'config'), 'utf8').catch(() => '');
   return config.match(/\[remote "origin"\][^[]*?\burl\s*=\s*\S*github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\s*$/m)?.[1];
 }
+/**
+ * Where the project itself is, and its name on GitHub. That is the folder a chat was started in, or
+ * the only copy from GitHub right inside it.
+ */
+async function homeOf(folders) {
+  const look = async (list) => (await Promise.all(list.map(async (folder) => ({ folder, repo: await repoIn(folder) })))).filter((f) => f.repo);
+  const [found] = await look(folders);
+  if (found) return found;
+  const inside = (await Promise.all(folders.filter((f) => !shared.has(f.toLowerCase())).map(async (folder) => {
+    const names = await readdir(folder, { withFileTypes: true }).catch(() => []);
+    return names.filter((d) => d.isDirectory() && !/^(\.|node_modules$)/.test(d.name)).slice(0, 80).map((d) => join(folder, d.name));
+  }))).flat();
+  const deeper = await look(inside);
+  return new Set(deeper.map((f) => f.repo.toLowerCase())).size === 1 ? deeper[0] : { folder: folders[0] };
+}
 /** The steps in the project's own file, which may be newer than the ones on GitHub. */
 async function stepsIn(folder) {
   for (const file of ['PROGRESS.md', join('docs', 'PROGRESS.md'), 'TODO.md']) {
@@ -166,7 +181,7 @@ export function grouped(sessions) {
     return {
       id: createHash('sha256').update(key).digest('hex').slice(0, 12),
       name: tidy(named?.title || (scratch ? all[0].title : basename(all.at(-1).at)) || 'Untitled'),
-      root: all.reduce((a, b) => (b.at.length < a.length ? b.at : a), all[0].at), sessions: all, scratch, named: Boolean(named), pinned: all.some((s) => s.pinned), last: all[0].last,
+      folders: [...new Set(all.map((s) => s.at))].sort((a, b) => a.length - b.length), sessions: all, scratch, named: Boolean(named), pinned: all.some((s) => s.pinned), last: all[0].last,
     };
   });
 }
@@ -182,8 +197,8 @@ export async function readProjects({ sessions: folders, logs: logFolder = join(h
     const waiting = newest.waiting ? newest : null;
     const working = sessions.find((s) => s.busy && now - (s.written ?? s.last) < 20 * 60000);
     const speaks = waiting ?? working ?? newest;
-    const root = p.root ?? newest.folder;
-    const [repo, progress] = p.scratch ? [] : await Promise.all([repoIn(root), stepsIn(root)]);
+    const { folder, repo } = await homeOf(p.folders);
+    const progress = p.scratch && !repo ? null : await stepsIn(folder);
     return {
       id: p.id, name: p.name, last: p.last,
       // One-off chats stay out of the way unless you pinned or named them.
@@ -191,7 +206,7 @@ export async function readProjects({ sessions: folders, logs: logFolder = join(h
       state: waiting ? 'waiting' : working ? 'working' : 'quiet',
       question: speaks.question ?? '', recap: speaks.recap || progress?.recap || '',
       repo, steps: progress?.steps ?? [], questions: progress?.questions ?? [], file: progress?.file,
-      changes: p.scratch || !recent ? undefined : await git(newest.folder),
+      changes: p.scratch || !recent ? undefined : await git(newest.folder) ?? (repo && await git(folder)),
       open: `claude://claude.ai/epitaxy/${speaks.id}`,
     };
   }));
@@ -203,12 +218,18 @@ export async function readProjects({ sessions: folders, logs: logFolder = join(h
  * computer knows what Claude is doing and has the newest steps, and GitHub knows the rest.
  */
 export function joined(here, repos) {
-  const byRepo = new Map(repos.map((r) => [r.repo.toLowerCase(), r]));
-  const list = here.map((p) => {
-    const r = byRepo.get(p.repo?.toLowerCase());
-    if (!r) return p;
-    byRepo.delete(p.repo.toLowerCase());
-    return { ...r, ...p, id: r.id, was: p.id, last: Math.max(p.last, r.last), shown: p.shown || r.shown, state: p.state === 'quiet' ? r.state : p.state, ...(!p.file && { steps: r.steps, questions: r.questions, file: r.file }) };
+  const known = new Map(repos.map((r) => [r.repo.toLowerCase(), r]));
+  const onGitHub = (p) => known.get(p.repo?.toLowerCase());
+  const both = repos.map((r) => {
+    const copies = here.filter((p) => onGitHub(p) === r); // newest first
+    if (!copies.length) return r;
+    const p = copies.find((c) => c.state === 'waiting') ?? copies.find((c) => c.state === 'working') ?? copies[0];
+    const steps = copies.find((c) => c.file) ?? r;
+    return {
+      ...r, ...p, id: r.id, name: r.name, was: copies.map((c) => c.id), last: Math.max(r.last, ...copies.map((c) => c.last)),
+      shown: r.shown || copies.some((c) => c.shown), state: p.state === 'quiet' ? r.state : p.state,
+      steps: steps.steps, questions: steps.questions, file: steps.file,
+    };
   });
-  return [...list, ...byRepo.values()].sort((a, b) => b.last - a.last);
+  return [...here.filter((p) => !onGitHub(p)), ...both].sort((a, b) => b.last - a.last);
 }

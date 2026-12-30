@@ -99,7 +99,7 @@ The server runs on [Cloudflare Workers](https://workers.cloudflare.com/) with a 
    - `VAULT_KEY`, which it makes for you
 4. Put it online with `npx wrangler deploy --secrets-file .dev.vars`. Later, `npx wrangler deploy` is enough.
 5. In the Google client, add `https://YOUR-ADDRESS/api/google/callback` under *Authorized redirect URIs*.
-6. For your projects, [make a GitHub key](https://github.com/settings/personal-access-tokens/new?name=Araw&description=Read+my+projects&expires_in=366&contents=read) that can only read. Choose *All repositories*, run `node scripts/secrets.js github` to paste it in, and repeat step 4 with the secrets file. It lasts a year.
+6. For your projects, [make a GitHub key](https://github.com/settings/personal-access-tokens/new?name=Araw&description=Read+my+projects&expires_in=366&contents=read) that can only read. Choose *All repositories*, run `node scripts/secrets.js github` to paste it in, and repeat step 4 with the secrets file. Araw tells you when the key has run out.
 
 ## How it's put together
 

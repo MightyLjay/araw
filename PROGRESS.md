@@ -4,9 +4,9 @@ The live site stays on `main`. The project tracker is on the `github-projects` b
 
 ## Doing
 
-Projects from GitHub, with a tracker for each one. It is built and tested. Two steps are left before it works on the live site.
+Projects from GitHub, with a tracker for each one. It is built, and tested with the real projects on this computer.
 
-- [ ] Make a GitHub key that can only read, and paste it in
+- [x] Make a GitHub key that can only read, and paste it in
 - [ ] Put it live and check it there with the real projects
 
 ## Done
