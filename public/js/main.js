@@ -950,9 +950,12 @@ async function add(e) {
 
 const projects = createProjects({
   open: openPop, toast,
-  async local() { await account.check(); return account.state === 'none'; },
+  async where() { await account.check(); return { none: 'here', in: 'in', out: 'out' }[account.state] ?? 'unknown'; },
+  signIn: () => $('google-button').click(),
   notes: () => saved.projects,
-  note: (id, fields) => change((s) => { s.projects[id] = { ...s.projects[id], ...fields }; }),
+  note(id, fields) { change((s) => { s.projects[id] = { ...s.projects[id], ...fields }; }); paintSky(now); },
+  forget(id) { change((s) => { delete s.projects[id]; }); paintSky(now); },
+  replace(changes) { change((s) => { for (const [id, value] of Object.entries(changes)) { if (value) s.projects[id] = value; else delete s.projects[id]; } }); },
   plan: ({ name, next }) => edit({ title: next ? `${name}: ${next}` : `Work on ${name}`, kind: 'focus', ...freeSpot({ minutes: 60 }, todayKey()) }, true),
   changed: () => { render(); if (view === 'projects') paintSky(now); },
 });
@@ -973,7 +976,7 @@ function arrive(next) {
   render();
   paintSky(now);
   holdHeight();
-  if (view === 'projects') projects.refresh();
+  if (view === 'projects') projects.refresh(20000);
 }
 
 function drawSections(day) {
@@ -1144,6 +1147,7 @@ function signedOut(message) {
   $('about').close();
   render();
   holdHeight();
+  projects.refresh(0);
   toast(message);
 }
 // Pressing Back on Google's page can bring this one back just as it was left.

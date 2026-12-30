@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { arrange, chooseSails, SAILS } from '../public/js/boats.js';
-import { ago, fleetHeadline } from '../public/js/projects.js';
+import { ago, carried, fleetHeadline } from '../public/js/projects.js';
 import { howItStands, readProjects } from '../scripts/projects.js';
 
 const HOUR = 36e5;
@@ -105,4 +105,13 @@ test('says who is waiting, and how long ago you were there', () => {
   assert.equal(fleetHeadline([p('Map'), p('Gym')]), 'Two projects are waiting for you.');
   assert.equal(fleetHeadline([...'abcdefg'].map((n) => p(n))), '7 projects are waiting for you.');
   assert.deepEqual([0, 5, 60, 180, 1440, 4320, 30000].map((m) => ago(now - m * 60000, now)), ['just now', '5 minutes ago', 'an hour ago', '3 hours ago', 'yesterday', '3 days ago', '3 weeks ago']);
+});
+
+test('what you saved moves along when a project turns out to be on GitHub', () => {
+  const step = { text: 'Ask Ana', done: true, made: 5 };
+  const notes = { a1: { hidden: true, next: 'Pick a title' }, 'a1/x': step, 'a11/y': step, 'gh-2/z': step };
+  const changes = carried(notes, [{ id: 'gh-1', was: 'a1' }, { id: 'gh-2' }]);
+  assert.deepEqual(changes, { a1: null, 'a1/x': null, 'gh-1': { hidden: true }, 'gh-1/x': step, 'gh-1/next': { text: 'Pick a title', done: false, made: 0 } });
+  const after = Object.fromEntries(Object.entries({ ...notes, ...changes }).filter(([, v]) => v));
+  assert.deepEqual(carried(after, [{ id: 'gh-1', was: 'a1' }]), {}, 'it happens once');
 });

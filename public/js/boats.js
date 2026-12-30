@@ -34,6 +34,8 @@ export function chooseSails(ids) {
 const LENGTH = 19; // of the hull, in the same units as the camera's height
 const HEIGHT = 27; // up to the top of the mast
 const FLAG = 4;
+/** How far up the sail is. A boat without any steps just sails. */
+const hoist = (share) => (share == null ? 1 : 0.24 + 0.76 * share);
 
 const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
@@ -58,7 +60,7 @@ export function arrange(list, { width, sea }) {
     const w = LENGTH * unit;
     const h = HEIGHT * unit;
     const seed = hash(boat.id);
-    const tag = { w: boat.name.length * 7.4 + 22, h: boat.state === 'waiting' ? 46 : 28 };
+    const tag = { w: boat.name.length * 7.4 + 22, h: (boat.state === 'waiting' ? 46 : 28) + (boat.share == null ? 0 : 6) };
     const margin = Math.max(w * 0.55, Math.min(tag.w / 2, width * 0.4)) + 6;
     const home = margin + ((seed % 997) / 996) * Math.max(0, width - margin * 2);
     const rects = (x) => ({
@@ -85,7 +87,7 @@ export function arrange(list, { width, sea }) {
       return l - from > to - r ? [from, Math.max(l, from + 28)] : [Math.min(r, to - 28), to];
     }, [best.x - reach, best.x + reach]);
     placed.push({
-      ...best, seen, id: boat.id, state: boat.state, down, w, h, unit, labelled: !hidden || boat.state === 'waiting',
+      ...best, seen, id: boat.id, state: boat.state, share: boat.share ?? null, down, w, h, unit, labelled: !hidden || boat.state === 'waiting',
       away, across, scale,
       // Side on to the viewer, wherever it floats, and turned a little. Some go left and some go right.
       heading: Math.atan2(across, away) + left * (Math.PI / 2 + 0.12 + ((seed >> 7) % 100) / 250),
@@ -97,7 +99,7 @@ export function arrange(list, { width, sea }) {
 
 /* ---------- the shape of a vinta ---------- */
 
-const [HULL, TRIM, WOOD, SAIL] = [0, 1, 2, 3];
+const [HULL, TRIM, WOOD, YARD, SAIL] = [0, 1, 2, 2.4, 3];
 
 /** Points along x (bow), y (side) and z (up), as triangles of position, normal, part and stripe. */
 function shape() {
@@ -170,7 +172,7 @@ function shape() {
   }
   pole([0.9, 0, 0.6], [0.5, 0, HEIGHT], 0.24, WOOD, 0.12);
   pole([5.9, 0.35, 3.05], [-7.9, 0.35, 3.95], 0.16, WOOD);
-  pole([5.4, 0.35, 15.9], [-5.9, 0.35, 25.3], 0.17, WOOD, 0.1);
+  pole([5.4, 0.35, 15.9], [-5.9, 0.35, 25.3], 0.17, YARD, 0.1); // comes down with the sail
 
   // The flag, flying from the top of the mast.
   const [WAVES_LONG, WAVES_HIGH] = [12, 3];
@@ -197,6 +199,7 @@ uniform float uWet;
 uniform vec4 uAt;      // how far away, how far across, heading, scale
 uniform float uPhase;
 uniform float uFlag;   // 0 down, 1 at the top of the mast
+uniform float uHoist;  // the same for the sail
 uniform float uMirror; // 1 while drawing the reflection
 out vec3 vWorld;
 out vec3 vNormal;
@@ -214,8 +217,11 @@ void main() {
     p.z += sin(ripple * 0.6) * 0.3 * along - (1.0 - uFlag) * 20.0;
     p.x = mix(0.5, p.x, smoothstep(0.0, 0.3, uFlag));
     n = normalize(vec3(cos(ripple) * 0.7, 1.0, 0.0));
-  } else if (aPart.x > 2.5) {
-    p.y += sin(uTime * 4.0 + uPhase + along * 2.5) * 0.16;
+  } else if (aPart.x > 2.2) {
+    // The sail and the yard it hangs from slide down towards the boom, and the cloth gathers there.
+    float back = aPart.x > 2.5 ? along : (5.4 - p.x) / 11.3;
+    p.xz = mix(mix(vec2(5.4, 3.1), vec2(-7.4, 3.9), back), p.xz, uHoist);
+    if (aPart.x > 2.5) p.y = p.y * mix(0.7, 1.0, uHoist) + sin(uTime * 4.0 + uPhase + along * 2.5) * 0.16;
   }
   p *= uAt.w;
 
@@ -303,7 +309,7 @@ void main() {
   outColor = vec4(min(col, 1.0), 1.0);
 }`;
 
-const UNIFORMS = ['uSize', 'uSea', 'uTime', 'uWet', 'uAt', 'uPhase', 'uFlag', 'uMirror', 'uDay', 'uLit', 'uStripes', 'uLight', 'uMiddle', 'uHaze', 'uHorizon', 'uSunward', 'uGlint'];
+const UNIFORMS = ['uSize', 'uSea', 'uTime', 'uWet', 'uAt', 'uPhase', 'uFlag', 'uHoist', 'uMirror', 'uDay', 'uLit', 'uStripes', 'uLight', 'uMiddle', 'uHaze', 'uHorizon', 'uSunward', 'uGlint'];
 const ease = (k) => 1 - (1 - Math.min(1, Math.max(0, k))) ** 3;
 const paint = new Map(); // stripes as numbers, worked out once for each sail
 const numbers = (stripes) => {
@@ -366,7 +372,11 @@ export function createFleet(gl) {
         gl.uniform1f(u.uMirror, mirror);
         gl.clear(gl.DEPTH_BUFFER_BIT);
         for (const boat of boats) {
-          const since = seen.get(boat.id) ?? { boat: time, flag: null };
+          const since = seen.get(boat.id) ?? { boat: time, flag: null, sail: 0.24, at: time };
+          // A sail goes up or down slowly, also when you tick something off.
+          const pull = still ? 1 : 1 - Math.exp(-(time - since.at) * 1.6);
+          since.sail += (hoist(boat.share) - since.sail) * pull;
+          since.at = time;
           if (boat.state !== 'waiting') since.flag = null; else since.flag ??= time;
           seen.set(boat.id, since);
           // Each one glides in to its place, then its flag goes up.
@@ -376,6 +386,7 @@ export function createFleet(gl) {
           gl.uniform4f(u.uAt, boat.away + Math.cos(boat.heading) * drift, boat.across + Math.sin(boat.heading) * drift, boat.heading, boat.scale);
           gl.uniform1f(u.uPhase, boat.phase);
           gl.uniform1f(u.uFlag, raised);
+          gl.uniform1f(u.uHoist, since.sail);
           gl.uniform1f(u.uLit, boat.lit ? 1 : 0);
           gl.uniform3fv(u.uStripes, numbers(boat.stripes));
           // The flag is the last thing in the shape, so a boat without one stops short of it.
@@ -387,15 +398,18 @@ export function createFleet(gl) {
 }
 
 /** The same boat as a small flat drawing, for lists and for browsers without WebGL2. */
-export function boatIcon(stripes) {
+export function boatIcon(stripes, share) {
   const make = (tag, props) => {
     const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [key, value] of Object.entries(props)) el.setAttribute(key, value);
     return el;
   };
   const svg = make('svg', { viewBox: '0 0 40 48', class: 'vinta', 'aria-hidden': 'true' });
-  const [low, high] = [[[8, 38], [34, 36]], [[12, 3], [32, 18]]];
+  const up = hoist(share);
+  const low = [[8, 38], [34, 36]];
+  const high = [[12, 3], [32, 18]].map((p, i) => p.map((v, k) => low[i][k] + (v - low[i][k]) * up));
   const mix = (line, t) => line[0].map((v, i) => (v + (line[1][i] - v) * t).toFixed(2)).join(' ');
+  if (up < 0.95) svg.append(make('path', { d: 'M20 37V5', stroke: '#8a6238', 'stroke-width': 1.6, 'stroke-linecap': 'round' })); // the bare mast
   stripes.forEach((fill, i) => svg.append(make('path', { fill, d: `M${mix(low, i / 6)}L${mix(high, i / 6)}L${mix(high, (i + 1) / 6)}L${mix(low, (i + 1) / 6)}z` })));
   svg.append(make('path', { d: 'M2 39q18 5 36-2l-3 6q-15 4-29 0z', fill: '#5a3320' }));
   return svg;

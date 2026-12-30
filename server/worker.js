@@ -2,6 +2,7 @@
 // same day. Your browser reads mail and calendar from Google itself, so they don't pass through here.
 // All that is kept of an email is the title of a to-do you made from it, and that you answered it.
 import { GOOGLE_CLIENT_ID } from '../public/js/config.js';
+import { readRepos } from './github.js';
 import * as google from './google.js';
 import { fingerprint, random, seal, unseal } from './vault.js';
 
@@ -177,11 +178,26 @@ async function sync(c) {
   return reply({ seq: mine?.seq ?? 0, era: mine?.era, items: items.map(({ key, value, at }) => (value === null ? { key, gone: true, at } : { key, value: JSON.parse(value), at })) });
 }
 
+/* ---------- your projects ---------- */
+
+/** Your projects from GitHub, for you only. They pass through here and none of it is saved. */
+async function projects(c) {
+  mustBeOurs(c.request, c.url);
+  await mustBeIn(c);
+  if (!c.env.GITHUB_KEY) return reply({ connected: false, projects: [] });
+  try {
+    return reply({ connected: true, projects: await readRepos(c.env, c) });
+  } catch (error) {
+    console.error(`Projects: ${error.message}`);
+    throw error.code === 'key' ? new Problem(409, "GitHub doesn't accept Araw's key any more, so it needs a new one.") : new Problem(502, "GitHub can't be reached right now.");
+  }
+}
+
 /* ---------- the way in ---------- */
 
 const ROUTES = {
   'GET /api/me': me, 'GET /api/google/start': start, 'GET /api/google/callback': callback,
-  'GET /api/google/pass': pass, 'POST /api/sync': sync, 'POST /api/signout': signOut, 'POST /api/erase': erase,
+  'GET /api/google/pass': pass, 'GET /api/projects': projects, 'POST /api/sync': sync, 'POST /api/signout': signOut, 'POST /api/erase': erase,
 };
 
 export default {

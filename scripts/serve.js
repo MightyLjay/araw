@@ -3,7 +3,8 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readProjects } from './projects.js';
+import { readRepos } from '../server/github.js';
+import { joined, readProjects } from './projects.js';
 
 const root = fileURLToPath(new URL('../public/', import.meta.url));
 const port = Number(process.env.PORT) || 4173;
@@ -19,6 +20,18 @@ const types = {
   '.webmanifest': 'application/manifest+json',
 };
 
+/** With a GitHub key in .dev.vars, projects that aren't on this computer show up too. */
+let repos = { at: 0, list: [] };
+async function onGitHub() {
+  const GITHUB_KEY = (await readFile(new URL('../.dev.vars', import.meta.url), 'utf8').catch(() => '')).match(/^GITHUB_KEY="?([^"\r\n]+)/m)?.[1];
+  if (!GITHUB_KEY) return [];
+  if (Date.now() - repos.at > 120000) {
+    repos.at = Date.now();
+    repos.list = await readRepos({ GITHUB_KEY }).catch((error) => { console.error(error.message); return repos.list; });
+  }
+  return repos.list;
+}
+
 /** Your project list is for this page only. Other sites open in the browser can't ask for it. */
 const isOurs = ({ headers }) => [`localhost:${port}`, `127.0.0.1:${port}`].includes(headers.host) && ['same-origin', undefined].includes(headers['sec-fetch-site']);
 
@@ -27,7 +40,7 @@ createServer(async (req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     if (path === '/local/projects.json') {
       if (!isOurs(req)) { res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('Not allowed'); }
-      const projects = await readProjects();
+      const projects = joined(...await Promise.all([readProjects(), onGitHub()]));
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'cross-origin-resource-policy': 'same-origin' });
       return res.end(JSON.stringify({ projects }));
     }

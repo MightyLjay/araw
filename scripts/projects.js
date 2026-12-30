@@ -1,11 +1,13 @@
 // Reads which projects you've been working on in the Claude app on this computer: their names,
-// when you last used them, and whether Claude is waiting for an answer. It only ever reads.
+// when you last used them, whether Claude is waiting for an answer, and how far along each one is.
+// It only ever reads.
 // The app doesn't document these files, so anything missing or unfamiliar is skipped.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
+import { readProgress } from '../public/js/progress.js';
 
 const DAY = 864e5;
 const RECENT = 14 * DAY;
@@ -127,6 +129,20 @@ function uncommitted(folder) {
   return count;
 }
 
+/** "mika/flood-map", when the folder is a copy of something on GitHub. */
+async function repoIn(folder) {
+  const config = await readFile(join(folder, '.git', 'config'), 'utf8').catch(() => '');
+  return config.match(/\[remote "origin"\][^[]*?\burl\s*=\s*\S*github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\s*$/m)?.[1];
+}
+/** The steps in the project's own file, which may be newer than the ones on GitHub. */
+async function stepsIn(folder) {
+  for (const file of ['PROGRESS.md', join('docs', 'PROGRESS.md'), 'TODO.md']) {
+    const found = await cached(join(folder, file), async () => readProgress(await readFile(join(folder, file), 'utf8'))).catch(() => null);
+    if (found) return { ...found, file: file.replaceAll('\\', '/') };
+  }
+  return null;
+}
+
 const plainPath = (folder) => folder.replaceAll('\\', '/').replace(/\/\.claude\/worktrees\/.*$/, '').replace(/\/+$/, '');
 const shared = new Set(['', '/Documents', '/Desktop', '/Downloads'].map((sub) => (plainPath(home) + sub).toLowerCase()));
 const isScratch = (folder) => folder.includes('/scratch-workspaces/');
@@ -150,7 +166,7 @@ export function grouped(sessions) {
     return {
       id: createHash('sha256').update(key).digest('hex').slice(0, 12),
       name: tidy(named?.title || (scratch ? all[0].title : basename(all.at(-1).at)) || 'Untitled'),
-      sessions: all, scratch, named: Boolean(named), pinned: all.some((s) => s.pinned), last: all[0].last,
+      root: all.reduce((a, b) => (b.at.length < a.length ? b.at : a), all[0].at), sessions: all, scratch, named: Boolean(named), pinned: all.some((s) => s.pinned), last: all[0].last,
     };
   });
 }
@@ -166,15 +182,33 @@ export async function readProjects({ sessions: folders, logs: logFolder = join(h
     const waiting = newest.waiting ? newest : null;
     const working = sessions.find((s) => s.busy && now - (s.written ?? s.last) < 20 * 60000);
     const speaks = waiting ?? working ?? newest;
+    const root = p.root ?? newest.folder;
+    const [repo, progress] = p.scratch ? [] : await Promise.all([repoIn(root), stepsIn(root)]);
     return {
       id: p.id, name: p.name, last: p.last,
       // One-off chats stay out of the way unless you pinned or named them.
       shown: p.pinned || (recent && (p.named || !p.scratch)),
       state: waiting ? 'waiting' : working ? 'working' : 'quiet',
-      question: speaks.question ?? '', recap: speaks.recap ?? '',
+      question: speaks.question ?? '', recap: speaks.recap || progress?.recap || '',
+      repo, steps: progress?.steps ?? [], questions: progress?.questions ?? [], file: progress?.file,
       changes: p.scratch || !recent ? undefined : await git(newest.folder),
       open: `claude://claude.ai/epitaxy/${speaks.id}`,
     };
   }));
   return projects.sort((a, b) => b.last - a.last);
+}
+
+/**
+ * One list from two places. A project that is on this computer and on GitHub is one boat: this
+ * computer knows what Claude is doing and has the newest steps, and GitHub knows the rest.
+ */
+export function joined(here, repos) {
+  const byRepo = new Map(repos.map((r) => [r.repo.toLowerCase(), r]));
+  const list = here.map((p) => {
+    const r = byRepo.get(p.repo?.toLowerCase());
+    if (!r) return p;
+    byRepo.delete(p.repo.toLowerCase());
+    return { ...r, ...p, id: r.id, was: p.id, last: Math.max(p.last, r.last), shown: p.shown || r.shown, state: p.state === 'quiet' ? r.state : p.state, ...(!p.file && { steps: r.steps, questions: r.questions, file: r.file }) };
+  });
+  return [...list, ...byRepo.values()].sort((a, b) => b.last - a.last);
 }

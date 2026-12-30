@@ -28,7 +28,8 @@ There are four sections, shown one at a time: **Today**, **Calendar**, **Inbox**
 - **Quick add.** Type it the way you would say it. "Essay due Friday 5pm" goes on the list with its deadline. "Call Lola Friday 7pm" goes on the list and on the calendar. It also knows "noon", "tues", "in 2 days", "next Monday", "by the 5th", "2pm-4" and "1h30", and "gym 6am" typed at night means tomorrow. Overlaps are pointed out.
 - **Edit a to-do** in place. Its event on the calendar is renamed with it.
 - **Inbox tabs.** Emails that need an answer come first, then Primary, Updates, Promotions and Social. Make a task from an email, and ticking it off marks the email as answered.
-- **Projects as boats.** Each project is a vinta, a sailboat from the southern Philippines with a striped sail. The closer the boat, the more recently you worked on it, and a red flag means Claude is waiting for your answer. Click one to see the question, where the work stands, and the next step you wrote for yourself.
+- **Projects as boats.** Each project is a vinta, a sailboat from the southern Philippines with a striped sail. The closer the boat, the more recently you worked on it. The sail goes up as the steps get done, and a red flag means the project has a question for you.
+- **A tracker for every project.** Click a boat to see how many steps are done, what comes next, the questions that are open and the latest change. Add steps of your own, tick them off, or give any step a time on the calendar.
 - **Opens without a connection.** After one visit the page works offline, and it can be installed as an app from the browser's menu.
 - **Play the day.** Runs from morning to night in under 30 seconds.
 - **A 3D sea and sky.** Waves, sun, moon, cloud and rain are drawn live on the graphics chip. The sun you drag is the light on the water, and the cloud hangs over the hours it will rain.
@@ -43,13 +44,16 @@ Press **Sample day**, then **Open my day**. No account is needed for:
 - **Live weather.** Sunrise, sunset and rain come from [Open-Meteo](https://open-meteo.com/), which needs no key. It starts with the city your time zone is named after, and you can pick another.
 - **Your own tasks.** Unfinished ones carry over to the next day.
 
-### Projects (on your own computer only)
+### Projects
 
-If you use the Claude desktop app, `npm start` also reads its list of sessions and groups them by folder, so each project is one boat.
+Projects come from GitHub, so they show up on every device you sign in on. Each repository you own is a boat, and forks are left out.
 
-- The list is read, never changed, and nothing is sent anywhere. The server answers only to Araw's own page on this computer, so other sites can't ask for it.
-- The app has no official way to share this list. If an update moves it, Araw shows the last list it read.
-- A copy of Araw hosted online can't see your computer, so it only has the sample's made-up projects.
+- **Steps come from the project's `PROGRESS.md`.** A line like `- [x] Sign-in works` is a step that is done, and `- [ ] Dark mode` is one to go. Araw reads the branch you worked on last, and looks for `docs/PROGRESS.md` or `TODO.md` when there is no `PROGRESS.md`.
+- **Some headings mean something.** Open boxes under *Questions for you* raise the red flag. Steps under *Later*, *Ideas* or *To improve* are listed but don't count against the project. The first paragraph under *Doing* or *Where we are* says where it stands.
+- **No such file?** Type the steps in Araw. They are saved with your to-dos, and nothing is ever written to GitHub.
+- **Only you can see them.** The server asks GitHub with a key that can look and nothing else, and doesn't keep the answer. The last list stays in your browser so it opens offline, and signing out removes it.
+
+If you use the Claude desktop app, `npm start` also reads its list of sessions on your own computer. Those boats show when Claude is working or waiting for an answer, and a project that is in both places is one boat. That list is read, never changed, and nothing from it is sent anywhere.
 
 ### Google Calendar and Gmail (preview)
 
@@ -65,7 +69,7 @@ Connecting Google fills the calendar with your main Google Calendar, and changes
 
 With its small server, Araw keeps you signed in and shows the same to-dos on your phone and laptop.
 
-- **What it saves:** to-dos, next steps for projects, which emails you've answered, and events on their way to Google. It works offline and catches up later.
+- **What it saves:** to-dos, steps you add to projects, which emails you've answered, and events on their way to Google. It works offline and catches up later.
 - **Two devices at once:** your day is saved as small items, so changes to different things are both kept. If both changed the same thing, the newest change wins, even when one clock is wrong or one of them was offline. A day that ends is never taken for a deletion.
 - **The key to Google** is encrypted with AES-256-GCM before it is stored. The browser only gets passes that last an hour.
 - **Who can get in:** one Google account, the owner's. Your sign-in is a cookie that scripts can't read, and other sites can't use it.
@@ -95,6 +99,7 @@ The server runs on [Cloudflare Workers](https://workers.cloudflare.com/) with a 
    - `VAULT_KEY`, which it makes for you
 4. Put it online with `npx wrangler deploy --secrets-file .dev.vars`. Later, `npx wrangler deploy` is enough.
 5. In the Google client, add `https://YOUR-ADDRESS/api/google/callback` under *Authorized redirect URIs*.
+6. For your projects, [make a GitHub key](https://github.com/settings/personal-access-tokens/new?name=Araw&description=Read+my+projects&expires_in=366&contents=read) that can only read. Choose *All repositories*, run `node scripts/secrets.js github` to paste it in, and repeat step 4 with the secrets file. It lasts a year.
 
 ## How it's put together
 
@@ -106,7 +111,8 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/calendar.js` | Week, month and phone views, and all the dragging |
 | `public/js/editor.js` | The form for adding and changing an event |
 | `public/js/events.js` | What's on a day, what overlaps, and your changes on top |
-| `public/js/projects.js` | The Projects section: boats, list and details |
+| `public/js/projects.js` | The Projects section: boats, list and tracker |
+| `public/js/progress.js` | Reads steps and questions from a `PROGRESS.md` |
 | `public/js/boats.js` | The 3D boats, their sails, and where each one floats |
 | `public/js/waves.js` | The wave shape that the sea and the boats share |
 | `public/js/dates.js` | Days, weeks and months |
@@ -125,14 +131,15 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/offline.js`, `public/sw.js` | Keep a copy of the page, so it opens without a connection |
 | `server/worker.js` | The server: sign-in, saving, and a daily clean-up |
 | `server/google.js` | The part of Google sign-in that needs a secret |
+| `server/github.js` | Reads your projects from GitHub |
 | `server/vault.js` | Encrypts the key to Google |
 | `migrations/` | The database's tables |
 | `scripts/serve.js` | The local server |
-| `scripts/projects.js` | Reads your projects from the Claude desktop app |
+| `scripts/projects.js` | Reads your projects from the Claude desktop app, and joins them with GitHub's |
 
 The scene pauses when it's off screen, draws fewer pixels on slow devices, and holds still if you've asked for reduced motion. Browsers without WebGL2 get a flat version of the sky.
 
-The tests check the briefing at every minute of the day, that planned tasks never overlap anything or miss a deadline, that white text stays readable on every sky colour, that events survive the trip to Google's format and back, that a flag goes up only for a question you haven't answered, that newer projects always float closer, that only the owner can sign in, and that devices never lose each other's changes. For the last one, several pretend devices save to the real server code, go offline, sleep for weeks and wake up on another day.
+The tests check the briefing at every minute of the day, that planned tasks never overlap anything or miss a deadline, that white text stays readable on every sky colour, that events survive the trip to Google's format and back, that a flag goes up only for a question you haven't answered, that newer projects always float closer, that steps and questions are read right from a `PROGRESS.md`, that only the owner can sign in, and that devices never lose each other's changes. For the last one, several pretend devices save to the real server code, go offline, sleep for weeks and wake up on another day.
 
 The wave surface is adapted from [GradientWaves](https://reactbits.dev) by React Bits, copyright (c) 2026 David Haz, under MIT + Commons Clause (in `public/licenses/`).
 

@@ -1,5 +1,5 @@
-// Asks for the server's three secrets and keeps them in .dev.vars, which git ignores.
-// What you paste is never shown on screen.
+// Asks for the server's secrets and keeps them in .dev.vars, which git ignores. What you paste is
+// never shown on screen. "node scripts/secrets.js github" asks only for the key to your projects.
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -46,12 +46,21 @@ async function until(question, hidden, right, hint) {
 stdin.setRawMode?.(true);
 const kept = existsSync(FILE) ? Object.fromEntries(readFileSync(FILE, 'utf8').split(/\r?\n/).map((line) => line.match(/^(\w+)="?(.*?)"?$/)?.slice(1)).filter(Boolean)) : {};
 
+const write = (values) => writeFileSync(FILE, `${Object.entries(values).map(([name, value]) => `${name}="${value}"`).join('\n')}\n`, { mode: 0o600 });
+
+if (process.argv[2] === 'github') {
+  stdout.write('\nThis key lets Araw look at your projects on GitHub. It stays in a private file on this computer.\n\n');
+  const GITHUB_KEY = await until('Paste the token from GitHub, then Enter: ', true, (s) => /^github_pat_\w{40,}$/.test(s), 'A fine-grained token starts with github_pat_. Copy it again from GitHub and paste it here.');
+  write({ ...kept, GITHUB_KEY });
+  stdout.write('\nSaved. You can close this and go back to the chat.\n');
+  process.exit(0);
+}
+
 stdout.write('\nAraw needs two things. They stay in a private file on this computer.\n\n');
 const email = await until('1. The Google account you use with Araw, then Enter: ', false, (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s), "That doesn't look like an email address. Try again.");
 const secret = await until('2. Paste the client secret from Google, then Enter: ', true, (s) => /^GOCSPX-[\w-]{20,}$/.test(s), 'A client secret starts with GOCSPX-. Copy it again from Google and paste it here.');
 
 // The key that locks the Google sign-in is made here once. A new one would sign every device out.
-const values = { GOOGLE_CLIENT_SECRET: secret, OWNER_EMAIL: email, VAULT_KEY: kept.VAULT_KEY || randomBytes(32).toString('base64') };
-writeFileSync(FILE, `${Object.entries(values).map(([name, value]) => `${name}="${value}"`).join('\n')}\n`, { mode: 0o600 });
+write({ ...kept, GOOGLE_CLIENT_SECRET: secret, OWNER_EMAIL: email, VAULT_KEY: kept.VAULT_KEY || randomBytes(32).toString('base64') });
 stdout.write('\nSaved. You can close this and go back to the chat.\n');
 process.exit(0);

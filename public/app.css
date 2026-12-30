@@ -154,6 +154,9 @@ body:not([data-view='projects']) .boats { visibility: hidden; }
 .boat-label b { font-weight: 600; }
 .boat-label span { color: #a8262b; font-size: .8438rem; font-weight: 600; }
 .boat-label:has(span) { background: #fff; color: #12204a; }
+.mini { flex: none; width: 60px; height: 6px; border-radius: 3px; background: linear-gradient(var(--action) 0 0) 0 / var(--done) 100% no-repeat color-mix(in srgb, var(--muted) 32%, transparent); }
+.boat-label .mini { width: 100%; height: 4px; margin: 3px 0 2px; background: linear-gradient(var(--sun) 0 0) 0 / var(--done) 100% no-repeat rgb(255 255 255 / .32); }
+.boat-label:has(span) .mini { background: linear-gradient(#1449b8 0 0) 0 / var(--done) 100% no-repeat #cddaec; }
 .boat:is(:hover, .picked) .boat-label { box-shadow: 0 0 0 2px var(--sun); }
 .unlabelled .boat-label { opacity: 0; pointer-events: none; }
 .unlabelled:is(:hover, :focus-visible, .picked) .boat-label { opacity: 1; }
@@ -164,10 +167,12 @@ body:not([data-view='projects']) .boats { visibility: hidden; }
 .vinta { flex: none; width: 30px; height: 36px; }
 .project-list > ul { margin-top: 8px; }
 .project-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 10px; border-radius: 10px; text-align: left; line-height: 1.3; }
-.project-row strong { font-weight: 600; overflow-wrap: anywhere; }
+.project-row strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.project-row .row-steps { display: flex; align-items: center; gap: 9px; margin-top: 3px; line-height: 1.2; }
 .project-row:hover { background: color-mix(in srgb, var(--line) 55%, transparent); }
 .project-row[aria-pressed='true'] { background: var(--line); }
 .flagged { color: var(--late); font-weight: 600; font-size: .9688rem; }
+.project-list .empty { padding: 6px 0; line-height: 1.5; } .project-list .empty .solid { display: block; margin-top: 14px; }
 #project-more { margin-top: 14px; padding-left: 10px; }
 #project-more summary { min-height: 44px; line-height: 44px; color: var(--muted); cursor: pointer; }
 #project-more li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -177,6 +182,19 @@ body:not([data-view='projects']) .boats { visibility: hidden; }
 .project-head .vinta { width: 60px; height: 72px; }
 .project h3 { font: 600 1.875rem/1.15 var(--display); letter-spacing: -.01em; overflow-wrap: anywhere; }
 .project p { max-width: 62ch; }
+.tracker { container-type: inline-size; display: grid; gap: 12px; margin-top: 4px; }
+.tracker h4 { margin: 0; font: 600 1.25rem/1.2 var(--display); }
+.voyage { height: 20px; border: 2px solid var(--muted); border-radius: 12px; background: var(--field); overflow: hidden; }
+.voyage i { display: block; height: 100%; background-repeat: no-repeat; transition: width .5s; }
+.step .fixed { flex: 1; display: flex; gap: 14px; padding: 12px 0; min-width: 0; line-height: 1.35; }
+.mark { flex: none; width: 26px; height: 23px; }
+.mark::before { content: ''; display: block; width: 10px; height: 10px; margin: 6px 8px; border: 2px solid var(--muted); border-radius: 50%; }
+.done > .fixed .mark::before { width: 7px; height: 13px; margin: 2px 9px; border-width: 0 3px 3px 0; border-radius: 0; rotate: 42deg; }
+.step .text { flex: none; }
+.pile + .pile { margin-top: -12px; }
+.pile summary { min-height: 44px; line-height: 44px; color: var(--muted); cursor: pointer; }
+.tracker > .text { justify-self: start; padding-left: 0; }
+.asking ul { display: grid; gap: 8px; margin: 4px 0 0; padding-left: 20px; list-style: disc; font-weight: 600; line-height: 1.4; }
 .asking strong { font-weight: 600; font-size: 1.1875rem; line-height: 1.4; }
 .flagged-box { padding: 14px 18px 16px; border-radius: 10px; background: var(--flash); }
 .flagged-box .meta { color: inherit; }
@@ -266,6 +284,8 @@ a.solid { display: inline-flex; align-items: center; text-decoration: none; }
   .task:has(.task-actions > :nth-child(2)) label { flex-basis: 100%; padding-bottom: 0; }
   .task:has(.task-actions > :nth-child(2)) .task-side { flex: 1; display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; min-height: 44px; padding-left: 40px; }
   .task:has(.task-actions > :nth-child(2)) .task-side .at { padding: 0; }
+  .step > .task-actions { padding-left: 40px; }
+  .task.step:has(.task-actions > :nth-child(2)) label { padding-bottom: 6px; }
   .task:has(.task-actions > :nth-child(2)) .task-actions { column-gap: 18px; margin-right: auto; } .task:has(.task-actions > :nth-child(2)) .task-actions .text { padding-left: 0; }
 }
 .rename { flex: 1; display: flex; align-items: center; gap: 8px; padding: 9px 0; } .rename .text { padding-inline: 4px; }

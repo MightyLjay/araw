@@ -1,10 +1,13 @@
 # Progress
 
-What this round of checking and improving covers. The live site stays on `main`; this work is on the `deep-check` branch.
+The live site stays on `main`. The project tracker is on the `github-projects` branch.
 
 ## Doing
 
-Nothing. Everything planned for this round is done and checked.
+Projects from GitHub, with a tracker for each one. It is built and tested. Two steps are left before it works on the live site.
+
+- [ ] Make a GitHub key that can only read, and paste it in
+- [ ] Put it live and check it there with the real projects
 
 ## Done
 
@@ -20,12 +23,17 @@ Nothing. Everything planned for this round is done and checked.
 - [x] Two signed-in browsers with the real account, on the live site: a to-do added in one showed up in the other, and its tick came back without a reload
 - [x] Put live on 30 December 2026 and checked there: every file, the new features, opening offline, and the real account
 - [x] An event added in Araw was saved in the real Google Calendar, came back after a reload, and was deleted again
+- [x] Read projects, steps, open questions and the latest change from GitHub
+- [x] A tracker for each project: progress bar, next steps, your own steps, and a time on the calendar for any of them
+- [x] Sails that go up as steps get done
+- [x] Projects on this computer and on GitHub join into one boat
+- [x] Tested with a pretend GitHub on Cloudflare's local engine: two devices, signing out, no key, an old key, GitHub down, and no connection
 
 ## To improve
 
 - The weather city is kept per device, not synced.
 - Reading Gmail's tabs takes one request per email. A page of 30 is fine, but it could be fewer.
-- Projects only show on the computer they are on.
+- Projects are read from GitHub every three minutes, so a push doesn't show at once.
 - The desktop inbox has room for the email you picked, beside the list.
 
 ## Questions for you

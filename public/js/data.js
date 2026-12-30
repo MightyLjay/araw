@@ -132,12 +132,19 @@ export const mail = {
 };
 
 // Mika's projects, for the sample. Also made up.
+const steps = (done, open, more = []) => [...done.map((text) => ({ text, done: true })), ...open.map((text) => ({ text, done: false })), ...more.map((text) => ({ text, done: false, later: true }))];
 export const projects = [
-  { id: 'flood', name: 'Thesis: flood map', hoursAgo: 1.5, state: 'waiting', question: 'Which of the three titles should the outline follow?', recap: 'The map loads all 12 barangays and colours them by water level. The outline is drafted up to chapter two.', changes: 4 },
-  { id: 'menu', name: 'Kanto Coffee menu', hoursAgo: 0.1, state: 'working', question: '', recap: 'Prices and photos are in. The printable version is being checked now.', changes: 2 },
-  { id: 'cards', name: 'Study cards', hoursAgo: 20, state: 'quiet', question: '', recap: 'Cards flip, and wrong answers come back sooner. The Statistics deck still has to be typed in.', changes: 0 },
-  { id: 'film', name: 'Film Club site', hoursAgo: 68, state: 'quiet', question: 'Should past screenings stay on the front page?', recap: 'The schedule page works on phones. Nothing is online yet.', changes: 7 },
-  { id: 'folio', name: 'Portfolio', hoursAgo: 118, state: 'quiet', question: '', recap: 'Three projects are written up. The internship fair is on Friday, so the résumé link comes next.', changes: 0 },
-  { id: 'recipes', name: "Lola's recipes", hoursAgo: 220, state: 'quiet', question: '', recap: 'Eleven recipes are typed in, with photos for six.', changes: 0 },
-  { id: 'budget', name: 'Block 3B budget', hoursAgo: 390, state: 'quiet', question: '', recap: 'The sheet adds up. It was last used for the field trip.', changes: 0 },
+  { id: 'flood', name: 'Thesis: flood map', repo: 'mika/flood-map', hoursAgo: 1.5, state: 'waiting', questions: ['Which of the three titles should the outline follow?'], recap: 'The map loads all 12 barangays and colours them by water level. The outline is drafted up to chapter two.', change: { text: 'Colour barangays by water level' },
+    steps: steps(['Collect ten years of rainfall data', 'Clean the barangay boundaries', 'Draw all 12 barangays', 'Colour them by water level', 'Outline chapters one and two'], ['Pick a title', 'Add the evacuation centres', 'Test it with Prof. Villanueva', 'Write chapter three'], ['Text alerts when the river rises']) },
+  { id: 'menu', name: 'Kanto Coffee menu', repo: 'mika/kanto-menu', hoursAgo: 0.1, state: 'quiet', recap: 'Prices and photos are in. Only the printable version is left.', change: { text: 'Fit the menu on one A4 page', branch: 'print' },
+    steps: steps(['Photos of every drink', 'Prices from the new list', 'Menu page for phones', 'QR code for the tables', 'Sold-out switch for the staff'], ['Printable version']) },
+  { id: 'cards', name: 'Study cards', repo: 'mika/study-cards', hoursAgo: 20, state: 'quiet', recap: 'Cards flip, and wrong answers come back sooner.', change: { text: 'Bring wrong answers back sooner' },
+    steps: steps(['Cards that flip', 'Wrong answers come back sooner'], ['Type in the Statistics deck', 'Keep score for each deck', 'Share a deck with a link']) },
+  { id: 'film', name: 'Film Club site', repo: 'mika/film-club', hoursAgo: 68, state: 'quiet', recap: 'The schedule page works on phones. Nothing is online yet.', change: { text: 'Make the schedule fit a phone' },
+    steps: steps(['Schedule page'], ['Past screenings', 'Sign-up form', 'Put it online']) },
+  { id: 'folio', name: 'Portfolio', repo: 'mika/portfolio', hoursAgo: 118, state: 'quiet', recap: 'Three projects are written up. The internship fair is on Friday, so the résumé link comes next.', change: { text: 'Write up the flood map' },
+    steps: steps(['Front page', 'Write up three projects', 'Make it load fast', 'Check it with a screen reader'], ['Add the résumé link', 'Ask two friends to read it']) },
+  { id: 'recipes', name: "Lola's recipes", repo: 'mika/lolas-recipes', hoursAgo: 220, state: 'quiet', recap: 'All eleven recipes are typed in, and Lola has read every one.', change: { text: 'Fix the vinegar in the adobo' },
+    steps: steps(['Type in eleven recipes', 'Photos of the finished dishes', 'Let Lola check every one', 'Print the book'], []) },
+  { id: 'budget', name: 'Block 3B budget', hoursAgo: 390, state: 'quiet', recap: 'The sheet adds up. It was last used for the field trip.' },
 ];

@@ -1,6 +1,6 @@
 {
   // Araw on Cloudflare: the page in public/, the server in server/, and a small database.
-  // The secrets (GOOGLE_CLIENT_SECRET, OWNER_EMAIL, VAULT_KEY) are sent with "wrangler deploy --secrets-file .dev.vars".
+  // The secrets (GOOGLE_CLIENT_SECRET, OWNER_EMAIL, VAULT_KEY, GITHUB_KEY) are sent with "wrangler deploy --secrets-file .dev.vars".
   "name": "araw",
   "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
