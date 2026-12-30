@@ -8,6 +8,7 @@ Small rounds of checking and fixing, on the `improvements` branch. One line for 
 2. On a phone's month view, today's number was nearly invisible on its yellow sun whenever today fell outside the month shown, like 31 December in January. Tested by measuring the contrast by day and night, plus a unit test on the style rule.
 3. The week summary said "0.5 hours booked", and "0 hours" for a ten-minute event. It now says the minutes. A deadline next year, like "Birthday Dec 20" typed on New Year's Eve, now shows its year. Tested with unit tests and by typing eight to-dos on a pretend New Year's Eve.
 4. `PROGRESS.md` files are read the way people write them: steps that go on for a second line, lists that say "None right now", numbered headings, files where every section has one `#`, and finished ideas, which now count. Tested with a unit test for each, and with the seven real files on this computer.
+5. The server now passes `PROGRESS.md` files on, and the browser finds the steps in them. That took the server 10 to 20 ms, over the 10 ms of Cloudflare's free plan, and now takes about 3 ms. Tested with the real projects, a pretend GitHub and Cloudflare's local engine.
 
 ## Ideas for you to decide
 

@@ -1,5 +1,5 @@
 // Reads how far along a project is from its PROGRESS.md: a list of steps with boxes, like
-// "- [x] Sign in works". The server uses this for files on GitHub, and scripts/projects.js for
+// "- [x] Sign in works". The page uses this for files from GitHub, and scripts/projects.js for
 // files on this computer.
 
 const BOX = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+(\S.*)$/;
@@ -76,6 +76,12 @@ export function readProgress(text) {
     if (!line.trim()) { if (recap) stop = true; } else if (!stop) recap += ` ${line}`;
   }
   return { steps, questions: (boxes.length ? boxes.filter(([, open]) => open).map(([words]) => words) : bullets).slice(0, MOST.questions), recap: plain(recap, 400) };
+}
+
+/** A project as the server sends it, with the text of its file turned into steps and questions. */
+export function understood({ text, ...project }) {
+  const progress = readProgress(text);
+  return { ...project, ...progress, state: progress.questions.length && !project.archived ? 'waiting' : 'quiet' };
 }
 
 /**

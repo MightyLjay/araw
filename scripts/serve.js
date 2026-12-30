@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { understood } from '../public/js/progress.js';
 import { readRepos } from '../server/github.js';
 import { joined, readProjects } from './projects.js';
 
@@ -27,7 +28,7 @@ async function onGitHub() {
   if (!GITHUB_KEY) return [];
   if (Date.now() - repos.at > 120000) {
     repos.at = Date.now();
-    repos.list = await readRepos({ GITHUB_KEY }).catch((error) => { console.error(error.message); return repos.list; });
+    repos.list = await readRepos({ GITHUB_KEY }).then((list) => list.map(understood), (error) => { console.error(error.message); return repos.list; });
   }
   return repos.list;
 }

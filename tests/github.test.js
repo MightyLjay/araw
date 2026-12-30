@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { understood } from '../public/js/progress.js';
 import { readRepos } from '../server/github.js';
 import { joined, readProjects } from '../scripts/projects.js';
 import { DAY, setUp } from './stand-in.js';
@@ -47,7 +48,7 @@ test('each repo becomes a project, read from the branch you worked on last', asy
     'flood-map main PROGRESS.md': '- [ ] old', 'flood-map titles PROGRESS.md': '- [x] a\n- [ ] b\n## Questions for you\n- [ ] Which one?',
     'FilmClub main TODO.md': '- [x] done', 'sheet main PROGRESS.md': '## Questions\n- Still open?',
   });
-  const [map, film, sheet, ...none] = await readRepos({ GITHUB_KEY: 'look-only' }, { now });
+  const [map, film, sheet, ...none] = (await readRepos({ GITHUB_KEY: 'look-only' }, { now })).map(understood);
   assert.equal(none.length, 0, 'an empty repo has nothing to show');
   assert.deepEqual([map.name, map.last, map.state, map.questions, map.steps.map((s) => s.text), map.file], ['Flood map', now - DAY, 'waiting', ['Which one?'], ['a', 'b'], 'PROGRESS.md']);
   assert.deepEqual(map.change, { text: 'Try three titles', branch: 'titles' });
@@ -69,6 +70,7 @@ test('only the owner gets the projects, and a bad key says so', async (t) => {
   const [status, body] = await b.get('/api/projects');
   assert.deepEqual([status, body.connected, body.projects.map((p) => p.name)], [200, true, ['Flood map']]);
   assert.ok(!JSON.stringify(body).includes('look-only'), 'the key stays on the server');
+  assert.deepEqual([body.projects[0].text, understood(body.projects[0]).steps.length], ['- [x] a', 1], 'the browser reads the file, not the server');
   assert.equal((await b.send('/api/projects', { headers: { 'sec-fetch-site': 'cross-site' } })).status, 403);
 });
 

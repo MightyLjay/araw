@@ -1,8 +1,9 @@
-// Reads your projects from GitHub: when you last pushed, your latest change, and the steps in each
-// PROGRESS.md. It uses a key that can only look, and nothing it reads is kept on the server.
-import { readProgress } from '../public/js/progress.js';
+// Reads your projects from GitHub: when you last pushed, your latest change, and each PROGRESS.md.
+// It uses a key that can only look, and nothing it reads is kept on the server. The files are sent
+// on as they are, and the browser finds the steps in them, so the server hardly has to work.
 
 const REPOS = 50;
+const LONGEST = 200000; // characters of a file that are sent on
 const FILES = ['PROGRESS.md', 'progress.md', 'docs/PROGRESS.md', 'TODO.md'];
 const MACHINE = /^(?:dependabot|renovate)\/|^gh-pages$/; // branches that programs push to
 const DAY = 864e5;
@@ -50,14 +51,13 @@ export async function readRepos(env, { url, now = Date.now() } = {}) {
   return repos.map((r, i) => {
     const { name: branch, target } = latest(r);
     const k = places(r).findIndex((_, n) => found[`r${i}`]?.[`f${n}`]?.text);
-    const progress = readProgress(k < 0 ? '' : found[`r${i}`][`f${k}`].text);
     const last = Date.parse(target.committedDate) || Date.parse(r.pushedAt);
     return {
       id: `gh-${r.databaseId}`, repo: r.nameWithOwner, name: tidy(r.name), last,
       // The newest eight are always out at sea. Older ones wait under "not shown".
       shown: !r.isArchived && (i < 8 || now - last < 30 * DAY),
-      state: progress.questions.length && !r.isArchived ? 'waiting' : 'quiet',
-      ...progress, file: k < 0 ? undefined : places(r)[k][1],
+      archived: r.isArchived || undefined,
+      ...(k >= 0 && { file: places(r)[k][1], text: found[`r${i}`][`f${k}`].text.slice(0, LONGEST) }),
       change: { text: target.messageHeadline, branch: branch === r.defaultBranchRef?.name ? undefined : branch },
       url: web(r.url), site: web(r.homepageUrl),
     };

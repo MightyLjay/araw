@@ -131,7 +131,7 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/offline.js`, `public/sw.js` | Keep a copy of the page, so it opens without a connection |
 | `server/worker.js` | The server: sign-in, saving, and a daily clean-up |
 | `server/google.js` | The part of Google sign-in that needs a secret |
-| `server/github.js` | Reads your projects from GitHub |
+| `server/github.js` | Asks GitHub for your projects |
 | `server/vault.js` | Encrypts the key to Google |
 | `migrations/` | The database's tables |
 | `scripts/serve.js` | The local server |

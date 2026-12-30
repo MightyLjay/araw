@@ -3,7 +3,7 @@
 // project is waiting for you. They come from GitHub, or from this computer when Araw runs on it.
 import { arrange, boatIcon, chooseSails } from './boats.js';
 import { $, fill, h } from './dom.js';
-import { howFar, stepKey } from './progress.js';
+import { howFar, stepKey, understood } from './progress.js';
 
 const KEPT = 'araw.projects.v1';
 const HOUR = 36e5;
@@ -115,7 +115,7 @@ export function createProjects(act) {
       if (late()) return;
       if (answer.status === 401) return leave();
       if (!answer.ok || !body?.projects) throw new Error(place === 'here' ? '' : body?.error ?? '');
-      mine = body.projects;
+      mine = place === 'here' ? body.projects : body.projects.map(understood);
       const moves = carried(act.notes(), mine);
       if (Object.keys(moves).length) act.replace(moves);
       state = body.connected === false ? 'unset' : 'ready';
