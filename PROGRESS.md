@@ -19,6 +19,7 @@ Nothing. Everything planned for this round is done and checked.
 - [x] The real Google account on the laptop, on the live site: sign-in, calendar, all five inbox tabs, saving online, and still signed in after a reload
 - [x] Two signed-in browsers with the real account, on the live site: a to-do added in one showed up in the other, and its tick came back without a reload
 - [x] Put live on 30 December 2026 and checked there: every file, the new features, opening offline, and the real account
+- [x] An event added in Araw was saved in the real Google Calendar, came back after a reload, and was deleted again
 
 ## To improve
 
@@ -30,7 +31,6 @@ Nothing. Everything planned for this round is done and checked.
 ## Questions for you
 
 - [ ] Sign in on a real phone. Left out for now.
-- [ ] Add one event to the real Google Calendar from Araw, then delete it. Not tried yet, because it changes your calendar.
 - [ ] Try it in Safari and Firefox, and install it on a real phone. Only Chrome's engine was tested here.
 
 Choices made along the way, easy to change:
