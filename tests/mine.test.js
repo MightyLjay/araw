@@ -9,7 +9,7 @@ import { colours, sky, solar } from '../public/js/sky.js';
 import { findSlot } from '../public/js/planner.js';
 import { newDay } from '../public/js/store.js';
 import { DAY_END, DAY_START, at } from '../public/js/time.js';
-import { cloudAt, nextRain, readForecast } from '../public/js/weather.js';
+import { cityOf, cloudAt, nextRain, readForecast } from '../public/js/weather.js';
 
 const today = new Date(2026, 11, 29, 8, 0); // a Tuesday
 const on = (day, h = 0, m = 0) => new Date(2026, 11, day, h, m);
@@ -30,6 +30,16 @@ test('a forecast becomes sunrise, sunset and stretches of rain', () => {
   assert.deepEqual(readForecast(forecast({ 24: [2, 90] })).rains, [{ start: at(23), end: at(24) }]);
   const polar = readForecast(forecast({}, { sunrise: '00:00', sunset: '00:00' }));
   assert.deepEqual([polar.sunrise, polar.sunset], [at(6), at(18)]);
+});
+
+test('the weather starts with the city your time zone is named after', async (t) => {
+  const asked = [];
+  t.mock.method(globalThis, 'fetch', async (url) => { asked.push(new URL(url).searchParams.get('name')); return Response.json({ results: [{ name: 'Elsewhere', timezone: 'Africa/Johannesburg', latitude: -29.26, longitude: 29 }, { name: 'Kolkata', timezone: 'Asia/Kolkata', latitude: 22.56, longitude: 88.36 }, { name: 'New York', timezone: 'America/New_York', latitude: 40.71, longitude: -74.01 }] }); });
+  assert.deepEqual(await cityOf('America/New_York'), { name: 'New York', lat: 40.7, lon: -74 });
+  assert.deepEqual(await cityOf('Asia/Calcutta'), { name: 'Kolkata', lat: 22.6, lon: 88.4 });
+  assert.equal(await cityOf('Pacific/Auckland'), null, 'a city of the same name somewhere else is not it');
+  assert.equal(await cityOf('UTC'), null);
+  assert.deepEqual(asked, ['New York', 'Kolkata', 'Auckland']);
 });
 
 test('the cloud stands over the rain that matters now', () => {

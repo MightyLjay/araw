@@ -6,16 +6,26 @@ const AHEAD = 14; // days
 const HOUR = 60;
 const DAY = 24 * HOUR;
 
-async function getJson(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+async function getJson(url, patience = 12000) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(patience) });
   if (!response.ok) throw new Error(`Weather service answered ${response.status}`);
   return response.json();
 }
 
-/** Looks a city up by name. Returns { name, lat, lon } or null. */
-export async function findCity(name) {
-  const { results } = await getJson(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=${encodeURIComponent(name)}`);
-  const place = results?.[0];
+// Browsers still use the old name of some time zones.
+const NOW_CALLED = { Calcutta: 'Kolkata', Saigon: 'Ho Chi Minh City', Kiev: 'Kyiv', Katmandu: 'Kathmandu', Rangoon: 'Yangon' };
+const sameZone = (a, b) => { try { const [x, y] = [a, b].map((timeZone) => new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone); return x === y; } catch { return false; } };
+
+/** The city a time zone is named after, which is near enough for the sun. Null for ones like "UTC". */
+export async function cityOf(zone) {
+  const name = zone?.includes('/') && !zone.startsWith('Etc/') ? zone.split('/').at(-1).replaceAll('_', ' ') : '';
+  return name ? findCity(NOW_CALLED[name] ?? name, (place) => sameZone(place.timezone, zone), 5000) : null; // the weather waits for this, so not for long
+}
+
+/** Looks a city up by name. Returns { name, lat, lon } or null. `fits` picks between places that share a name. */
+export async function findCity(name, fits = () => true, patience) {
+  const { results } = await getJson(`https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&name=${encodeURIComponent(name)}`, patience);
+  const place = results?.find(fits);
   // One decimal is about 11 km: close enough for rain, too coarse to point at a home.
   return place ? { name: place.name, lat: +place.latitude.toFixed(1), lon: +place.longitude.toFixed(1) } : null;
 }

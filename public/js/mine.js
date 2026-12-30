@@ -1,14 +1,17 @@
 // Your own day: today's date, live weather, and Google when it is connected.
 import { keyOf, monthOf, shift } from './dates.js';
 import * as google from './google.js';
-import { fetchWeather, findCity } from './weather.js';
+import { cityOf, fetchWeather, findCity } from './weather.js';
 import * as store from './store.js';
 
 const MANILA = { name: 'Manila', lat: 14.6, lon: 121 };
 
 /** `account` is Araw's own server, when there is one. */
 export function createMine(onChange, account) {
-  let city = store.setting('city') ?? MANILA;
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const guess = store.setting('near'); // the city your time zone is named after, until you pick one
+  let city = store.setting('city') ?? (guess?.zone === zone ? guess.place : MANILA);
+  let sure = zone === 'Asia/Manila' || Boolean(store.setting('city')) || guess?.zone === zone;
   let weather = null;
   let weatherState = 'loading'; // loading, ready, failed
   let months = new Map(); // "2026-12" -> its events, for the months that have been read
@@ -24,6 +27,11 @@ export function createMine(onChange, account) {
   const needed = () => [...new Set([keyOf(), shift(keyOf(), 7), ...view].map(monthOf))];
 
   async function readWeather() {
+    if (!sure) {
+      const place = await cityOf(zone).catch(() => undefined);
+      if (!sure && place) { city = place; store.setSetting('near', { zone, place }); }
+      if (place !== undefined) sure = true; // nothing answered, so ask again next time
+    }
     const wanted = city;
     try {
       const next = await fetchWeather(wanted);
@@ -232,6 +240,7 @@ export function createMine(onChange, account) {
       const place = await findCity(name);
       if (!place) return false;
       city = place;
+      sure = true;
       weather = null;
       weatherState = 'loading';
       store.setSetting('city', place);
