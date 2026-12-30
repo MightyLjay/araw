@@ -41,7 +41,7 @@ function goBack() {
 export function listen() {
   $('toast').addEventListener('focusin', (e) => { if (e.relatedTarget && !$('toast').contains(e.relatedTarget)) from = e.relatedTarget; });
   addEventListener('keydown', (e) => {
-    if (!undo || e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+    if (!undo || e.key?.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
     if (e.target.closest?.('input:not([type="checkbox"], [type="radio"]), textarea, dialog')) return;
     e.preventDefault();
     from = document.activeElement === document.body ? null : document.activeElement;

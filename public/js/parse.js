@@ -127,7 +127,8 @@ function likely(minutes, { now, elsewhere, evening, part }) {
 export function parse(input, now, today, dayFirst = DAY_FIRST) {
   const [, before, word] = input.match(PART) ?? [];
   const part = word?.toLowerCase();
-  const said = part ? input.replace(PART, /^(this|in the)$/i.test(before) ? ' ' : before) : input;
+  // "Sat morning" can only be a day, so it is spelled out for findDay, which isn't sure about "sat" by itself.
+  const said = part ? input.replace(PART, /^(this|in the)$/i.test(before) ? ' ' : DAYS.find((d) => d.startsWith(before.toLowerCase())) ?? before) : input;
   const found = findDay(said.trim(), today, dayFirst);
   if (/^this$/i.test(before)) found.date ??= today;
   let { text } = found;

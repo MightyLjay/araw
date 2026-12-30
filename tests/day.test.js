@@ -121,6 +121,9 @@ test('quick add understands mornings, afternoons and nights', () => {
   assert.deepEqual(on('pay bill this afternoon'), ['Pay bill', '2026-12-29', at(18)]);
   assert.deepEqual(on('laundry Saturday night'), ['Laundry', '2027-01-02', undefined]);
   assert.deepEqual(on('gym tomorrow morning 6am'), ['Gym', '2026-12-30', at(6)]);
+  assert.deepEqual(on('gym Sat morning'), ['Gym', '2027-01-02', at(12)]);
+  assert.deepEqual(on('call Lola on sun afternoon at 2'), ['Call Lola', '2027-01-03', at(14)]);
+  assert.deepEqual(on('essay due Fri night'), ['Essay', '2027-01-01', undefined]);
   assert.deepEqual(on('morning run tomorrow'), ['Morning run', '2026-12-30', undefined], 'part of its name');
   assert.deepEqual(on('buy Good Morning towels'), ['Buy Good Morning towels', undefined, undefined]);
   assert.deepEqual(on("write about this morning's talk"), ["Write about this morning's talk", undefined, undefined]);

@@ -57,6 +57,7 @@ test('Ctrl+Z undoes while the message is there, but not in a text field', (t) =>
   toast('Removed “Gym”', () => { undone++; });
   assert.equal(press('z', {}, { closest: () => ({}) }), false, 'typing has its own undo');
   assert.equal(press('z', { shiftKey: true }), false);
+  assert.equal(press(undefined), false, 'filling in a form by itself sends keys without a name');
   assert.equal(press('z'), true);
   assert.equal(press('z'), false, 'only once');
   assert.deepEqual([undone, box.shown], [1, false]);
