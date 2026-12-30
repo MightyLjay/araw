@@ -44,7 +44,7 @@ const account = createAccount({
   onChange() {
     if (mode !== 'mine') return;
     const back = account.state === 'in' && !account.trouble;
-    if (back && !reached && mine.status === 'failed') mine.refresh(true); // the connection is back
+    if (back && !reached && ['failed', 'off'].includes(mine.status)) mine.refresh(true); // the connection is back
     reached = back;
     if (account.state === 'out' && mine.served && mine.status === 'on') mine.lapse(); // signed out from another device
     drawSettings();
@@ -54,6 +54,7 @@ const account = createAccount({
 google.useServer({
   on: () => account.state !== 'none',
   async pass() {
+    if (account.state === 'unknown' && !store.setting('google')) return null;
     if (account.state === 'unknown') throw new Error("You're offline, or Araw's server can't be reached.");
     if (account.state !== 'in') return null;
     return googlePass().catch((error) => { if ([401, 409].includes(error.status)) return null; throw error; });
@@ -722,7 +723,7 @@ function suggest(task) {
 
 /** Puts a task or an email on the calendar. */
 async function schedule(item, to) {
-  const title = item.email ? item.email.task : item.title;
+  const title = item.email ? short(item.email.task) : item.title;
   const task = item.email ? `mail-${item.email.id}` : item.task ?? item.id;
   // A task that has a time moves there, so it isn't on the calendar twice.
   const { at, missed } = today().tasks.find((t) => t.id === task) ?? {};
@@ -889,7 +890,9 @@ function answer(email) {
   $('inbox-title').scrollIntoView({ block: 'nearest' });
 }
 
-const taskFrom = ({ id, task, minutes, due, dueDay }) => ({ id: `mail-${id}`, made: Date.now(), email: id, custom: true, title: task, phrase: task[0].toLowerCase() + task.slice(1), minutes, due, dueDay, rank: dueDay ? 1 : undefined });
+/** A subject can be thousands of letters long. */
+const short = (text) => (text.length > 200 ? `${text.slice(0, 199)}…` : text);
+const taskFrom = ({ id, task: subject, minutes, due, dueDay }, task = short(subject)) => ({ id: `mail-${id}`, made: Date.now(), email: id, custom: true, title: task, phrase: task[0].toLowerCase() + task.slice(1), minutes, due, dueDay, rank: dueDay ? 1 : undefined });
 function makeTask(email) {
   const undo = undoable();
   change((s) => { s.tasks.push(taskFrom(email)); });
@@ -1016,7 +1019,7 @@ function drawSettings() {
   }[mine.status];
   const online = account.state === 'in';
   for (const el of document.querySelectorAll('[data-served]')) el.hidden = el.dataset.served !== String(mine.served);
-  $('mine-kept').textContent = !store.works() ? 'This browser won’t let Araw save anything, so your tasks last until you close this page.' : `Today's date, live weather and your own tasks, saved in this browser${online ? ' and online' : ''}. Unfinished tasks carry over to tomorrow.`;
+  $('mine-kept').textContent = !store.works() ? "This browser won't let Araw save anything, so your tasks last until you close this page." : `Today's date, live weather and your own tasks, saved in this browser${online ? ' and online' : ''}. Unfinished tasks carry over to tomorrow.`;
   $('online').hidden = !online;
   if (!$('erase').dataset.sure) $('online-status').textContent = !online ? '' : account.trouble ? `${account.waiting ? 'Your last changes are only in this browser for now.' : 'Looking for changes from your other devices failed.'} ${account.trouble}` : 'Everything is saved online.';
   const button = $('google-button');
@@ -1112,8 +1115,9 @@ closeBeside($('about'));
 $('switch').addEventListener('click', () => { $('about').close(); show(mode === 'mine' ? 'sample' : 'mine'); });
 $('google-button').addEventListener('click', () => (mine.status === 'on' && !mine.served ? mine.disconnect() : mine.connect()));
 $('sign-out').addEventListener('click', async () => {
-  try { await account.signOut(); } catch (error) { $('online-status').textContent = error.message; return; }
-  signedOut("Signed out. Your day is saved online, and isn't in this browser any more.");
+  let cleared;
+  try { cleared = await account.signOut(); } catch (error) { $('online-status').textContent = error.message; return; }
+  signedOut(cleared ? "Signed out. Your day is saved online, and isn't in this browser any more." : 'You were signed out already, so your day stays in this browser.');
 });
 $('erase').addEventListener('click', async () => {
   const button = $('erase');
@@ -1124,8 +1128,9 @@ $('erase').addEventListener('click', async () => {
     return;
   }
   calmErase();
-  try { await account.erase(); } catch (error) { $('online-status').textContent = error.message; return; }
-  signedOut('Deleted everything that was saved online');
+  let back;
+  try { back = await account.erase(); } catch (error) { $('online-status').textContent = error.message; return; }
+  signedOut(`Deleted everything that was saved online${back ? '' : '. Google may still list Araw. You can remove it at myaccount.google.com/connections'}`);
 });
 const calmErase = () => { delete $('erase').dataset.sure; $('erase').textContent = 'Delete what is saved online'; };
 $('about').addEventListener('close', calmErase);

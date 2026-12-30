@@ -1,64 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { GOOGLE_CLIENT_ID } from '../public/js/config.js';
-import { again, note, sameDay, take, together, unsent } from '../public/js/sync.js';
+import { again, batch, note, sameDay, take, together, unsent } from '../public/js/sync.js';
 import { seal, unseal } from '../server/vault.js';
 import worker from '../server/worker.js';
-
-const HOME = 'https://araw.example';
-const DAY = 864e5;
-const ME = { sub: '1001', email: 'mika@example.com', email_verified: true };
-
-/** Cloudflare's database, played by the SQLite that comes with Node. */
-function database() {
-  const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(new URL('../migrations/0001_start.sql', import.meta.url), 'utf8'));
-  const prepare = (sql) => {
-    let values = [];
-    const all = () => ({ results: db.prepare(sql).all(...values).map((r) => ({ ...r })) });
-    return { bind(...v) { values = v; return this; }, all, first: async () => all().results[0] ?? null, run: async () => all() };
-  };
-  return { raw: db, prepare, async batch(steps) { db.exec('BEGIN'); try { const done = steps.map((s) => s.all()); db.exec('COMMIT'); return done; } catch (e) { db.exec('ROLLBACK'); throw e; } } };
-}
-
-function setUp(t) {
-  const DB = database();
-  const env = { DB, GOOGLE_CLIENT_SECRET: 'client-secret', OWNER_EMAIL: 'Mika@Example.com', VAULT_KEY: randomBytes(32).toString('base64') };
-  const google = { person: ME, key: 'lasting-key', scope: 'openid calendar gmail', asked: [], dead: false };
-  t.mock.method(console, 'error', () => {});
-  t.mock.method(globalThis, 'fetch', async (url, { body }) => {
-    const fields = Object.fromEntries(body);
-    google.asked.push([new URL(url).pathname, fields]);
-    if (url.endsWith('/revoke')) return new Response('{}');
-    if (fields.grant_type === 'refresh_token') return google.dead ? Response.json({ error: 'invalid_grant' }, { status: 400 }) : Response.json({ access_token: `pass-for-${fields.refresh_token}`, expires_in: 3599, scope: google.scope });
-    if (fields.code !== 'good') return Response.json({ error: 'invalid_grant' }, { status: 400 });
-    const claims = { iss: 'https://accounts.google.com', aud: GOOGLE_CLIENT_ID, exp: Date.now() / 1000 + 3600, ...google.person };
-    return Response.json({ access_token: 'first-pass', refresh_token: google.key, expires_in: 3599, id_token: `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x` });
-  });
-
-  /** A browser: it keeps its cookies and says where a request came from. */
-  const browser = () => {
-    const jar = new Map();
-    const send = async (path, { method = 'GET', body, headers = {} } = {}) => {
-      const answer = await worker.fetch(new Request(HOME + path, { method, body, headers: { cookie: [...jar].map((c) => c.join('=')).join('; '), ...headers } }), env);
-      for (const set of answer.headers.getSetCookie()) { const [, name, value] = set.match(/^([^=]+)=([^;]*)/); if (/Max-Age=0/.test(set)) jar.delete(name); else jar.set(name, value); }
-      return answer;
-    };
-    const ours = { 'sec-fetch-site': 'same-origin', origin: HOME };
-    const get = async (path) => { const a = await send(path, { headers: ours }); return [a.status, await a.json()]; };
-    const post = async (path, body = {}) => { const a = await send(path, { method: 'POST', body: JSON.stringify(body), headers: ours }); return [a.status, await a.json()]; };
-    async function signIn({ code = 'good', path = '/api/google/start?back=calendar', ...more } = {}) {
-      const away = new URL((await send(path)).headers.get('location'), HOME);
-      const back = new URLSearchParams({ state: away.searchParams.get('state'), code, ...more });
-      return { away, answer: await send(`/api/google/callback?${back}`) };
-    }
-    return { jar, send, get, post, signIn };
-  };
-  return { env, google, browser, rows: (sql) => DB.raw.prepare(sql).all() };
-}
+import { DAY, HOME, ME, setUp } from './stand-in.js';
 
 test('signing in keeps you signed in, and nothing secret is stored in the open', async (t) => {
   const { browser, google, rows } = setUp(t);
@@ -225,6 +171,45 @@ test('the daily clean-up only takes what is over', async (t) => {
   assert.equal((await b.get('/api/me'))[1].in, false);
 });
 
+test('the daily clean-up ends finished tasks and old events on every device', async (t) => {
+  const { browser, env } = setUp(t);
+  const b = browser();
+  await b.signIn();
+  const now = Date.now();
+  const date = (days) => new Date(now + days * DAY).toISOString().slice(0, 10);
+  const items = [{ key: 'task/old', value: { id: 'old' } }, { key: `done/${date(0)}/old`, value: true }, { key: 'task/again', value: { id: 'again' }, at: now }, { key: `done/${date(-1)}/again`, value: true, at: now - DAY },
+    { key: 'task/open', value: { id: 'open' } }, { key: 'event/past', value: { id: 'past', date: date(-80) } }, { key: 'event/new', value: { id: 'new', date: date(5) } }].map((i) => ({ at: now, ...i }));
+  const [, { seq }] = await b.post('/api/sync', { since: 0, now, items });
+  await worker.scheduled({ scheduledTime: now + 31 * DAY }, env);
+  const [, heard] = await b.post('/api/sync', { since: seq, now, items: [] });
+  assert.deepEqual(heard.items.map((i) => [i.key, i.gone]).sort(), [['event/past', true], ['task/old', true]]);
+});
+
+test('a Google key locked with another secret is forgotten', async (t) => {
+  const { browser, env, google, rows } = setUp(t);
+  const b = browser();
+  await b.signIn();
+  env.VAULT_KEY = randomBytes(32).toString('base64');
+  assert.equal((await b.get('/api/google/pass'))[0], 409);
+  assert.equal(rows('SELECT google FROM owners')[0].google, null);
+  google.key = 'newer-key';
+  await b.signIn();
+  assert.equal((await b.get('/api/google/pass'))[1].value, 'pass-for-newer-key');
+  env.VAULT_KEY = 'c2hvcnQ=';
+  assert.equal((await b.get('/api/google/pass'))[0], 502, 'a secret that is only written wrong loses nothing');
+  assert.notEqual(rows('SELECT google FROM owners')[0].google, null);
+});
+
+test('deleting says whether Google took its key back', async (t) => {
+  const { browser, google } = setUp(t);
+  const b = browser();
+  await b.signIn();
+  assert.equal((await b.post('/api/erase'))[1].google, true);
+  await b.signIn();
+  google.down = true;
+  assert.equal((await b.post('/api/erase'))[1].google, false);
+});
+
 test('a locked key opens only with its own secret and owner', async () => {
   const [one, two] = [randomBytes(32).toString('base64'), randomBytes(32).toString('base64')];
   const sealed = await seal(one, 'me', 'key');
@@ -256,10 +241,26 @@ test('a phone left on yesterday does not undo what the laptop did today', () => 
   const laptop = settled(note(start, day({ tasks: [task('b', 2)], plan: { b: 700 } }, '2026-12-29'), 10));
   // The phone wakes up: the new day has no plan or ticks yet, and task a is over.
   const phone = note(start, day({ tasks: [task('b', 2)] }, '2026-12-29'), 20);
-  assert.deepEqual(unsent(phone).map((i) => [i.key, i.gone]), [['task/a', true]]);
-  const met = take(phone, unsent(phone), Object.entries(laptop).map(([key, { value, at }]) => ({ key, value, at })).filter((i) => i.key !== 'task/a').concat({ key: 'task/a', gone: true, at: 20 }));
+  assert.deepEqual(unsent(phone), [], 'a day that ends deletes nothing');
+  const met = take(phone, [], Object.entries(laptop).map(([key, { value, at }]) => ({ key, value, at })));
   assert.deepEqual(together(met, '2026-12-29').plan, { b: 700 });
   assert.deepEqual(together(met, '2026-12-29').tasks.map((t) => t.id), ['b']);
+});
+
+test('events long over are put away, not deleted', () => {
+  const party = { id: 'own-p', title: 'Party', date: '2026-10-01', start: 600, end: 660 };
+  const items = settled(note({}, day({ events: [party] }, '2026-10-01'), 1));
+  assert.deepEqual(unsent(note(items, day({}, '2026-12-28'), 9)), []);
+  assert.deepEqual(together(items, '2026-12-28').events, []);
+  assert.equal(together(items, '2026-11-01').events.length, 1);
+  assert.equal(unsent(note(items, day({}, '2026-10-05'), 9)).length, 1, 'one you delete yourself is');
+});
+
+test('one thing that is too long does not hold up the rest', () => {
+  const items = note({}, day({ tasks: [task('a'), { ...task('b', 2), title: 'x'.repeat(10001) }] }), 1);
+  assert.deepEqual(batch(unsent(items)).map((i) => i.key), ['task/a']);
+  const many = Array.from({ length: 200 }, (_, i) => ({ key: `task/${i}`, value: { title: 'x'.repeat(5000) }, at: 1 }));
+  assert.ok(batch(many).length > 50 && JSON.stringify(batch(many)).length < 450000, 'one message never gets too big');
 });
 
 test('a task ticked off yesterday is over, unless it was added again', () => {
@@ -267,6 +268,7 @@ test('a task ticked off yesterday is over, unless it was added again', () => {
   assert.equal(together(items, '2026-12-28').tasks.length, 1, 'still there on the day itself');
   assert.equal(together(items, '2026-12-29').tasks.length, 0);
   assert.equal(together({ ...items, 'task/a': { value: task('a'), at: 3 } }, '2026-12-29').tasks.length, 1);
+  assert.equal(together({ ...items, 'task/a': { value: task('a'), at: 2 } }, '2026-12-29').tasks.length, 0, 'added and ticked in the same moment');
 });
 
 test('a change made while an answer is on its way is kept', () => {

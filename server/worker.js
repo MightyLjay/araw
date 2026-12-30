@@ -95,13 +95,18 @@ async function me(c) {
   return reply({ server: true, in: true, google: Boolean(found.google) }, 200, old ? { 'set-cookie': cookie(SESSION, found.code, STAY / 1000) } : {});
 }
 
+/** The Google key. One that was locked with another VAULT_KEY is as good as taken back. */
+const open = (env, owner, key) => unseal(env.VAULT_KEY, owner, key).catch((error) => {
+  throw Object.assign(new Error(`The Google key can't be opened: ${error.message}`), error.name === 'OperationError' && { code: 'invalid_grant' });
+});
+
 /** A pass to Google for this browser. It lasts an hour, and isn't kept here. */
 async function pass(c) {
   mustBeOurs(c.request, c.url);
   const { owner, google: key } = await mustBeIn(c);
   if (!key) throw new Problem(409, 'Google needs you to sign in again.');
   try {
-    const answer = await google.renew(c.env, c.url, await unseal(c.env.VAULT_KEY, owner, key));
+    const answer = await google.renew(c.env, c.url, await open(c.env, owner, key));
     return reply({ value: answer.access_token, seconds: answer.expires_in, scope: answer.scope });
   } catch (error) {
     if (error.code !== 'invalid_grant') { console.error(`Renewing: ${error.message}`); throw new Problem(502, "Google can't be reached right now."); }
@@ -122,9 +127,10 @@ async function signOut(c) {
 async function erase(c) {
   mustBeOurs(c.request, c.url);
   const { owner, google: key } = await mustBeIn(c);
-  if (key) await unseal(c.env.VAULT_KEY, owner, key).then((k) => google.revoke(c.env, c.url, k)).catch(() => {});
+  // Google answers 400 when the key is no good any more, and then there is nothing left to give back.
+  const back = !key || await open(c.env, owner, key).then((k) => google.revoke(c.env, c.url, k)).then((r) => r.ok || r.status === 400, () => false);
   await c.env.DB.batch(['DELETE FROM items WHERE owner = ?', 'DELETE FROM sessions WHERE owner = ?', 'DELETE FROM owners WHERE id = ?'].map((sql) => c.env.DB.prepare(sql).bind(owner)));
-  return reply({ ok: true }, 200, { 'set-cookie': cookie(SESSION, '', 0) });
+  return reply({ ok: true, google: back }, 200, { 'set-cookie': cookie(SESSION, '', 0) });
 }
 
 /* ---------- saving ---------- */
@@ -155,7 +161,9 @@ async function sync(c) {
   const steps = [
     DB.prepare('SELECT seq, era FROM owners WHERE id = ?').bind(owner),
     // Also the ones just sent, as they ended up: another device may have had a newer one.
-    DB.prepare(`SELECT key, value, at FROM items WHERE owner = ?1 AND (seq > ?2 OR key IN (SELECT json_extract(value, '$.k') FROM json_each(?3)))`).bind(owner, since, sent),
+    // Written as two questions, so each uses its own index and an ordinary look reads almost nothing.
+    DB.prepare(`SELECT key, value, at FROM items WHERE owner = ?1 AND seq > ?2
+      UNION SELECT key, value, at FROM items WHERE owner = ?1 AND key IN (SELECT json_extract(value, '$.k') FROM json_each(?3))`).bind(owner, since, sent),
   ];
   if (rows.length) {
     steps.unshift(
@@ -193,8 +201,15 @@ export default {
   /** Once a day: old sign-ins, days gone by, and deletions every device has heard about. */
   async scheduled(event, env) {
     const now = event.scheduledTime;
+    const longAgo = new Date(now - STAY).toISOString().slice(0, 10);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM sessions WHERE until < ?').bind(now),
+      // Tasks finished a month ago and events long over are deleted here, and every device hears about it.
+      env.DB.prepare('UPDATE owners SET seq = seq + 1'),
+      env.DB.prepare(`UPDATE items SET value = NULL, at = ?1, seq = (SELECT seq FROM owners WHERE id = items.owner) WHERE (owner, key) IN (
+        SELECT t.owner, t.key FROM items d JOIN items t ON t.owner = d.owner AND t.key = 'task/' || substr(d.key, 17)
+          WHERE d.key LIKE 'done/%' AND d.value = 'true' AND d.at < ?2 AND t.value IS NOT NULL AND t.at <= d.at
+        UNION SELECT owner, key FROM items WHERE key LIKE 'event/%' AND value IS NOT NULL AND coalesce(json_extract(value, '$.last'), json_extract(value, '$.date')) < ?3)`).bind(now, now - 30 * DAY, longAgo),
       env.DB.prepare(`DELETE FROM items WHERE (at < ?1 AND (value IS NULL OR key LIKE 'answered/%')) OR (at < ?2 AND key LIKE 'plan/%')`).bind(now - STAY, now - 30 * DAY),
       // "done/2026-12-28/x" stays for as long as task x is still here, or x would look unfinished again.
       env.DB.prepare(`DELETE FROM items WHERE at < ?1 AND key LIKE 'done/%' AND NOT EXISTS

@@ -1,6 +1,7 @@
 // Keeps what you change in this browser. account.js also saves it online if you're signed in there.
 import { shift } from './dates.js';
 import { rebase } from './events.js';
+import { KEEP_EVENTS } from './sync.js';
 
 const KEYS = { sample: 'araw.sample.v1', mine: 'araw.mine.v1' };
 export const keyFor = (mode) => KEYS[mode];
@@ -32,7 +33,7 @@ export function works() {
 /** A new day starts with yesterday's unfinished tasks and your own events, but no plan. */
 export function newDay(state, date) {
   if (state.date === date) return state;
-  const events = state.events.map((e) => ({ date: state.date ?? date, ...e })).filter((e) => (e.last ?? e.date) >= shift(date, -60));
+  const events = state.events.map((e) => ({ date: state.date ?? date, ...e })).filter((e) => (e.last ?? e.date) >= shift(date, -KEEP_EVENTS));
   return { ...empty(), date, answered: state.answered, projects: state.projects ?? {}, events, tasks: state.tasks.filter((t) => !state.done[t.id]) };
 }
 

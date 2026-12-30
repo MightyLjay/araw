@@ -2,19 +2,20 @@
 // and your day stays in this browser.
 import { keyOf } from './dates.js';
 import * as store from './store.js';
-import { again, note, sameDay, take, together, unsent } from './sync.js';
+import { again, batch, fits, note, sameDay, take, together, unsent } from './sync.js';
 
 const SOON = 700; // waits this long after a change, so quick ones go together
 const AGAIN = 30000; // how often to look for changes from your other devices
-const LONG = 80 * 864e5; // the server forgets deletions after 90 days, so read everything after that
+const LONG = 30 * 864e5; // how often to read everything again, as the server forgets old deletions
 
 class Refused extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 async function ask(path, body) {
+  const text = body && new TextEncoder().encode(JSON.stringify(body));
   const response = await fetch(path, {
     cache: 'no-store', signal: AbortSignal.timeout(15000),
-    ...(body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: JSON.stringify(body).length < 60000 }),
+    ...(text && { method: 'POST', headers: { 'content-type': 'application/json' }, body: text, keepalive: text.length < 60000 }), // more than 64 KB can't be
   });
   const answer = await response.json().catch(() => null);
   if (!response.ok || !answer) throw new Refused(response.status, answer?.error ?? "Araw's server can't be reached right now.");
@@ -33,7 +34,7 @@ export function createAccount({ onDay, onChange }) {
   let asked = null;
   let running = null;
 
-  const kept = () => ({ seq: 0, at: 0, items: {}, ...store.syncState() });
+  const kept = () => ({ seq: 0, read: 0, items: {}, ...store.syncState() });
   const today = () => store.load('mine', keyOf());
   const set = (next) => { if (next === state) return; state = next; onChange(); };
 
@@ -47,8 +48,8 @@ export function createAccount({ onDay, onChange }) {
 
   async function exchange() {
     const mine = catchUp();
-    const whole = !mine.seq || Date.now() - mine.at > LONG;
-    const sent = unsent(mine.items).slice(0, 1500);
+    const whole = !mine.seq || Date.now() - mine.read > LONG;
+    const sent = batch(unsent(mine.items));
     store.setSyncState(mine);
     const answer = await ask('/api/sync', { since: whole ? 0 : mine.seq, items: sent, now: Date.now() });
     const after = catchUp(); // you may have changed something while it was on its way
@@ -58,9 +59,11 @@ export function createAccount({ onDay, onChange }) {
     }
     const items = take(after.items, sent, answer.items, whole);
     const day = together(items, keyOf());
-    store.setSyncState({ era: answer.era, seq: answer.seq, at: Date.now(), items });
+    store.setSyncState({ era: answer.era, seq: answer.seq, read: whole ? Date.now() : mine.read, items });
     if (!store.has('mine') || !sameDay(day, today())) { store.save('mine', day); onDay(day); }
-    if (unsent(items).length) later();
+    const left = unsent(items);
+    if (left.some(fits)) later();
+    else if (left.length) throw new Refused(400, `“${String(left[0].value?.title ?? 'Something').slice(0, 40)}…” is too long to save online. The rest is saved.`);
   }
 
   function sync() {
@@ -87,30 +90,41 @@ export function createAccount({ onDay, onChange }) {
         if (me.google) store.setSetting('google', true);
         set(!me.server ? 'none' : me.in ? 'in' : 'out');
         return sync();
-      }).catch(() => {
-        // Nothing answered. If this browser has saved online before, that is a bad connection, so try again later.
-        if (store.syncState()) { asked = null; trouble = "You're offline, or Araw's server can't be reached."; onChange(); } else set('none');
+      }).catch((error) => {
+        // A plain file server knows nothing about this address. Anything else is a bad moment, so try again later.
+        if ([200, 404, 405].includes(error.status)) return set('none');
+        asked = null;
+        trouble = "You're offline, or Araw's server can't be reached.";
+        onChange();
       });
       return asked;
     },
-    changed() { if (state === 'in') later(); },
+    /** Your day was changed here. When is noted right away, even if it can only be sent much later. */
+    changed() {
+      if (store.syncState()) store.setSyncState(catchUp());
+      if (state === 'in') later();
+    },
     /** Sends what is waiting right away, because the page is being put away. */
     hurry() { if (state === 'in' && unsent(catchUp().items).length) sync(); },
     /** Called often. Looks for news now and then. */
     tick() { if (state === 'unknown') this.check(); else if (Date.now() - last > AGAIN) sync(); },
     sync,
 
-    /** Signs this browser out. Your day leaves it only once it is safely saved. */
+    /** Signs this browser out. Your day leaves it only once it is safely saved. Answers whether it did. */
     async signOut() {
       await sync();
+      // Signed out from somewhere else, or everything online was deleted: this may be the only copy.
+      if (state !== 'in') { this.leave(false); return false; }
       if (state === 'in' && (trouble || unsent(catchUp().items).length)) throw new Error(`Some changes aren't saved online yet, so you're still signed in. ${trouble}`.trim());
       await ask('/api/signout', {});
       this.leave(true);
+      return true;
     },
-    /** Deletes everything saved online. This browser keeps its copy. */
+    /** Deletes everything saved online. This browser keeps its copy. Answers whether Google took its key back. */
     async erase() {
-      await ask('/api/erase', {});
+      const { google } = await ask('/api/erase', {});
       this.leave(false);
+      return google;
     },
     leave(clean) {
       clearTimeout(timer);
