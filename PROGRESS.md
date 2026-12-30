@@ -1,10 +1,10 @@
 # Progress
 
-The live site stays on `main`. The project tracker is on the `github-projects` branch.
+The live site is what is on `main`.
 
 ## Doing
 
-Projects from GitHub, with a tracker for each one. It is built, and tested with the real projects on this computer.
+Projects from GitHub, with a tracker for each one, are live. Next is trying Araw on a real phone.
 
 - [x] Make a GitHub key that can only read, and paste it in
 - [x] Put it live and check it there with the real projects
@@ -33,7 +33,7 @@ Projects from GitHub, with a tracker for each one. It is built, and tested with 
 
 - The weather city is kept per device, not synced.
 - Reading Gmail's tabs takes one request per email. A page of 30 is fine, but it could be fewer.
-- Projects are read from GitHub every three minutes, so a push doesn't show at once.
+- Projects are read from GitHub every three minutes, so a push doesn't show at once. GitHub takes about 3 seconds to answer.
 - The desktop inbox has room for the email you picked, beside the list.
 
 ## Questions for you
