@@ -10,6 +10,7 @@ import { asTask, parse } from './parse.js';
 import { createAccount, googlePass, signInPage } from './account.js';
 import * as google from './google.js';
 import { createMine } from './mine.js';
+import { createRuler } from './hold.js';
 import { hideToast, listen, toast } from './toast.js';
 import { keepForLater } from './offline.js';
 import { short as shorter } from './progress.js';
@@ -439,33 +440,32 @@ function drawBriefing(day) {
   sun.setAttribute('aria-valuetext', `${clock(now)}. ${plain(b.headline)}`);
 }
 
+const LINES = ['greeting', 'headline', 'summary'];
+const ruler = createRuler((pieces) => {
+  const probes = pieces.map(([kind, text]) => h('div', { class: 'briefing probe' }, (kind === 'rest' ? LINES : [kind]).map((line) => h('p', { class: line }, text || 'x'))));
+  const holder = h('div', { class: 'probes', 'aria-hidden': 'true' }, probes);
+  $('sky').append(holder);
+  const tall = (el) => el.getBoundingClientRect().height;
+  const lines = probes.map((probe) => [...probe.children].reduce((sum, line) => sum + tall(line), 0));
+  const heights = pieces.map(([kind], i) => (kind === 'rest' ? tall(probes[i]) - lines[i] : lines[i])); // the rest is the space around the lines
+  holder.remove();
+  return heights;
+});
+
 /**
  * Makes the briefing as tall as its longest version of the day, so the timeline
- * underneath stays still while the sun is being dragged. Measuring a whole day takes a while on a
- * phone, so it only happens on Today, and only when the words or the width are new.
+ * underneath stays still while the sun is being dragged.
  */
-let held = '';
 function holdHeight() {
   if (view !== 'today') return; // opening Today comes back here
   const day = today();
-  const versions = new Map();
   const times = [now];
   for (let t = DAY_START; t <= DAY_END; t += 5) times.push(t);
-  for (const t of times) {
+  const versions = times.map((t) => {
     const b = briefing({ ...day, now: t });
-    const version = [hello(b), plain(b.headline), b.sentences.map(plain).join(' ')];
-    versions.set(version.join('\n'), version);
-  }
-  const key = JSON.stringify([size?.width, document.fonts.status, [...versions.keys()].sort()]);
-  if (key === held) return;
-  held = key;
-  const probes = [...versions.values()].map(([greeting, headline, summary]) => h('div', { class: 'briefing probe' },
-    h('p', { class: 'greeting' }, greeting), h('p', { class: 'headline' }, headline), h('p', { class: 'summary' }, summary)));
-  const holder = h('div', { class: 'probes', 'aria-hidden': 'true' }, probes);
-  $('sky').append(holder);
-  const tallest = Math.ceil(Math.max(...probes.map((p) => p.getBoundingClientRect().height)));
-  holder.remove();
-  $('briefing').style.minHeight = `${tallest}px`;
+    return [['rest', ''], ['greeting', hello(b)], ['headline', plain(b.headline)], ['summary', b.sentences.map(plain).join(' ')]];
+  });
+  $('briefing').style.minHeight = `${ruler.tallest(versions, size?.width)}px`;
 }
 
 const place = (item) => `left:${percent(item.start)}%;width:${percent(item.end) - percent(item.start)}%`;
@@ -1192,10 +1192,10 @@ $('reset').addEventListener('click', () => {
   toast('Started the sample over');
 });
 const fit = () => { measure(); if (view === 'projects') render(); paintSky(now); holdHeight(); };
-addEventListener('resize', fit);
+addEventListener('resize', () => { ruler.forget(); fit(); });
 // The width can also change without the window changing, when a scrollbar appears.
 new ResizeObserver(() => { if ($('band').clientWidth !== size?.width) fit(); }).observe($('band'));
 calm.addEventListener('change', () => paintSky(now));
-document.fonts.ready.then(holdHeight);
+document.fonts.ready.then(() => { ruler.forget(); holdHeight(); });
 // A pop-up stays beside what it describes, so it closes once the page has moved from under it.
 addEventListener('scroll', () => { if (Math.abs(scrollY - popAt) > 8 && $('pop').matches(':popover-open')) $('pop').hidePopover(); }, { passive: true });

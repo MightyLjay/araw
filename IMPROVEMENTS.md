@@ -21,9 +21,11 @@ Small rounds of checking and fixing, on the `improvements` branch. One line for 
 15. Flipping quickly between sections could freeze the sea, so the boats stayed on the Today page. The live site has this too. Tested by making it happen on purpose, before and after the fix, and with a unit test.
 16. If what the browser saved was partly broken, the whole page stopped opening. It now opens with the parts that are fine, and a broken copy can't delete what is saved online. Tested with eight kinds of broken data in every saved item, and with a unit test.
 17. Read all of today's changes again and fixed two slips in them: "Gym Sat morning" lost its day, and Ctrl+Z could trip when the browser fills in a form. Tested with unit tests and random phrases.
-18. Switching sections did a lot of measuring that only Today needs. Projects now opens in 49 ms instead of 78, and Today in 38 instead of 54. On narrow phones the timeline also moved while dragging the sun, when "Good afternoon" took two lines. It stays still now. Tested side by side with the old version, and by moving the sun through the day at three sizes. There is no unit test, as it needs a real page to measure.
+18. On narrow phones the timeline moved while dragging the sun, when "Good afternoon" took two lines. It stays still now. Tested by moving the sun through the day at three sizes. This change also made ticking a task slower, which number 22 fixes.
 19. Looked at settings, emails, the event form and the tracker again and found nothing to fix. Tested with accessibility scans, the Tab key and random clicking.
 20. The README now mentions "in 2 hours", "tomorrow morning" and Ctrl+Z. Tested the server with 117 strange requests, and started a fresh copy the way the README says.
+21. Tried touch, six time zones and languages, days when the clocks change, and the real projects, and found nothing to fix.
+22. Faster: ticking a task takes 19 ms instead of 34, opening Today 36 instead of 52, and opening Projects 46 instead of 62. Only Today measures the briefing now, each piece of text once, and the tool that writes out dates is reused. Tested with unit tests and three timed comparisons with the version before number 18.
 
 ## Ideas for you to decide
 

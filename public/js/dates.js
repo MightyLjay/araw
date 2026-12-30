@@ -26,7 +26,13 @@ export function monthDays(key, first = 1) {
   return daysFrom(from, Math.ceil(daysBetween(from, next) / 7) * 7);
 }
 
-export const say = (key, options) => new Date(utc(key)).toLocaleDateString('en', { timeZone: 'UTC', ...options });
+const formats = new Map(); // setting one up is slow, and a day is written out hundreds of times
+function format(options) {
+  const name = JSON.stringify(options);
+  if (!formats.has(name)) formats.set(name, new Intl.DateTimeFormat('en', { timeZone: 'UTC', ...options }));
+  return formats.get(name);
+}
+export const say = (key, options) => format(options).format(new Date(utc(key)));
 export const dayName = (key) => say(key, { weekday: 'long' });
 /** "Friday" within a week, "Jan 9" after that, and "Dec 20, 2027" when that is far off. */
 export const nearName = (key, today) => {
