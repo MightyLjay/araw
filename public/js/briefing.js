@@ -140,7 +140,7 @@ export function weekBriefing({ days, today, now, events, light, blind }) {
   // A day with something on all day isn't a free one, even with nothing booked by the hour.
   const open = ahead.filter((d) => !d.whole.length).sort((a, b) => b.free - a.free)[0] ?? full;
   const trips = [...new Set(ahead.flatMap((d) => d.whole))];
-  const hours = (min) => { const n = Math.round(min / 30) / 2; return `${n} ${n === 1 ? 'hour' : 'hours'}`; };
+  const hours = (min) => { if (min < 60) return duration(min); const n = Math.round(min / 30) / 2; return `${n} ${n === 1 ? 'hour' : 'hours'}`; };
   const wet = ahead.filter(({ date }) => light(date).rains.some((r) => date > today || r.end > now)).map((d) => d.name);
   const parts = [];
   // Without your calendar, an empty week may not be a free one.

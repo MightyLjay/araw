@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as sample from '../public/js/data.js';
 import { briefing, inboxBriefing, plain, weekBriefing } from '../public/js/briefing.js';
-import { addMonths, daysFrom, monthDays, shift, weekStart } from '../public/js/dates.js';
+import { addMonths, daysFrom, monthDays, nearName, shift, weekStart } from '../public/js/dates.js';
 import { allDayOn, applied, busy, lanes, onDay, rebase } from '../public/js/events.js';
 import { readInbox, toCalendar, toEmails, toGoogle } from '../public/js/google.js';
 import { colours, sky, solar } from '../public/js/sky.js';
@@ -130,6 +130,11 @@ test('months, weeks and leap days line up', () => {
   for (let m = 0; m < 48; m++) for (const first of [0, 1, 6]) { const days = monthDays(addMonths('2026-01-01', m), first); assert.equal(days.length % 7, 0); assert.ok(days.length >= 28 && days.length <= 42); }
 });
 
+test('a day far off is named with its year', () => {
+  const from = (key) => nearName(key, '2026-12-31');
+  assert.deepEqual(['2026-12-31', '2027-01-01', '2027-01-04', '2027-01-08', '2027-12-20', '2026-12-20', '2026-02-01', '2025-12-20'].map(from), ['today', 'tomorrow', 'Monday', 'Jan 8', 'Dec 20, 2027', 'Dec 20', 'Feb 1', 'Dec 20, 2025']);
+});
+
 test('the week in words', () => {
   const days = daysFrom('2026-12-28', 7);
   const light = (d) => ({ rains: d === '2026-12-31' ? [{ start: at(13), end: at(16) }] : [] });
@@ -138,6 +143,10 @@ test('the week in words', () => {
   assert.equal(say(), 'Thursday is the fullest day, with 6 hours booked. Wednesday is completely free. Expect rain on Thursday.');
   assert.match(say({ events: events.slice(0, 1) }), /^Today is your fullest day, with 3 hours booked\./);
   assert.match(say({ events: [] }), /^Nothing is booked for the rest of this week\./);
+  const only = (minutes) => say({ events: [{ date: '2026-12-31', start: at(9), end: at(9) + minutes }] });
+  assert.match(only(10), /with 10 minutes booked/);
+  assert.match(only(30), /with 30 minutes booked/);
+  assert.match(only(90), /with 1\.5 hours booked/);
   assert.equal(say({ today: '2027-02-01' }), '');
   const week = sample.calendar('2026-12-29');
   assert.equal(new Set(week.map((e) => e.id)).size, week.length, 'every sample event has its own id');

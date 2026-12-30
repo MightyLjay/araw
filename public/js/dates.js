@@ -28,8 +28,8 @@ export function monthDays(key, first = 1) {
 
 export const say = (key, options) => new Date(utc(key)).toLocaleDateString('en', { timeZone: 'UTC', ...options });
 export const dayName = (key) => say(key, { weekday: 'long' });
-/** "Friday" within a week, "Jan 9" after that. */
+/** "Friday" within a week, "Jan 9" after that, and "Dec 20, 2027" when that is far off. */
 export const nearName = (key, today) => {
   const away = daysBetween(today, key);
-  return away === 0 ? 'today' : away === 1 ? 'tomorrow' : away === -1 ? 'yesterday' : away > 1 && away < 7 ? dayName(key) : say(key, { month: 'short', day: 'numeric' });
+  return away === 0 ? 'today' : away === 1 ? 'tomorrow' : away === -1 ? 'yesterday' : away > 1 && away < 7 ? dayName(key) : say(key, { month: 'short', day: 'numeric', ...(Math.abs(away) > 90 && key.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }) });
 };

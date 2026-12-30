@@ -6,6 +6,7 @@ Small rounds of checking and fixing, on the `improvements` branch. One line for 
 
 1. A project step you gave a time now shows that time instead of **Schedule**, so it can't be booked twice by accident, and long steps get a short title on the calendar. Tested by booking a step and reloading at three screen sizes, plus a unit test for the link between a step and its event.
 2. On a phone's month view, today's number was nearly invisible on its yellow sun whenever today fell outside the month shown, like 31 December in January. Tested by measuring the contrast by day and night, plus a unit test on the style rule.
+3. The week summary said "0.5 hours booked", and "0 hours" for a ten-minute event. It now says the minutes. A deadline next year, like "Birthday Dec 20" typed on New Year's Eve, now shows its year. Tested with unit tests and by typing eight to-dos on a pretend New Year's Eve.
 
 ## Ideas for you to decide
 
