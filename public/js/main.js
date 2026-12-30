@@ -10,6 +10,7 @@ import { asTask, parse } from './parse.js';
 import { createAccount, googlePass, signInPage } from './account.js';
 import * as google from './google.js';
 import { createMine } from './mine.js';
+import { hideToast, listen, toast } from './toast.js';
 import { keepForLater } from './offline.js';
 import { short as shorter } from './progress.js';
 import { createProjects } from './projects.js';
@@ -146,16 +147,7 @@ function change(update) {
   holdHeight();
 }
 
-let toastTimer;
-function toast(message, undo) {
-  clearTimeout(toastTimer);
-  $('toast').replaceChildren(h('span', {}, message));
-  if (undo) $('toast').append(h('button', { type: 'button', onclick: () => { undo(); hideToast(); } }, 'Undo'));
-  $('toast').classList.add('show');
-  toastTimer = setTimeout(hideToast, 6000);
-}
-const hideToast = () => $('toast').classList.remove('show');
-
+listen();
 /** Remembers the current state so a change can be undone. */
 function undoable() {
   const before = structuredClone(saved);

@@ -126,6 +126,7 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/main.js` | Draws the rest of the page and handles input |
 | `public/js/data.js` | The sample week |
 | `public/js/store.js` | Saves changes in the browser |
+| `public/js/toast.js` | The message at the bottom, with its Undo |
 | `public/js/sync.js` | Works out what changed here, and merges it with your other devices |
 | `public/js/account.js` | Talks to the server, when there is one |
 | `public/js/offline.js`, `public/sw.js` | Keep a copy of the page, so it opens without a connection |

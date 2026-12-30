@@ -14,6 +14,7 @@ Small rounds of checking and fixing, on the `improvements` branch. One line for 
 8. Signing out in one tab, or deleting what is saved online from another device, now puts your projects away in every open tab right away. It took up to three minutes, and a hidden part of the page still held a project's name. Tested with a unit test, and with two tabs and a phone on Cloudflare's local engine.
 9. With a keyboard, ticking a step or pressing "Show 5 more" lost your place. Now the keyboard goes on at the next step, and it no longer opens the phone's keys by itself. Tested with only the keyboard at desktop and phone size, and with a unit test.
 10. On a phone or in a narrow window, about 25 buttons and to-dos reached with the keyboard were hidden behind the bar at the bottom. The page now scrolls them above it. Tested by pressing Tab through all four sections at four sizes, and with a unit test.
+11. Undo was almost out of reach with a keyboard: it left after six seconds and sits at the end of the page. The message now waits while you are on it, Ctrl+Z works while it shows, and the keyboard goes back to where you were. Tested with unit tests, at desktop and phone size, and with 30 seconds of random clicking.
 
 ## Ideas for you to decide
 

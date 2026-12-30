@@ -1,0 +1,71 @@
+// The message at the bottom of the page. A few stand-ins play the browser.
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import test from 'node:test';
+import { listen, toast } from '../public/js/toast.js';
+
+function page(t) {
+  const thing = (tag, more = {}) => {
+    const el = {
+      tag, dataset: {}, on: {}, children: [], shown: false, isConnected: true, focused: 0,
+      setAttribute() {}, append(...x) { this.children.push(...x); }, replaceChildren(...x) { this.children = x; }, matches: () => false,
+      addEventListener(name, f) { this.on[name] = f; }, focus() { this.focused++; doc.activeElement = this; }, contains(x) { return x === this || this.children.includes(x); }, ...more,
+    };
+    el.classList = { add: () => { el.shown = true; }, remove: () => { el.shown = false; } };
+    return el;
+  };
+  const box = thing('div');
+  const doc = { body: thing('body'), getElementById: () => box, createElement: (tag) => thing(tag), querySelector: () => null };
+  doc.activeElement = doc.body;
+  const keys = {};
+  for (const [name, value] of Object.entries({ document: doc, matchMedia: () => ({ matches: true }), addEventListener: (what, f) => { keys[what] = f; } })) {
+    globalThis[name] = value;
+    t.after(() => { delete globalThis[name]; });
+  }
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  listen();
+  const press = (key, over = {}, target = {}) => { let stopped = false; keys.keydown({ key, ctrlKey: true, target: { closest: () => null, ...target }, preventDefault: () => { stopped = true; }, ...over }); return stopped; };
+  return { box, doc, thing, press };
+}
+
+test('the message goes away by itself, but not while you are on its Undo', (t) => {
+  const { box, doc } = page(t);
+  toast('Removed “Gym”', () => {});
+  t.mock.timers.tick(5900);
+  assert.equal(box.shown, true);
+  doc.activeElement = box.children[1];
+  t.mock.timers.tick(20000);
+  assert.equal(box.shown, true, 'the keyboard is on it');
+  doc.activeElement = doc.body;
+  t.mock.timers.tick(6000);
+  assert.equal(box.shown, false);
+});
+
+test('Undo gives the keyboard back', (t) => {
+  const { box, thing } = page(t);
+  const before = thing('button');
+  let undone = 0;
+  toast('Removed “Gym”', () => { undone++; });
+  box.on.focusin({ relatedTarget: before });
+  box.children[1].on.click();
+  assert.deepEqual([undone, before.focused, box.shown], [1, 1, false]);
+});
+
+test('Ctrl+Z undoes while the message is there, but not in a text field', (t) => {
+  const { box, press } = page(t);
+  let undone = 0;
+  toast('Removed “Gym”', () => { undone++; });
+  assert.equal(press('z', {}, { closest: () => ({}) }), false, 'typing has its own undo');
+  assert.equal(press('z', { shiftKey: true }), false);
+  assert.equal(press('z'), true);
+  assert.equal(press('z'), false, 'only once');
+  assert.deepEqual([undone, box.shown], [1, false]);
+  toast('Saved');
+  assert.equal(press('z'), false, 'nothing to undo');
+});
+
+test('every script the page needs is asked for right away', () => {
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const files = readdirSync(new URL('../public/js/', import.meta.url)).filter((f) => f !== 'main.js');
+  assert.deepEqual(files.filter((f) => !html.includes(`<link rel="modulepreload" href="js/${f}">`)), []);
+});
