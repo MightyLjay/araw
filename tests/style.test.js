@@ -20,3 +20,9 @@ test('on a phone, what gets the keyboard stops above the bar at the bottom', () 
   const bar = px(/body \{ padding-bottom: calc\((\d+)px/);
   assert.ok(px(/html \{ scroll-padding-bottom: calc\((\d+)px/) >= bar);
 });
+
+test('with larger text the top bar may take a second line, and at the usual size it never does', () => {
+  const [, phone, desk] = css.match(/@media \(max-width: ([\d.]+)em\), \(min-width: 761px\) and \(max-width: ([\d.]+)em\) \{\s*\.bar, \.bar-actions \{ flex-wrap: wrap/).map(Number);
+  assert.ok(phone * 16 < 360 && desk * 16 < 761, 'the usual size is 16 pixels');
+  assert.ok(phone * 32 > 430 && desk * 32 > 1280, 'twice as large');
+});
