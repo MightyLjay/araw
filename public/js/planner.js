@@ -41,7 +41,7 @@ export function byUrgency(a, b) {
 
 /** First start time that fits the task before it is due, or null. */
 export function findSlot(task, events, slots, from) {
-  const limit = task.due ?? Infinity;
+  const limit = task.due > from ? task.due : Infinity; // once it is late, any time is better than none
   const gap = freeTime(events, slots, from).find((g) => Math.min(g.end, limit) - g.start >= task.minutes);
   return gap ? gap.start : null;
 }

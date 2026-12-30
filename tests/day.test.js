@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as sample from '../public/js/data.js';
 import { briefing, plain } from '../public/js/briefing.js';
-import { freeTime, planDay, planned } from '../public/js/planner.js';
+import { findSlot, freeTime, planDay, planned } from '../public/js/planner.js';
 import { asTask, parse } from '../public/js/parse.js';
 import { colours } from '../public/js/sky.js';
 import { DAY_END, DAY_START, at, clock, duration } from '../public/js/time.js';
@@ -81,7 +81,7 @@ test('quick add tells events from tasks', () => {
   assert.deepEqual(p('review at 3', at(1)), { type: 'event', title: 'Review', start: at(15), end: at(15, 30) });
   assert.deepEqual(p('gym at 7', at(1)), { type: 'event', title: 'Gym', start: at(7), end: at(7, 30) });
   assert.deepEqual(p('standup 14:15 15 min'), { type: 'event', title: 'Standup', start: at(14, 15), end: at(14, 30) });
-  assert.deepEqual(p('flight 2am'), { type: 'event', title: 'Flight', start: at(2), end: at(2, 30) });
+  assert.deepEqual(p('flight 2am', at(1)), { type: 'event', title: 'Flight', start: at(2), end: at(2, 30) });
   assert.deepEqual(p('party 10pm-1am'), { type: 'event', title: 'Party', start: at(22), end: at(25) });
   assert.deepEqual(p('buy load 10 min'), { type: 'task', title: 'Buy load', minutes: 10 });
   assert.deepEqual(p('read chapter 4'), { type: 'task', title: 'Read chapter 4', minutes: 30 });
@@ -105,6 +105,68 @@ test('quick add understands days', () => {
   assert.deepEqual(on('mark 10 papers'), ['Mark 10 papers', undefined, undefined]);
   assert.deepEqual(on('trip Feb 31'), ['Trip Feb 31', undefined, undefined]);
   assert.deepEqual(parse('holiday Wednesday all day', at(12), '2026-12-29'), { type: 'event', title: 'Holiday', allDay: true, date: '2026-12-30', last: '2026-12-30' });
+});
+
+test('a time that has already gone by means the next one', () => {
+  const on = (text, now) => { const r = parse(text, now, '2026-12-30'); return [r.title, r.date, r.start, r.end]; };
+  assert.deepEqual(on('Gym 6am', at(20)), ['Gym', '2026-12-31', at(6), at(6, 30)]);
+  assert.deepEqual(on('Gym 6am today', at(20)), ['Gym', '2026-12-30', at(6), at(6, 30)], 'today was asked for');
+  assert.deepEqual(on('Study 7-9pm', at(20)), ['Study', '2026-12-30', at(19), at(21)], 'it is still going on');
+  assert.deepEqual(on('Call 9:30', at(20)), ['Call', '2026-12-30', at(21, 30), at(22)]);
+  assert.deepEqual(on('Train 09:05', at(20)), ['Train', '2026-12-31', at(9, 5), at(9, 35)]);
+  assert.deepEqual(on('Call at 3', at(17)), ['Call', '2026-12-31', at(15), at(15, 30)]);
+});
+
+test('without am or pm, the likelier half of the day is taken', () => {
+  const on = (text, now = at(10)) => { const r = parse(text, now, '2026-12-30'); return [r.title, r.date, r.start]; };
+  assert.deepEqual(on('Dentist Friday at 9'), ['Dentist', '2027-01-01', at(9)]);
+  assert.deepEqual(on('Dentist Friday 2:30'), ['Dentist', '2027-01-01', at(14, 30)]);
+  assert.deepEqual(on('Dinner Friday at 8'), ['Dinner', '2027-01-01', at(20)]);
+  assert.deepEqual(on('Call Mom tonight at 9', at(8)), ['Call Mom', '2026-12-30', at(21)]);
+  assert.deepEqual(on('Bus tonight 1am'), ['Bus', '2026-12-31', at(1)]);
+  assert.deepEqual(on('Study from 2 to 4'), ['Study', '2026-12-30', at(14)]);
+});
+
+test('noon, midnight, short days and dates in numbers', () => {
+  const on = (text) => { const r = parse(text, at(10), '2026-12-30', false); return [r.title, r.date ?? r.dueDate, r.start]; };
+  for (const text of ['Lunch at noon', 'Lunch 12nn', 'Lunch 12 noon', 'Lunch 12:00 nn']) assert.deepEqual(on(text), ['Lunch', '2026-12-30', at(12)], text);
+  assert.deepEqual(on('Party at midnight'), ['Party', '2026-12-31', 0]);
+  assert.deepEqual(on('Meet Sam tues 4pm'), ['Meet Sam', '2027-01-05', at(16)]);
+  assert.deepEqual(on('Meet Sam sat 4pm'), ['Meet Sam', '2027-01-02', at(16)]);
+  assert.deepEqual(on('Dentist 1/5 3pm'), ['Dentist', '2027-01-05', at(15)]);
+  assert.equal(parse('Dentist 5/1 3pm', at(10), '2026-12-30', true).date, '2027-01-05');
+  assert.deepEqual(on('Dentist 2027-01-05 3pm'), ['Dentist', '2027-01-05', at(15)]);
+  assert.deepEqual(on('Report in 2 days'), ['Report', '2027-01-01', undefined]);
+  assert.deepEqual(on('Buy milk day after tomorrow'), ['Buy milk', '2027-01-01', undefined]);
+  assert.deepEqual(on('Pay rent by the 5th'), ['Pay rent', '2027-01-05', undefined]);
+});
+
+test('words that only look like a day or a time are left alone', () => {
+  for (const text of ['Buy sun cream', 'Watch Pokémon', 'Sat with Lola', 'Buy snacks at 7-Eleven', 'Buy 1/2 kg rice', 'Buy 2 m cable', 'Read by 10 pages', 'Feb 30 party', 'Pay 500 for 2 tickets']) {
+    assert.deepEqual(parse(text, at(10), '2026-12-30'), { type: 'task', title: text, minutes: 30 });
+  }
+});
+
+test('"by 5pm" is a deadline, not an appointment', () => {
+  const on = (text, now = at(10)) => { const { type, title, dueDate, dueTime } = parse(text, now, '2026-12-30'); return [type, title, dueDate, dueTime]; };
+  assert.deepEqual(on('Submit essay by 5pm'), ['task', 'Submit essay', '2026-12-30', at(17)]);
+  assert.deepEqual(on('Submit essay by 5pm', at(18)), ['task', 'Submit essay', '2026-12-31', at(17)]);
+  for (const text of ['Essay due Friday 5pm', 'Essay due 5pm Friday', 'Essay due Friday at 5pm', 'Essay by Friday 5pm']) assert.deepEqual(on(text), ['task', 'Essay', '2027-01-01', at(17)], text);
+  assert.deepEqual(on('Pay by midnight'), ['task', 'Pay', '2026-12-30', 1439]);
+});
+
+test('how long something takes can be written in many ways', () => {
+  const long = (text) => { const r = parse(text, at(10), '2026-12-30'); return [r.title, r.end ? r.end - r.start : r.minutes]; };
+  assert.deepEqual(long('Gym 7pm 1h30m'), ['Gym', 90]);
+  assert.deepEqual(long('1h30 study'), ['Study', 90]);
+  assert.deepEqual(long('Study 7pm for an hour'), ['Study', 60]);
+  assert.deepEqual(long('Read half an hour'), ['Read', 30]);
+  assert.deepEqual(long('Nap 20m'), ['Nap', 20]);
+});
+
+test('a task that is late can still be given a time', () => {
+  assert.equal(findSlot({ minutes: 30, due: at(17) }, [], [], at(18)), at(18));
+  assert.equal(findSlot({ minutes: 30, due: at(17) }, [], [], at(16, 45)), null);
 });
 
 test('everything typed under To do goes on the list, with or without a time', () => {
