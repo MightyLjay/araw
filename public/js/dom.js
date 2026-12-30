@@ -24,6 +24,9 @@ function places(el, held) {
   return [held, ...all.slice(at + 1).filter(outside), ...all.slice(0, at).filter(outside).reverse()].map((x) => x.dataset.key);
 }
 
+/** What is folded away can't take the keyboard, and a text field only gets it back if it had it: on a phone it opens the keys. */
+export const canTake = (x, held) => (x.matches('summary') || !x.closest('details:not([open])')) && (!x.matches('[type="text"]') || x.dataset.key === held.dataset.key);
+
 /** Redraws a container only when its contents changed, and keeps keyboard focus in place. */
 export function fill(el, signature, build) {
   const key = JSON.stringify(signature);
@@ -34,8 +37,9 @@ export function fill(el, signature, build) {
   el.dataset.signature = key;
   el.replaceChildren(...build().filter(Boolean));
   if (held) {
-    const found = new Map([...el.querySelectorAll('[data-key]')].map((x) => [x.dataset.key, x]));
-    const next = found.get(keys.find((k) => found.has(k))) ?? el.querySelector('button, a, input');
+    const free = [...el.querySelectorAll('[data-key], button, a, input')].filter((x) => canTake(x, held));
+    const found = new Map(free.filter((x) => x.dataset.key).map((x) => [x.dataset.key, x]));
+    const next = found.get(keys.find((k) => found.has(k))) ?? free[0];
     next?.focus({ preventScroll: true });
     if (caret && next?.dataset.key === keys[0]) next.setSelectionRange(...caret);
   }

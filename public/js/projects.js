@@ -242,11 +242,11 @@ export function createProjects(act) {
 
   const isOwn = (step) => Boolean(step.key);
   /** One step. Yours can be ticked here. The ones from the project's own file are ticked in that file. */
-  function stepRow(p, step, i, open, times = {}) {
+  function stepRow(p, step, open, times = {}) {
     const at = times[stepKey(p.id, step)];
     const words = h('span', {}, h('span', { class: 'task-title' }, step.text), step.part && open && far(p).open.some((s) => s.part !== step.part) && h('span', { class: 'meta' }, step.part));
     const time = open && (at ? h('span', { class: 'at' }, h('span', { class: 'sr' }, 'On your calendar: '), at)
-      : h('button', { type: 'button', class: 'text', 'data-key': `plan-step-${i}`, 'aria-label': `Schedule ${step.text}`, onclick: () => act.plan({ name: p.name, next: step.text, task: stepKey(p.id, step) }) }, 'Schedule'));
+      : h('button', { type: 'button', class: 'text', 'data-key': `plan-${stepKey(p.id, step)}`, 'aria-label': `Schedule ${step.text}`, onclick: () => act.plan({ name: p.name, next: step.text, task: stepKey(p.id, step) }) }, 'Schedule'));
     if (!isOwn(step)) return h('li', { class: `task step${step.done ? ' done' : ''}` }, h('div', { class: 'fixed' }, h('span', { class: 'mark', 'aria-hidden': 'true' }), words), time);
     return h('li', { class: `task step${step.done ? ' done' : ''}` },
       h('label', {}, h('input', { type: 'checkbox', checked: step.done, 'data-key': step.key, onchange: (e) => act.note(step.key, { done: e.currentTarget.checked }) }), words),
@@ -263,17 +263,24 @@ export function createProjects(act) {
     act.note(`${p.id}/${crypto.randomUUID()}`, { text, done: false, made: Date.now() });
   }
 
-  function tracker(p, f, stripes, times) {
+  /** Shows the other steps, and the keyboard goes on at the first of them. */
+  function showAll(p, before) {
+    whole = p.id;
+    act.changed();
+    $('project').querySelector(`.steps > li:nth-child(n + ${before + 1}) [data-key]`)?.focus({ preventScroll: true });
+  }
+
+  function tracker(p, f, stripes, times, opened) {
     const shownSteps = whole === p.id ? f.open : f.open.filter((s, i) => i < FIRST || isOwn(s));
     const more = f.open.length - shownSteps.length;
     const colours = stripes.map((c, i) => `${c} ${(i / 6) * 100}% ${((i + 1) / 6) * 100}%`).join(',');
-    const pile = (name, list, words) => list.length > 0 && h('details', { class: 'pile', 'data-pile': name }, h('summary', { 'data-key': `pile-${name}` }, words), h('ul', {}, list.map((s, i) => stepRow(p, s, `${name}-${i}`, false))));
+    const pile = (name, list, words) => list.length > 0 && h('details', { class: 'pile', 'data-pile': name, open: opened.includes(name) }, h('summary', { 'data-key': `pile-${name}` }, words), h('ul', {}, list.map((s) => stepRow(p, s, false))));
     return h('section', { class: 'tracker', 'aria-labelledby': 'tracker-title' },
       h('h4', { id: 'tracker-title' }, !f.total ? 'Steps' : f.open.length ? count(f) : `All ${f.total} ${f.total === 1 ? 'step' : 'steps'} done`),
       // The bar is this boat's own sail, unrolled as far as the project has come.
       f.total > 0 && h('div', { class: 'voyage', role: 'progressbar', 'aria-labelledby': 'tracker-title', 'aria-valuemin': 0, 'aria-valuemax': f.total, 'aria-valuenow': f.done.length }, h('i', { style: `width:${f.share * 100}%;background-image:linear-gradient(90deg,${colours});background-size:${f.share ? 100 / f.share : 100}% 100%` })),
-      shownSteps.length > 0 && h('ul', { class: 'steps' }, shownSteps.map((s, i) => stepRow(p, s, i, true, times))),
-      more > 0 && h('button', { type: 'button', class: 'text', 'data-key': 'more-steps', onclick: () => { whole = p.id; act.changed(); } }, `Show ${more} more`),
+      shownSteps.length > 0 && h('ul', { class: 'steps' }, shownSteps.map((s) => stepRow(p, s, true, times))),
+      more > 0 && h('button', { type: 'button', class: 'text', 'data-key': 'more-steps', onclick: () => showAll(p, shownSteps.length) }, `Show ${more} more`),
       h('form', { class: 'field', autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); add(p, e.currentTarget.elements.step.value.trim()); } },
         h('label', { for: 'project-step' }, f.total ? 'Add a step of your own' : 'Break it into steps and the sail goes up as you finish them'),
         h('div', { class: 'add-row' },
@@ -304,11 +311,11 @@ export function createProjects(act) {
       if (!href) return h('button', { type: 'button', ...look, onclick: run }, label);
       return h('a', { ...look, href, ...(/^http/.test(href) && { target: '_blank', rel: 'noopener' }) }, label);
     };
-    const drawn = fill(box, [mode, state, trouble, p.id, p.name, p.state, about(p), asks(p), p.recap, p.change, p.open, p.url, p.site, f, times, whole === p.id], () => [
+    fill(box, [mode, state, trouble, p.id, p.name, p.state, about(p), asks(p), p.recap, p.change, p.open, p.url, p.site, f, times, whole === p.id], () => [
       h('div', { class: 'project-head' }, boatIcon(sails.get(p.id), f.share), h('div', {}, h('h3', {}, p.name), h('p', { class: 'meta' }, [status(p), about(p)].filter(Boolean).join('. ')))),
       asks(p).length > 0 && h('div', { class: `asking${p.state === 'waiting' ? ' flagged-box' : ''}` }, h('p', { class: 'meta' }, asks(p).length > 1 ? `${asks(p).length} questions for you` : asker(p)),
         asks(p).length > 1 ? h('ul', {}, asks(p).map((q) => h('li', {}, q))) : h('p', {}, h('strong', {}, asks(p)[0]))),
-      tracker(p, f, sails.get(p.id), times),
+      tracker(p, f, sails.get(p.id), times, opened),
       (p.recap || p.change?.text) && h('div', { class: 'stands' }, h('p', { class: 'meta' }, 'Where it stands'), p.recap && h('p', {}, p.recap),
         p.change?.text && h('p', p.recap ? { class: 'meta' } : {}, `Latest change${p.change.branch ? ` on ${p.change.branch}` : ''}: ${p.change.text}`)),
       h('div', { class: 'project-actions' }, ways(p).map(go),
@@ -317,7 +324,6 @@ export function createProjects(act) {
       mode === 'mine' && state === 'old' && h('p', { class: 'meta' }, `This is the last list Araw read. ${trouble || "It can't reach your projects right now."}`),
       mode === 'mine' && state === 'ready' && trouble && h('p', { class: 'meta' }, trouble),
     ]);
-    if (drawn) for (const name of opened) box.querySelector(`[data-pile="${name}"]`)?.setAttribute('open', '');
   }
 
   return {

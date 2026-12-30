@@ -12,6 +12,7 @@ Small rounds of checking and fixing, on the `improvements` branch. One line for 
 6. A project with very many branches could show an old branch as its latest. The main branch is now always asked for. Tested with a pretend project of 101 branches, and with the real GitHub.
 7. On your own computer, the flag, the questions and the steps now come from the same file: the one here or the one on GitHub, whichever is newer. If GitHub can't be read, the last answer is kept, your own steps stay, and the page says why. Tested with unit tests for seven mixes of old and new, and in the page with a key that runs out.
 8. Signing out in one tab, or deleting what is saved online from another device, now puts your projects away in every open tab right away. It took up to three minutes, and a hidden part of the page still held a project's name. Tested with a unit test, and with two tabs and a phone on Cloudflare's local engine.
+9. With a keyboard, ticking a step or pressing "Show 5 more" lost your place. Now the keyboard goes on at the next step, and it no longer opens the phone's keys by itself. Tested with only the keyboard at desktop and phone size, and with a unit test.
 
 ## Ideas for you to decide
 
