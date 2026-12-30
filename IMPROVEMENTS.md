@@ -22,6 +22,8 @@ Small rounds of checking and fixing, on the `improvements` branch. One line for 
 16. If what the browser saved was partly broken, the whole page stopped opening. It now opens with the parts that are fine, and a broken copy can't delete what is saved online. Tested with eight kinds of broken data in every saved item, and with a unit test.
 17. Read all of today's changes again and fixed two slips in them: "Gym Sat morning" lost its day, and Ctrl+Z could trip when the browser fills in a form. Tested with unit tests and random phrases.
 18. Switching sections did a lot of measuring that only Today needs. Projects now opens in 49 ms instead of 78, and Today in 38 instead of 54. On narrow phones the timeline also moved while dragging the sun, when "Good afternoon" took two lines. It stays still now. Tested side by side with the old version, and by moving the sun through the day at three sizes. There is no unit test, as it needs a real page to measure.
+19. Looked at settings, emails, the event form and the tracker again and found nothing to fix. Tested with accessibility scans, the Tab key and random clicking.
+20. The README now mentions "in 2 hours", "tomorrow morning" and Ctrl+Z. Tested the server with 117 strange requests, and started a fresh copy the way the README says.
 
 ## Ideas for you to decide
 
