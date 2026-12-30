@@ -113,11 +113,16 @@ export function createProjects(act) {
 
   /** Private projects don't stay behind in a browser that is signed out. */
   function leave() {
+    turn++;
+    if (mine.length) act.close();
     mine = [];
+    picked = typing = null;
     state = 'out';
     try { localStorage.removeItem(KEPT); } catch { /* nothing was kept */ }
     act.changed();
   }
+  // Signing out in another tab puts the list away in this one too.
+  globalThis.addEventListener?.('storage', (e) => { if (from === 'in' && (e.key === KEPT || e.key === null) && !e.newValue) leave(); });
 
   /** Asks for the list again, unless it is newer than `wait`. */
   async function refresh(wait = from === 'here' ? 20000 : 180000) {
@@ -281,7 +286,12 @@ export function createProjects(act) {
   function drawDetail(p, sails) {
     const box = $('project');
     box.hidden = !p;
-    if (!p) return;
+    if (!p) { // nothing of the last project stays behind on the page
+      box.replaceChildren();
+      delete box.dataset.signature;
+      delete box.dataset.id;
+      return;
+    }
     const f = far(p);
     const booked = act.booked();
     const times = Object.fromEntries(f.open.map((s) => stepKey(p.id, s)).filter((key) => booked[key]).map((key) => [key, booked[key]]));
@@ -311,7 +321,7 @@ export function createProjects(act) {
   }
 
   return {
-    draw, refresh,
+    draw, refresh, leave,
     get boats() { return boats; },
     get waiting() { return shown().filter((p) => p.state === 'waiting').length; },
     show(next, samples) {

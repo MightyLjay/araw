@@ -39,10 +39,13 @@ const sampleDay = { ...sample, calendar: sample.calendar(tuesday), days: sample.
 const todayKey = () => (mode === 'mine' ? date : tuesday);
 
 let reached = false;
+let was = ''; // the account's state before the last change
 const account = createAccount({
   // Another device changed your day. An Undo from before that would take its change away again.
   onDay(day) { if (mode !== 'mine') return; hideToast(); saved = day; stale(); render(); holdHeight(); },
   onChange() {
+    if (was === 'in' && account.state === 'out') projects.leave(); // also when this happened on another device
+    was = account.state;
     if (mode !== 'mine') return;
     const back = account.state === 'in' && !account.trouble;
     if (back && !reached && ['failed', 'off'].includes(mine.status)) mine.refresh(true); // the connection is back
@@ -959,6 +962,7 @@ async function add(e) {
 
 const projects = createProjects({
   open: openPop, toast,
+  close: () => { $('pop').hidePopover(); $('pop').replaceChildren(); },
   async where() { await account.check(); return { none: 'here', in: 'in', out: 'out' }[account.state] ?? 'unknown'; },
   signIn: () => $('google-button').click(),
   notes: () => saved.projects,

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { understood } from '../public/js/progress.js';
 import { readRepos } from '../server/github.js';
-import { joined } from '../public/js/projects.js';
+import { createProjects, joined } from '../public/js/projects.js';
 import { readProjects } from '../scripts/projects.js';
 import { DAY, setUp } from './stand-in.js';
 
@@ -146,4 +146,26 @@ test('finds a project one folder deeper, unless there are several', async (t) =>
   for (const [i, name] of ['gym', 'mixed'].entries()) await writeFile(join(root, 'sessions', `local_${i}.json`), JSON.stringify({ sessionId: `local_${i}`, cwd: join(root, name), title: name, lastActivityAt: now - i }));
   const [gym, mixed] = await readProjects({ sessions: [join(root, 'sessions')], logs: join(root, 'none'), now, git: () => undefined });
   assert.deepEqual([gym.repo, gym.steps.length, mixed.repo], ['mika/gym', 1, undefined]);
+});
+
+test('signing out in one tab puts the list away in the other', async (t) => {
+  const kept = new Map();
+  const heard = {};
+  let closed = 0;
+  const stand = { localStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) }, addEventListener: (name, f) => { heard[name] = f; }, matchMedia: () => ({ matches: false, addEventListener() {} }) };
+  for (const [name, value] of Object.entries(stand)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ connected: true, projects: [{ id: 'gh-1', name: 'Secret', last: now, shown: true, text: '## Questions for you\n- [ ] Red?' }] }));
+  const tab = createProjects({ where: async () => 'in', notes: () => ({}), replace() {}, changed() {}, close() { closed++; } });
+  tab.show('mine', []);
+  await tab.refresh(0);
+  assert.deepEqual([tab.waiting, kept.size], [1, 1]);
+  heard.storage({ key: 'araw.something', newValue: null });
+  assert.equal(tab.waiting, 1, 'other things that are removed do not matter');
+  kept.clear();
+  heard.storage({ key: 'araw.projects.v1', newValue: null });
+  assert.deepEqual([tab.waiting, kept.size, closed], [0, 0, 1]);
 });
