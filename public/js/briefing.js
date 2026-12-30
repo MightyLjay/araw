@@ -152,10 +152,19 @@ export function weekBriefing({ days, today, now, events, light, blind }) {
   }
   if (full.booked && trips.length) {
     const day = ahead.find((d) => d.whole.includes(trips[0])).name;
-    parts.push(trips.length === 1 ? `${trips[0].title} is on ${day === 'today' ? 'all day today' : day}.` : `${trips.length} events last all day.`);
+    parts.push(trips.length === 1 ? `${day === 'today' ? 'All day today' : `On ${day}`}: ${trips[0].title}.` : `${trips.length} events last all day.`);
   }
   if (wet.length) parts.push(`Expect rain ${wet[0] === 'today' ? '' : 'on '}${listed(wet)}.`);
   return parts.join(' ');
+}
+
+/** What to answer first. */
+export function inboxBriefing({ emails, answered, now }) {
+  const open = waiting(emails, answered, now);
+  if (!open.length) return '';
+  const first = open.filter((m) => m.due > now).sort((a, b) => a.due - b.due)[0];
+  const count = open.length === 1 ? 'One email needs an answer' : `${open.length} emails need an answer`;
+  return first && open.length > 1 ? `${count}. Start with ${first.from}, who needs it by ${clock(first.due)}.` : first ? `${count}, by ${clock(first.due)}.` : `${count}.`;
 }
 
 export const plain = (parts) => parts.map((p) => (typeof p === 'string' ? p : p.text)).join('');

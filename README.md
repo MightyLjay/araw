@@ -4,11 +4,19 @@
 
 Your calendar, inbox, tasks and projects in one place, with a short briefing that tells you what to do now.
 
+![The Today section at 7:40 am: a briefing in the sky, the sun over the sea, a rain cloud over the hours it will rain, and the day's events along the shore](docs/today.jpg)
+
 *Araw* is Tagalog for both "sun" and "day". The top of the page is the sky at that hour, and the sun is the clock. Drag it and everything else follows: the briefing is rewritten, emails arrive, planned tasks get missed, and night falls.
 
 The page opens on a sample day, and one button switches it to yours. Mika, a student in Manila, has two classes, a café shift, a thesis deadline and rain at four. All of it is made up.
 
 There are four sections, shown one at a time: **Today**, **Calendar**, **Inbox** and **Projects**. A yellow number on Inbox or Projects means something there needs you.
+
+| Calendar | Projects |
+|---|---|
+| ![A week where every day is a column of sky, from dawn to night](docs/calendar.jpg) | ![Projects as striped sailboats, one with a red flag](docs/projects.jpg) |
+
+<img src="docs/phone.jpg" width="260" alt="Araw on a phone in the morning"> <img src="docs/evening.jpg" width="260" alt="Araw on a phone at night, under a moon and stars">
 
 ## What works
 
@@ -17,9 +25,11 @@ There are four sections, shown one at a time: **Today**, **Calendar**, **Inbox**
 - **Add, move, edit and delete.** Click an empty spot or drag across the hours to add an event. Drag an event to move it, or its bottom edge to change its length. Every change has an undo. There is a month view, and phones get a day picker with a list.
 - **Drag a task or an email onto the calendar** to give it a time. From the inbox, hold it over **Calendar** at the top and that section opens.
 - **Plan my tasks.** Fits open tasks into the free time between events, the ones due soonest first, with ten minutes kept clear around each event. Tasks you miss are offered a new time, and the whole plan can go on the calendar.
-- **Quick add.** "Essay due Friday" goes on the list with its deadline. "Call Lola Friday 7pm" goes on the list and on the calendar. Overlaps are pointed out.
+- **Quick add.** Type it the way you would say it. "Essay due Friday 5pm" goes on the list with its deadline. "Call Lola Friday 7pm" goes on the list and on the calendar. It also knows "noon", "tues", "in 2 days", "next Monday", "by the 5th", "2pm-4" and "1h30", and "gym 6am" typed at night means tomorrow. Overlaps are pointed out.
+- **Edit a to-do** in place. Its event on the calendar is renamed with it.
 - **Inbox tabs.** Emails that need an answer come first, then Primary, Updates, Promotions and Social. Make a task from an email, and ticking it off marks the email as answered.
 - **Projects as boats.** Each project is a vinta, a sailboat from the southern Philippines with a striped sail. The closer the boat, the more recently you worked on it, and a red flag means Claude is waiting for your answer. Click one to see the question, where the work stands, and the next step you wrote for yourself.
+- **Opens without a connection.** After one visit the page works offline, and it can be installed as an app from the browser's menu.
 - **Play the day.** Runs from morning to night in under 30 seconds.
 - **A 3D sea and sky.** Waves, sun, moon, cloud and rain are drawn live on the graphics chip. The sun you drag is the light on the water, and the cloud hangs over the hours it will rain.
 
@@ -30,7 +40,7 @@ In the sample, changes are saved in your browser and go nowhere else.
 Press **Sample day**, then **Open my day**. No account is needed for:
 
 - **The real clock.** The sun keeps up with the time. Drag it away to look ahead, then press **Back to now**.
-- **Live weather.** Sunrise, sunset and rain for your city come from [Open-Meteo](https://open-meteo.com/), which needs no key.
+- **Live weather.** Sunrise, sunset and rain come from [Open-Meteo](https://open-meteo.com/), which needs no key. It starts with the city your time zone is named after, and you can pick another.
 - **Your own tasks.** Unfinished ones carry over to the next day.
 
 ### Projects (on your own computer only)
@@ -56,7 +66,7 @@ Connecting Google fills the calendar with your main Google Calendar, and changes
 With its small server, Araw keeps you signed in and shows the same to-dos on your phone and laptop.
 
 - **What it saves:** to-dos, next steps for projects, which emails you've answered, and events on their way to Google. It works offline and catches up later.
-- **Two devices at once:** your day is saved as small items, so changes to different things are both kept. If both changed the same thing, the newest change wins, even when one clock is wrong.
+- **Two devices at once:** your day is saved as small items, so changes to different things are both kept. If both changed the same thing, the newest change wins, even when one clock is wrong or one of them was offline. A day that ends is never taken for a deletion.
 - **The key to Google** is encrypted with AES-256-GCM before it is stored. The browser only gets passes that last an hour.
 - **Who can get in:** one Google account, the owner's. Your sign-in is a cookie that scripts can't read, and other sites can't use it.
 - **What it doesn't save:** your emails and your calendar. If you turn an email into a to-do, its sender or subject becomes the to-do's title.
@@ -112,6 +122,7 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/store.js` | Saves changes in the browser |
 | `public/js/sync.js` | Works out what changed here, and merges it with your other devices |
 | `public/js/account.js` | Talks to the server, when there is one |
+| `public/js/offline.js`, `public/sw.js` | Keep a copy of the page, so it opens without a connection |
 | `server/worker.js` | The server: sign-in, saving, and a daily clean-up |
 | `server/google.js` | The part of Google sign-in that needs a secret |
 | `server/vault.js` | Encrypts the key to Google |
@@ -121,7 +132,7 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 
 The scene pauses when it's off screen, draws fewer pixels on slow devices, and holds still if you've asked for reduced motion. Browsers without WebGL2 get a flat version of the sky.
 
-The tests check the briefing at every minute of the day, that planned tasks never overlap anything or miss a deadline, that white text stays readable on every sky colour, that events survive the trip to Google's format and back, that a flag goes up only for a question you haven't answered, that newer projects always float closer, that only the owner can sign in, and that two devices never lose each other's changes.
+The tests check the briefing at every minute of the day, that planned tasks never overlap anything or miss a deadline, that white text stays readable on every sky colour, that events survive the trip to Google's format and back, that a flag goes up only for a question you haven't answered, that newer projects always float closer, that only the owner can sign in, and that devices never lose each other's changes. For the last one, several pretend devices save to the real server code, go offline, sleep for weeks and wake up on another day.
 
 The wave surface is adapted from [GradientWaves](https://reactbits.dev) by React Bits, copyright (c) 2026 David Haz, under MIT + Commons Clause (in `public/licenses/`).
 

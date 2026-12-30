@@ -1,5 +1,5 @@
 import * as sample from './data.js';
-import { briefing, plain, waiting } from './briefing.js';
+import { briefing, inboxBriefing, plain, waiting } from './briefing.js';
 import { createCalendar } from './calendar.js';
 import { daysBetween, keyOf, nearName, say, shift, weekStart } from './dates.js';
 import { $, closeBeside, fill, h, plainNote } from './dom.js';
@@ -795,6 +795,9 @@ function planOrClear() {
 const TABS = { answer: 'To answer', primary: 'Primary', updates: 'Updates', promotions: 'Promos', social: 'Social' };
 
 function drawInbox(day) {
+  const told = inboxBriefing(day);
+  $('inbox-briefing').textContent = told;
+  $('inbox-briefing').hidden = !told;
   fill($('inbox-tabs'), [inboxTab], () => Object.entries(TABS).map(([name, label]) => h('button', {
     type: 'button', 'aria-pressed': String(name === inboxTab), 'data-key': `tab-${name}`, onclick: () => { inboxTab = name; render(); },
   }, label)));

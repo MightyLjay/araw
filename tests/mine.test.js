@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as sample from '../public/js/data.js';
-import { briefing, plain, weekBriefing } from '../public/js/briefing.js';
+import { briefing, inboxBriefing, plain, weekBriefing } from '../public/js/briefing.js';
 import { addMonths, daysFrom, monthDays, shift, weekStart } from '../public/js/dates.js';
 import { allDayOn, applied, busy, lanes, onDay, rebase } from '../public/js/events.js';
 import { readInbox, toCalendar, toEmails, toGoogle } from '../public/js/google.js';
@@ -231,7 +231,7 @@ test('all-day events are part of the briefing, and their days are not free', () 
   assert.equal(week([trip]), 'Batangas trip and nothing else this week.');
   const busyDays = days.filter((d) => d !== '2026-12-29').map((date, i) => ({ id: `e${i}`, title: 'Work', date, start: at(9), end: at(10 + i) }));
   const told = week([trip, ...busyDays]);
-  assert.match(told, /Batangas trip is on Tuesday\./);
+  assert.match(told, /On Tuesday: Batangas trip\./);
   assert.doesNotMatch(told, /Tuesday (is completely free|has the most room)/);
 });
 
@@ -244,4 +244,13 @@ test('an event that ends another day says when it really ends', () => {
   assert.equal(line([camp], '2026-12-29', at(10)), 'Camp, for the rest of the day.');
   assert.equal(line([camp], '2026-12-30', at(10)), 'Camp, for the rest of the day.');
   assert.equal(line([camp], '2026-12-31', at(10)), 'Camp, until 5:00 pm.');
+});
+
+test('the inbox says what to answer first', () => {
+  const emails = [{ id: 'a', from: 'Ana', arrived: 0, due: at(15) }, { id: 'b', from: 'Ben', arrived: 0, due: at(11) }, { id: 'c', from: 'Cy', arrived: at(12), due: null }];
+  const say = (now, answered = {}) => inboxBriefing({ emails, answered, now });
+  assert.equal(say(at(9)), '2 emails need an answer. Start with Ben, who needs it by 11:00 am.');
+  assert.equal(say(at(9), { b: true }), 'One email needs an answer, by 3:00 pm.');
+  assert.equal(say(at(16)), '3 emails need an answer.');
+  assert.equal(say(at(9), { a: true, b: true }), '');
 });

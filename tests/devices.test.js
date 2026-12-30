@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createAccount } from '../public/js/account.js';
 import { keyOf } from '../public/js/dates.js';
 import * as store from '../public/js/store.js';
+import worker from '../server/worker.js';
 import { setUp } from './stand-in.js';
 
 const task = (id, more) => ({ id: `own-${id}`, title: id, made: 1, minutes: 30, custom: true, ...more });
@@ -135,4 +136,19 @@ test('a bad first answer does not switch saving off', async (t) => {
   await laptop.use((a) => { a.tick(); return a.check(); });
   assert.equal(laptop.use((a) => a.state), 'in');
   assert.equal(rows("SELECT * FROM items WHERE key LIKE 'task/%'").length, 1);
+});
+
+test('a deletion that arrives months late still reaches a device in daily use', async (t) => {
+  const { laptop, phone, env } = await pair(t);
+  await laptop.change((s) => { s.tasks.push(task('a'), task('b')); });
+  await phone.sync();
+  await phone.change((s) => { s.tasks = s.tasks.filter((x) => x.title !== 'a'); }, false);
+  const start = Date.now();
+  for (let day = 1; day <= 130; day++) {
+    t.mock.timers.setTime(start + day * 864e5);
+    if (day === 100) { await phone.signIn(); await phone.open(); } // signed out by now, after 90 days unused
+    await worker.scheduled({ scheduledTime: Date.now() }, env); // the clean-up comes before the laptop looks
+    await laptop.open();
+  }
+  assert.deepEqual([laptop.tasks, phone.tasks], [['b'], ['b']]);
 });
