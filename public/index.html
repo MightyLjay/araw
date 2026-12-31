@@ -37,6 +37,9 @@
   <link rel="modulepreload" href="js/offline.js">
   <link rel="modulepreload" href="js/parse.js">
   <link rel="modulepreload" href="js/reading.js">
+  <link rel="modulepreload" href="js/find.js">
+  <link rel="modulepreload" href="js/finder.js">
+  <link rel="modulepreload" href="js/things.js">
   <link rel="modulepreload" href="js/planner.js">
   <link rel="modulepreload" href="js/projects.js">
   <link rel="modulepreload" href="js/progress.js">
@@ -64,8 +67,9 @@
         <a href="#projects" data-key="nav-projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 3.5v12M12.5 4.5c4 2.5 6 6 6.5 10h-6.5M10.5 7.5c-2.5 2-4 4.5-4.5 7h4.5M3.5 17.5h17c-1 2-2.5 3-4.5 3h-8c-2 0-3.5-1-4.5-3z"/></svg><span>Projects</span><b class="count" hidden></b></a>
       </nav>
       <div class="bar-actions">
+        <button type="button" class="ghost find" id="open-find" aria-label="Search" aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><span aria-hidden="true">Search</span><kbd aria-hidden="true">Ctrl K</kbd></button>
         <button type="button" class="ghost" id="play">Play the day</button>
-        <button type="button" class="ghost" id="open-about">Your own day</button>
+        <button type="button" class="ghost" id="open-about"><span class="if-wide">Your own day</span><span class="if-small">My day</span></button>
       </div>
     </div>
 
@@ -235,6 +239,17 @@
         <button type="submit" class="solid" id="editor-save">Save</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="finder" aria-label="Search">
+    <div class="find-row">
+      <input id="find-text" type="text" maxlength="120" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Search, or try “6pm”" aria-label="Search, or type a time like 6pm" role="combobox" aria-expanded="true" aria-controls="found" aria-autocomplete="list" autofocus>
+      <button type="button" class="text" id="close-find">Close</button>
+    </div>
+    <p class="find-none" id="find-none"></p>
+    <ul id="found" role="listbox" aria-label="Results"></ul>
+    <p class="meta find-note" id="find-note"></p>
+    <p class="sr" id="find-count" role="status"></p>
   </dialog>
 
   <dialog id="about" aria-labelledby="about-title">

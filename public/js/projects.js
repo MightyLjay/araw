@@ -329,6 +329,8 @@ export function createProjects(act) {
   return {
     draw, refresh, leave,
     get boats() { return boats; },
+    get all() { return shown(); },
+    pick,
     get waiting() { return shown().filter((p) => p.state === 'waiting').length; },
     show(next, samples) {
       mode = next;

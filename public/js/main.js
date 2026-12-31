@@ -8,6 +8,9 @@ import { allDayOn, applied, onDay } from './events.js';
 import { findSlot, overlapping, planDay, planned } from './planner.js';
 import { asTask, parse } from './parse.js';
 import { reading } from './reading.js';
+import { timeIn } from './find.js';
+import { createFinder } from './finder.js';
+import { thingsFrom } from './things.js';
 import { createAccount, googlePass, signInPage } from './account.js';
 import * as google from './google.js';
 import { createMine } from './mine.js';
@@ -387,10 +390,10 @@ function openPop(anchor, title, when, lines, actions = []) {
   pop.style.top = `${clamp(above > 8 ? above : box.bottom + 10, 8, Math.max(8, innerHeight - pop.offsetHeight - 8))}px`;
 }
 
-function goTo(ref, id, from) {
+function goTo(ref, id, from, tab = 'answer') {
   if (ref === 'google') return mine.connect();
   if (ref === 'event') return showEvent(id, from);
-  if (ref === 'email') { inboxTab = 'answer'; openEmails.add(id); open('inbox'); }
+  if (ref === 'email') { inboxTab = tab; openEmails.add(id); open('inbox'); }
   const row = document.querySelector(`[data-row="${ref}-${CSS.escape(id)}"]`);
   if (!row) return;
   row.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
@@ -984,6 +987,73 @@ async function add(e) {
   });
 }
 
+/* ---------- finding things ---------- */
+
+const EMAILS_IN = ['primary', 'updates', 'promotions', 'social'];
+/** Every email Araw has at hand, besides the ones waiting for an answer. */
+const restOfMail = () => (mode === 'mine' ? EMAILS_IN.flatMap((tab) => mine.tab(tab).items.map((m) => ({ ...m, tab })))
+  : [...source.emails.map((m) => ({ ...m, sent: m.arrived, tab: 'primary' })), ...EMAILS_IN.flatMap((tab) => sample.mail[tab].map((m) => ({ ...m, tab })))].filter((m) => m.sent <= now));
+
+/** Shows an event where it is: on today's shore, or else on its day in the calendar. */
+function visit(event) {
+  if (event.date === todayKey() && !event.allDay) { open('today'); return showEvent(event.id); }
+  open('calendar');
+  calendar.go(event.date);
+  const id = CSS.escape(event.id);
+  const block = document.querySelector(['block', 'whole', 'line', 'row'].map((kind) => `#calendar-body [data-key^="${kind}-${id}"]`).join());
+  block?.scrollIntoView({ block: 'center' });
+  if (block) openEvent(event, block);
+}
+/** Moves the sun, on the section where you can see it. */
+function travel(t) { if (view !== 'today') open('today'); scrollTo(0, 0); setNow(t); }
+const toList = () => { if (!$('todo').offsetParent) open('today'); };
+
+const SECTION_ICONS = { today: 'today', calendar: 'calendar', inbox: 'inbox', projects: 'projects' };
+/** What the search window can do, besides finding things. */
+function deeds() {
+  const own = mode === 'mine';
+  const { sunrise, sunset } = light(todayKey());
+  const planning = $('plan-day').dataset.mode === 'clear' ? 'Clear the plan' : 'Plan my tasks';
+  return [
+    !$('plan-day').hidden && { title: planning, detail: planning === 'Plan my tasks' ? 'Fits your to-dos into the free time you have left today' : undefined, icon: 'task', words: 'schedule fit', run: () => { toList(); planOrClear(); } },
+    own && !follow && { title: 'Back to now', icon: 'today', words: 'time clock', run: () => { travel(now); backToNow(); } },
+    { title: 'Play the day', detail: 'From morning to night in 30 seconds', icon: 'today', words: 'watch animation demo', run: () => { travel(own ? DAY_START : now); play(); } },
+    { title: 'New event', icon: 'calendar', words: 'add create calendar', run: () => $('new-event').click() },
+    ...Object.keys(VIEWS).filter((name) => name !== view).map((name) => ({ title: VIEWS[name], detail: 'Go to this section', icon: SECTION_ICONS[name], words: 'go open section', run: () => open(name) })),
+    sunset && { title: 'Sunset', detail: `Move the sun to ${clock(sunset)}`, icon: 'today', words: 'evening time', run: () => travel(sunset) },
+    sunrise && { title: 'Sunrise', detail: `Move the sun to ${clock(sunrise)}`, icon: 'today', words: 'morning time', run: () => travel(sunrise) },
+    { title: own ? 'Back to the sample' : 'Open my day', detail: own ? undefined : "Today's date, live weather and your own tasks", icon: 'today', words: 'own mine switch', run: () => $('switch').click() },
+    !own && { title: 'Start the sample over', icon: 'today', words: 'reset clear', run: () => $('reset').click() },
+    own && { title: 'Settings', detail: 'City, Google and what is saved online', icon: 'today', words: 'weather sign in out account', run: () => $('open-about').click() },
+    { title: 'How Araw works', icon: 'today', words: 'about code github help', run: () => { location.href = 'about'; } },
+  ].filter(Boolean);
+}
+
+createFinder({
+  things() {
+    const day = today();
+    return [...thingsFrom({
+      today: todayKey(), now, events: all(), tasks: day.tasks, done: saved.done, emails: waiting(day.emails, day.answered, now), mail: restOfMail(), projects: projects.all,
+    }, {
+      event: visit,
+      task: (id) => { toList(); goTo('task', id); },
+      email: (id, tab) => goTo('email', id, null, tab),
+      project: (id) => { open('projects'); projects.pick(id); $('project').scrollIntoView({ block: 'nearest' }); $('project').focus({ preventScroll: true }); },
+    }), ...deeds()];
+  },
+  first: () => deeds().slice(0, 8),
+  typed(query) {
+    const t = timeIn(query);
+    const found = t == null ? reading(query, { now, today: todayKey(), events: all() }) : null;
+    return {
+      sure: Boolean(found?.slot || found?.when?.includes('due')),
+      before: t == null ? [] : [{ title: `Move the sun to ${clock(t)}`, detail: plain(briefing({ ...today(), now: t }).headline), icon: 'today', run: () => travel(t) }],
+      after: !found || found.problem ? [] : [{ title: `Add “${found.title}”`, detail: found.when[0].toUpperCase() + found.when.slice(1) + (found.clash ? `, ${found.clash}` : ''), icon: 'add', run: () => { toList(); $('add-text').value = query; $('add').requestSubmit(); } }],
+    };
+  },
+  note: () => (!usesGoogle() || mine.status === 'on' ? null : mine.status === 'loading' ? 'Still reading your calendar and inbox.' : 'Your calendar and inbox are not here to search until you connect Google.'),
+});
+
 /* ---------- the four sections ---------- */
 
 const projects = createProjects({
@@ -1055,7 +1125,7 @@ function refreshed() {
 function drawSettings() {
   const own = mode === 'mine';
   for (const el of document.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== mode;
-  $('open-about').textContent = own ? 'My day' : 'Your own day';
+  $('open-about').firstChild.textContent = own ? 'My day' : 'Your own day';
   $('about-title').textContent = own ? 'This is your day' : 'Your own day';
   $('switch').textContent = own ? 'Back to the sample' : 'Open my day';
   // The likely next step stands out: opening your day from the sample, and closing the window in your own.
