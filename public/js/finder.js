@@ -6,8 +6,9 @@ const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
 /**
  * act: opening() when the window is about to open, things() for all there is to find, first() for what to show before anything is typed,
- * typed(query) for { before, after } made from the words themselves (`sure` when they can hardly mean a search), and note() for what can't be searched right now.
- * Each thing is { title, detail, icon, words, run }.
+ * typed(query) for { before, days, after } made from the words themselves (`sure` when they can hardly mean a search), and note(query) for what can't be searched right now.
+ * more() resolves when there is more to search than at first, if there will be. Each thing is { title, detail, icon, words, run },
+ * and a detail can be [before, the word that was found, after].
  */
 export function createFinder(act) {
   const [box, input, list] = [$('finder'), $('find-text'), $('found')];
@@ -17,7 +18,7 @@ export function createFinder(act) {
   let telling = 0;
 
   /** A coloured block for an event, a circle for a to-do, and the section's own icon for the rest. */
-  const icon = (name) => (/^(task|event|add)/.test(name) ? h('i', { class: `sign sign-${name}` }) : document.querySelector(`#sections a[href="#${name}"] svg`).cloneNode(true));
+  const icon = (name) => (/^(task|event|add|day|did)/.test(name) ? h('i', { class: `sign sign-${name}` }) : document.querySelector(`#sections a[href="#${name}"] svg`).cloneNode(true));
 
   function mark(next, scroll = true) {
     at = next;
@@ -29,16 +30,16 @@ export function createFinder(act) {
 
   function draw() {
     const query = input.value.trim();
-    const { before = [], after = [], sure } = query ? act.typed(query) : {};
+    const { before = [], days = [], after = [], sure } = query ? act.typed(query) : {};
     const matches = query ? find(query, things) : act.first();
-    results = [...before, ...matches, ...after];
+    results = [...before, ...matches, ...days, ...after];
     list.replaceChildren(...results.map((r, i) => h('li', { id: `found-${i}`, role: 'option', onclick: () => choose(i), onpointermove: () => { if (at !== i) mark(i, false); } },
-      icon(r.icon), h('span', {}, h('strong', {}, r.title), r.detail && h('span', { class: 'meta' }, r.detail)))));
+      icon(r.icon), h('span', {}, h('strong', {}, r.title), r.detail && h('span', { class: 'meta' }, Array.isArray(r.detail) ? [r.detail[0], r.detail[1] && h('mark', {}, r.detail[1]), r.detail[2]] : r.detail)))));
     list.hidden = !results.length;
     input.setAttribute('aria-expanded', String(!!results.length));
-    const none = query && !before.length && !matches.length && !sure ? `Nothing here is called “${query}”.` : '';
+    const none = query && !before.length && !matches.length && !days.length && !sure ? `Nothing was found for “${query}”.` : '';
     $('find-none').textContent = none;
-    $('find-note').textContent = act.note() ?? '';
+    $('find-note').textContent = act.note(query) ?? '';
     clearTimeout(telling);
     telling = setTimeout(() => { $('find-count').textContent = none || (query ? `${results.length} ${results.length === 1 ? 'result' : 'results'}` : ''); }, 600);
     mark(0);
@@ -59,6 +60,7 @@ export function createFinder(act) {
     input.value = '';
     draw();
     box.showModal();
+    act.more()?.then(() => { if (!box.open) return; things = act.things(); if (input.value.trim()) draw(); });
   }
 
   input.addEventListener('input', draw);

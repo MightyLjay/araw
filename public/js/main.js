@@ -241,6 +241,7 @@ function openDiary(of = mode) {
       light: (day, weather) => ({ ...CLEAR, ...light(day), rains: [], ...source.days[day], ...weather }),
       go: (by) => openDay(by ? shift(shownDay, by) : todayKey(), true),
       where: () => (mode !== 'mine' || account.state !== 'in' ? 'Saved in this browser.' : account.waiting ? 'Saved.' : 'Saved online.'),
+      before: (day) => diary.before(day), open: (day) => openDay(day),
       dropped: (undo) => toast('Deleted the other version', undo),
     },
   })).catch((error) => { delete diaries[of]; throw error; });
@@ -566,12 +567,16 @@ function render() {
   if (view === 'day') drawDay(); else drawWriteToday();
 }
 
+const firstWords = (text) => (text?.length > 90 ? `${text.slice(0, 90).replace(/\s+\S*$/, '')}…` : text)?.replace(/\s+/g, ' ');
+const sayDay = (day) => say(day, { weekday: 'long', month: 'long', day: 'numeric', ...(day.slice(0, 4) !== todayKey().slice(0, 4) && { year: 'numeric' }) });
 /** The way to today's page, with the first words that are on it. */
 function drawWriteToday() {
   const text = diary?.entry(todayKey())?.text ?? '';
   $('write-today').textContent = text ? 'Go on writing' : 'Write about today';
   $('written-today').textContent = text;
   $('written-today').hidden = !text;
+  const [then] = (diary?.before(todayKey()) ?? []).filter((x) => x.when !== 'A month before');
+  fill($('long-ago'), then ?? '', () => (then ? [h('button', { type: 'button', class: 'text', 'data-key': 'long-ago', onclick: () => openDay(then.date) }, then.when === 'A year before' ? 'A year ago today' : `${then.when.split(' ')[0]} years ago today`), h('p', { class: 'meta' }, then.text)] : []));
 }
 
 const hello = (b) => `${b.greeting}${source.person ? `, ${source.person}` : ''}. It's ${say(todayKey(), { weekday: 'long' })}.`;
@@ -1256,14 +1261,19 @@ createFinder({
   first: () => deeds().slice(0, 8),
   typed(query) {
     const t = timeIn(query);
-    const found = t == null ? reading(query, { now, today: todayKey(), events: all() }) : null;
+    const dates = diary?.daysIn(query) ?? [];
+    const found = t == null && !dates.length ? reading(query, { now, today: todayKey(), events: all() }) : null;
     return {
       sure: Boolean(found?.slot || found?.when?.includes('due')),
-      before: t == null ? [] : [{ title: `Move the sun to ${clock(t)}`, detail: plain(briefing({ ...today(), now: t }).headline), icon: 'today', run: () => travel(t) }],
+      days: (diary?.search(query).found ?? []).filter(({ date: on, title }) => !all().some((e) => e.date === on && e.title === title)) // those are found already
+        .map(({ date: on, kind, title, detail }) => ({ title, detail, icon: kind === 'page' ? 'day' : kind === 'did' ? 'did' : `event ${kind}`, run: () => openDay(on) })),
+      before: t == null ? dates.map((on) => ({ title: `Open ${sayDay(on)}`, detail: firstWords(diary.entry(on)?.text) ?? (on > todayKey() ? "What's on the calendar" : 'What happened, and room to write'), icon: 'day', run: () => openDay(on) })) : [{ title: `Move the sun to ${clock(t)}`, detail: plain(briefing({ ...today(), now: t }).headline), icon: 'today', run: () => travel(t) }],
       after: !found || found.problem ? [] : [{ title: `Add “${found.title}”`, detail: found.when[0].toUpperCase() + found.when.slice(1) + (found.clash ? `, ${found.clash}` : ''), icon: 'add', run: () => { toList(); $('add-text').value = query; $('add').requestSubmit(); } }],
     };
   },
-  note: () => (!usesGoogle() || mine.status === 'on' ? null : mine.status === 'loading' ? 'Still reading your calendar and inbox.' : 'Your calendar and inbox are not here to search until you connect Google.'),
+  /** The sample's journal is only fetched once someone looks for something. */
+  more: () => (diary ? null : openDiary().catch(noDiary)),
+  note: (query) => (query && (diary?.search(query).all ?? 0) > 30 ? `Only the newest 30 of ${diary.search(query).all} days are shown. Add another word to find the right one.` : !usesGoogle() || mine.status === 'on' ? null : mine.status === 'loading' ? 'Still reading your calendar and inbox.' : 'Your calendar and inbox are not here to search until you connect Google.'),
 });
 
 /* ---------- the end of the day ---------- */

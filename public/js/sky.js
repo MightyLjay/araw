@@ -90,3 +90,15 @@ export function sky(time, light = SAMPLE) {
     stars: Math.max(ramp(t, sunset + 25, sunset + 100), 1 - ramp(t, at(5, 15), sunrise)),
   };
 }
+
+const skies = new Map();
+/** A whole day of sky as a gradient, from a minute of the day until midnight. */
+export function wholeSky(light, from, direction = '180deg') {
+  const key = JSON.stringify([light.sunrise, light.sunset, light.rains, from, direction]);
+  if (!skies.has(key)) {
+    const stops = [];
+    for (let t = from; t <= 1440; t += 30) stops.push(`rgb(${colours(Math.min(t, 1439), light)[3].map(Math.round).join(' ')}) ${(((t - from) / (1440 - from)) * 100).toFixed(1)}%`);
+    skies.set(key, `linear-gradient(${direction}, ${stops.join(', ')})`);
+  }
+  return skies.get(key);
+}

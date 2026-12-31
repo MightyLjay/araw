@@ -2,6 +2,7 @@
 import { daysBetween, shift } from './dates.js';
 import { h } from './dom.js';
 import { clean, merged, openJournal, same } from './journal.js';
+import { daysIn, onThisDay, searchDays } from './recall.js';
 import { eventsOn, fillIn, recordOf, weatherOf } from './record.js';
 
 const SOON = 400; // quick changes are written down together
@@ -73,6 +74,11 @@ export async function createDiary(act) {
       const known = date > act.today() ? {} : kept ?? {};
       return { ...known, events: known.settled ? known.events ?? [] : events ?? known.events, weather: known.weather ?? weatherOf(light) };
     },
+    /** The days a search fits, see recall.js. */
+    search: (query) => searchDays(query, { entries: book.all('entry'), records: book.all('day'), today: act.today() }),
+    daysIn: (query) => daysIn(query, act.today()),
+    /** What you wrote on the same date before. */
+    before: (date) => onThisDay(date, book.all('entry').map(([day]) => day), entry),
     /** Whether something was written on a day. */
     written: (date) => Boolean(entry(date)),
     /**

@@ -135,7 +135,9 @@ body:is([data-view='today'], [data-view='calendar']) .side { grid-template-colum
 body[data-view='today'] .drag-hint { display: none; }
 body:not([data-view='today']) .today-page { display: none; }
 .today-page { margin-top: 22px; }
-#written-today { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-bottom: 12px; padding-left: 14px; border-left: 3px solid var(--sun); white-space: pre-line; overflow-wrap: anywhere; }
+#long-ago:not(:empty) { margin-top: 18px; } #long-ago button { margin-left: -6px; } #long-ago p { margin-top: 2px; }
+#written-today, #long-ago p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
+#written-today { margin-bottom: 12px; padding-left: 14px; border-left: 3px solid var(--sun); }
 .drag-hint { margin-top: 14px; }
 #tasks:not(:has(.task)) + .drag-hint, #emails:not(:has(.email)) + .drag-hint { display: none; }
 main:focus { outline: none; }
@@ -546,6 +548,9 @@ body:not(.focusing) #focus, .focusing :is(.bar, .intro, #briefing, main, #events
 #found strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
 #found svg { width: 24px; fill: none; stroke: var(--muted); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .sign { justify-self: center; width: 18px; height: 18px; } .sign-event { border-radius: 5px; background: var(--fill); box-shadow: 0 0 0 1px rgb(18 32 74 / .4); } .sign-task { border: 2px solid var(--muted); border-radius: 50%; }
+.sign-day { width: 16px; height: 20px; border: 2px solid var(--muted); border-radius: 3px; background: linear-gradient(225deg, var(--sun) 6px, transparent 6.5px); }
+.sign-did { background: #e6a700; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+#found mark { background: none; color: var(--ink); font-weight: 600; text-decoration: underline 2px var(--sun); text-underline-offset: 3px; }
 .sign-add { background: linear-gradient(var(--action) 0 0) center / 14px 2.5px no-repeat, linear-gradient(var(--action) 0 0) center / 2.5px 14px no-repeat; }
 #finder .find-none:not(:empty) { margin: 0; padding: 18px 22px 10px; } #finder .find-note { margin: 0; } #finder .find-note:not(:empty) { padding: 10px 22px 14px; border-top: 1px solid var(--line); }
 dialog p { margin-top: 10px; } dialog h3 { margin-top: 20px; font: 600 1.25rem/1.2 var(--display); display: flex; align-items: center; gap: 10px; }

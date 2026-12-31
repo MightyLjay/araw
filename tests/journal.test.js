@@ -211,3 +211,21 @@ test('the server refuses what is not a page', async (t) => {
   assert.equal((await laptop.web.send('/api/journal', { method: 'POST', body: '{}', headers: { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' } })).status, 403);
   assert.equal((await laptop.web.send('/api/journal', { method: 'POST', body: '{', headers: { origin: HOME } })).status, 400);
 });
+
+test('the lists of pages are up to date after every sort of change', async () => {
+  const db = pretendIndexedDB();
+  const shelf = await openShelf({ indexedDB: db, Channel: null });
+  const book = await openJournal({ shelf });
+  const dates = () => book.all('entry').map(([date]) => date);
+  assert.deepEqual(dates(), []);
+  await book.put('entry/2026-12-28', { text: 'b' });
+  assert.deepEqual(dates(), ['2026-12-28']);
+  await book.putAll([['entry/2026-12-27', { text: 'a' }], ['entry/2026-12-29', { text: 'c' }]]);
+  assert.deepEqual(dates(), ['2026-12-27', '2026-12-28', '2026-12-29']);
+  await book.put('entry/2026-12-28', undefined);
+  assert.deepEqual(dates(), ['2026-12-27', '2026-12-29']);
+  await book.exchange(async () => ({ era: 'e', seq: 1, after: [1, 'entry/2026-12-26'], more: false, items: [{ key: 'entry/2026-12-26', value: '{"text":"from the phone"}', at: 1, seq: 1 }] }));
+  assert.deepEqual(dates(), ['2026-12-26', '2026-12-27', '2026-12-29']);
+  await book.clear();
+  assert.deepEqual(dates(), []);
+});

@@ -2,8 +2,8 @@
 // read your days, without Araw. The same file holds everything as data, so Araw can put it all back.
 import { say } from './dates.js';
 import { merged, same } from './journal.js';
-import { colours } from './sky.js';
-import { clock, DAY_END, DAY_START } from './time.js';
+import { wholeSky } from './sky.js';
+import { clock, DAY_START } from './time.js';
 
 const FORMAT = 'araw-everything';
 const VERSION = 1;
@@ -18,12 +18,6 @@ h1{font-size:2.2rem;line-height:1.1;margin:0 0 8px}h2{margin:56px 0 0;font-size:
 article{margin-top:34px;break-inside:avoid-page}.sky{height:10px;border-radius:5px;margin:0 0 12px}.words{white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.1rem}ul{margin:10px 0 0;padding:0;list-style:none;color:#4a5878;font-size:.95rem}
 img{display:block;max-width:100%;max-height:560px;border-radius:10px;margin:12px 0}blockquote{margin:10px 0;padding-left:14px;border-left:3px solid #ffc93c;white-space:pre-wrap}`;
 
-function skyOf({ sunrise = 360, sunset = 1080, rains = [] } = {}) {
-  const stops = [];
-  for (let t = DAY_START; t <= DAY_END + 30; t += 60) stops.push(`rgb(${colours(t, { sunrise, sunset, rains })[3].map(Math.round).join(' ')})`);
-  return `linear-gradient(90deg,${stops.join(',')})`;
-}
-
 function dayAsPage(date, { entry = {}, record = {}, photo, about }) {
   const { done = {}, events = [], weather } = record;
   const list = [
@@ -31,7 +25,7 @@ function dayAsPage(date, { entry = {}, record = {}, photo, about }) {
     ...Object.values(done).map((d) => [d.at ?? 1440, `${d.at == null ? 'Done' : `${clock(d.at)}, done`}: ${d.title}`]),
   ].sort((a, b) => a[0] - b[0]);
   const sky = weather && [`High of ${weather.high}°`, ...(weather.rains ?? []).map((r) => `rain from ${clock(r.start)} to ${clock(r.end)}`)].join(', ');
-  return `<article id="day-${date}"><div class="sky" style="background:${skyOf(weather)}"></div><h3>${say(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</h3>
+  return `<article id="day-${date}"><div class="sky" style="background:${wholeSky({ sunrise: 360, sunset: 1080, rains: [], ...weather }, DAY_START, '90deg')}"></div><h3>${say(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</h3>
 ${[sky, ...about].filter(Boolean).map((line) => `<p class="note">${safe(line)}</p>`).join('')}${photo ? `<img data-photo="${date}" alt="Your photo of this day" src="${photo}">` : ''}${entry.locked ? '<p class="note">This page is locked. Araw can open it with your passphrase.</p>' : ''}
 ${entry.text ? `<p class="words">${safe(entry.text)}</p>` : ''}${(entry.also ?? []).map((x) => `<p class="note">Another version:</p><blockquote>${safe(x.text)}</blockquote>`).join('')}${list.length ? `<ul>${list.map(([, text]) => `<li>${safe(text)}</li>`).join('')}</ul>` : ''}</article>\n`;
 }

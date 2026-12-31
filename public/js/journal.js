@@ -83,13 +83,15 @@ export async function openJournal({ shelf, table = TABLE, hear = () => {}, now =
   const PLACE = table === TABLE ? READ : 'none'; // the sample never goes online
   const out = new Map(); // what was sent of a page, newest last, until an answer comes in
   let flush = () => {}; // saves what is still being typed
-  shelf?.listen((from, keys) => { if (from === table) hear(keys); });
+  const lists = new Map(); // what all() gave, until something changes
+  shelf?.listen((from, keys) => { if (from === table) { lists.clear(); hear(keys); } });
 
   const place = () => { try { return { after: [0, ''], seq: 0, ...JSON.parse(shelf?.table('kept').get(PLACE) ?? '{}') }; } catch { return { after: [0, ''], seq: 0 }; } };
   let at = place();
   /** Resolves to whether it was saved in this browser. */
   async function store(changes) {
     if (!changes.length) return true;
+    lists.clear();
     if (!shelf) { for (const [key, item] of changes) if (item) items.set(key, item); else items.delete(key); return false; }
     try { await shelf.put(table, changes); return true; } catch { return false; }
   }
@@ -185,11 +187,15 @@ export async function openJournal({ shelf, table = TABLE, hear = () => {}, now =
     /** save(): called before pages change, so what is being typed counts as well. */
     onFlush(save) { flush = save; },
     /** Every [key, value] of one kind, such as "entry", by date. */
-    all: (kind) => [...new Set([...items.keys(), ...Object.keys(given)])].filter((key) => key.startsWith(`${kind}/`) && get(key) !== undefined).map((key) => [key.slice(kind.length + 1), get(key)]).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
+    all(kind) {
+      if (!lists.has(kind)) lists.set(kind, [...new Set([...items.keys(), ...Object.keys(given)])].filter((key) => key.startsWith(`${kind}/`) && get(key) !== undefined).map((key) => [key.slice(kind.length + 1), get(key)]).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+      return lists.get(kind);
+    },
     /** Forgets everything in this browser. */
     async clear() {
-      if (!shelf) { items.clear(); return hear([]); }
+      if (!shelf) { items.clear(); lists.clear(); return hear([]); }
       await shelf.clear(table);
+      lists.clear();
       at = { after: [0, ''], seq: 0 };
       await shelf.put('kept', [[PLACE, undefined]]);
       hear([]);

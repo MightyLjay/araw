@@ -45,6 +45,12 @@ body[data-view='day'] .stars { display: none; }
 .happened-row .did-star { margin-top: 2px; background: #e6a700; --size: 18px; }
 .happened-row.meant .did-star { background: var(--line); }
 
+.then h3 { margin: 36px 0 4px; }
+.memory { position: relative; display: block; width: 100%; margin-top: 12px; padding: 20px 16px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--sky) top / 100% 9px no-repeat var(--field); color: inherit; text-align: left; line-height: 1.4; overflow: hidden; }
+.memory strong { font-weight: 600; } .memory .meta { display: block; }
+.memory-text { display: -webkit-box; margin-top: 6px; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
+@media (hover: hover) { .memory:hover { border-color: var(--action); } }
+
 @media (max-width: 900px) { .day-body { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .day-sky { min-height: 0; padding-top: 92px; }

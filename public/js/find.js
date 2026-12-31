@@ -2,8 +2,8 @@
 import { DAY_END, DAY_START } from './time.js';
 
 /** Lower case, with accents taken off, so "resume" finds "résumé". */
-const fold = (text) => String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const wordsOf = (text) => fold(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+export const fold = (text) => String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export const wordsOf = (text) => fold(text).match(/[\p{L}\p{N}]+/gu) ?? [];
 
 /** How well one typed word fits: the start of a word in the title, then inside one, then anything else about it. */
 function fit(word, title, titleWords, others) {

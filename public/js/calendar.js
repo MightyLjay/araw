@@ -4,7 +4,7 @@ import { weekBriefing } from './briefing.js';
 import { addMonths, dayName, daysBetween, daysFrom, monthDays, monthOf, say, shift, weekStart } from './dates.js';
 import { $, fill, h } from './dom.js';
 import { allDayOn, lanes, onDay } from './events.js';
-import { colours } from './sky.js';
+import { wholeSky } from './sky.js';
 import { clamp, clock, DAY_START } from './time.js';
 
 const END = 1440;
@@ -18,18 +18,6 @@ const span = (e) => `${clock(e.start)} to ${clock(e.ends ?? e.end)}`;
 /** When an event on a day ends, with the day if that isn't by the next night. */
 const till = (e, d) => `${e.ends > 2880 ? `${say(shift(d, Math.floor(e.ends / 1440)), { weekday: 'long' })} at ` : ''}${clock(e.ends ?? e.end)}`;
 const snap = (t) => Math.round(t / STEP) * STEP;
-
-const skies = new Map();
-/** A whole day of sky as a gradient. */
-function paint(light, from, direction = '180deg') {
-  const key = JSON.stringify([light.sunrise, light.sunset, light.rains, from, direction]);
-  if (!skies.has(key)) {
-    const stops = [];
-    for (let t = from; t <= END; t += 30) stops.push(`rgb(${colours(Math.min(t, END - 1), light)[3].map(Math.round).join(' ')}) ${(((t - from) / (END - from)) * 100).toFixed(1)}%`);
-    skies.set(key, `linear-gradient(${direction}, ${stops.join(', ')})`);
-  }
-  return skies.get(key);
-}
 
 /**
  * act: open(event, element), create(fields), move(event, fields), drop(item, fields), look(days), day(date), busy(),
@@ -138,7 +126,7 @@ export function createCalendar(act) {
 
     const columns = days.map((d, i) => {
       const light = state.light(d);
-      return h('div', { class: `column${d < state.today ? ' past' : ''}`, 'data-date': d, style: `--sky:${paint(light, first)}` },
+      return h('div', { class: `column${d < state.today ? ' past' : ''}`, 'data-date': d, style: `--sky:${wholeSky(light, first)}` },
         light.rains.filter((r) => r.end > first).map((r) => h('div', { class: 'shower', 'aria-hidden': 'true', style: `top:${at(Math.max(r.start, first))};height:${size(Math.max(r.start, first), r.end)}` })),
         h('ol', { 'aria-label': say(d, { weekday: 'long', month: 'long', day: 'numeric' }) },
           lanes([...timed[i], ...(d === state.today ? state.slots : [])].sort((a, b) => a.start - b.start), 20).map((spot) => h('li', {}, block(spot, d, at(spot.event.start), size(spot.event.start, spot.until))))),
@@ -152,7 +140,7 @@ export function createCalendar(act) {
   /** A day as a thin strip of sky, with its events standing on it. */
   function strip(d) {
     const at = (t) => clamp(((t - DAY_START) / (END - DAY_START)) * 100, 0, 100);
-    return h('span', { class: 'strip', 'aria-hidden': 'true', style: `--sky:${paint(state.light(d), DAY_START, '90deg')}` },
+    return h('span', { class: 'strip', 'aria-hidden': 'true', style: `--sky:${wholeSky(state.light(d), DAY_START, '90deg')}` },
       onDay(state.events, d).map((e) => h('i', { class: e.kind, style: `left:${at(e.start)}%;width:${Math.max(4, at(e.end) - at(e.start))}%` })));
   }
 

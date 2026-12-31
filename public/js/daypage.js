@@ -1,7 +1,7 @@
 // The page of one day: its whole sky from dawn to night, what happened in it, and room to write.
 import { daysBetween, keyOf, say } from './dates.js';
 import { $, fill, h } from './dom.js';
-import { colours, sky } from './sky.js';
+import { colours, sky, wholeSky } from './sky.js';
 import { clamp, clock, DAY_END, DAY_START, percent, shortDuration, SPAN } from './time.js';
 
 const PAUSE = 500; // saves this long after the last letter
@@ -30,7 +30,8 @@ export function rowsOf({ done = {}, plan = {}, events = [] }, over) {
 
 /**
  * act: today(), now() for the minute the day has got to, record(date), light(date), entry(date), write(date, next, began),
- * go(date) to turn the page, where() for where it was saved, and month(date) to go back to the calendar.
+ * go(by) to turn the page, where() for where it was saved, before(date) for the pages of the same date earlier, and
+ * open(date) for one of those.
  */
 export function createDayPage(act) {
   let date = null;
@@ -55,6 +56,7 @@ export function createDayPage(act) {
   const others = h('div', { class: 'others' });
   const listHead = h('h3', {});
   const list = h('ul', { class: 'day-list happened' });
+  const then = h('div', { class: 'then' });
   $('day').replaceChildren(
     h('header', { class: 'day-sky' }, canvas, scene,
       h('div', { class: 'day-head' }, h('div', {}, title, about), h('div', { class: 'turn' }, arrow(-1, 'Previous day', 'M14.5 6l-6 6 6 6'), toToday, arrow(1, 'Next day', 'M9.5 6l6 6-6 6')))),
@@ -62,7 +64,7 @@ export function createDayPage(act) {
       .map((t) => h('span', { class: (t / 60) % 3 ? '' : 'major', style: `left:${percent(t)}%` }, (t / 60) % 3 ? String((t / 60) % 12 || 12) : clock(t).replace(':00', '')))))),
     h('div', { class: 'day-body' },
       h('section', { class: 'writing', 'aria-labelledby': 'write-title' }, head, box, others, status),
-      h('section', { class: 'happenings' }, listHead, list)),
+      h('section', { class: 'happenings' }, listHead, list, then)),
   );
 
   /* ---------- the sky ---------- */
@@ -167,6 +169,9 @@ export function createDayPage(act) {
       h('span', {}, h('strong', {}, r.title), h('span', { class: 'meta' }, r.about, !r.event && r.minutes && r.kind === 'meant' ? `, ${shortDuration(r.minutes)}` : ''))))
       : [h('li', { class: 'empty' }, date > today ? 'Nothing on the calendar yet.' : date === today ? 'Nothing yet. What you finish today becomes a star in this sky.' : record.events ? 'Nothing was on the calendar, and nothing was ticked off.' : "Araw doesn't know what happened that day. You can still write about it.")]));
     if (scene.dataset.signature !== JSON.stringify(signature)) { scene.dataset.signature = JSON.stringify(signature); drawScene(rows); paint(); }
+    const earlier = act.before(date);
+    fill(then, [earlier, date === today], () => (earlier.length ? [h('h3', {}, 'On this day'), ...earlier.map((x) => h('button', { type: 'button', class: 'memory', 'data-key': `then-${x.date}`, style: `--sky:${wholeSky(act.light(x.date, act.record(x.date).weather), DAY_START, '90deg')}`, onclick: () => act.open(x.date) },
+      h('strong', {}, date === today ? x.when.replace('before', 'ago') : x.when), h('span', { class: 'meta' }, say(x.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })), h('span', { class: 'memory-text' }, x.text)))] : []));
     // The sun stands where it is right now, on today's page only.
     const now = act.now();
     sun.hidden = date !== today || now < DAY_START || now > DAY_END;
