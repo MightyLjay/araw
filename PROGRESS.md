@@ -66,7 +66,7 @@ Choices made for the journal, easy to change:
 - A look back is told in plain sentences from what is kept, with nothing sent to an AI service. It opens from Calendar and from the search.
 - A photo is kept at no more than 1280 pixels and 160 KB, so the free database has room for about five years of a photo every day, and longer if they are smaller. After that, new photos stay on the device that added them and Araw says so. The full-size photo stays wherever you took it from.
 - The place and camera written inside a photo are taken out.
-- The lock is off until you set it. It covers what you write, the mood, ticked habits and photos. It doesn't cover to-dos, events, what was on the calendar or the names of your habits, because Araw's server needs some of those and the rest shows without the passphrase.
+- The lock is off until you set it. It covers what you write, the mood, ticked habits and photos. It doesn't cover to-dos, events, what was on the calendar or the names of your habits, so the rest of Araw works without the passphrase.
 - A forgotten passphrase can't be reset by anyone. Araw says so before you set it, and suggests downloading everything first. After that, all that is left is deleting the locked pages.
 - An open journal locks itself after 10 minutes away, or when the page is closed. The other choice is to stay open on a device you trust.
 - “On this day” shows the same date in earlier years, and a month before. Today shows the one from a year ago too.

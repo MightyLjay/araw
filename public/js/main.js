@@ -1435,6 +1435,7 @@ const tour = createTour({
       const put = (words) => { $('add-text').value = words; drawReading(); };
       if (calm.matches) put(EXAMPLE); else typeOut(EXAMPLE, put, still, 70);
     } },
+    { text: 'Every day keeps a page: its whole sky, a star for each thing done, and room to write. This is what Mika kept from the day before yesterday.', run: () => { stage({ show: 'calendar' }); arrive('day', shift(todayKey(), -2), 'day'); } },
     { text: "Every project is a boat. The closer it is, the more recently it was worked on. A red flag means it's waiting for an answer.", run: () => stage({ show: 'projects', scroll: 'band' }) },
     { text: "That's Araw. Everything you see works, so try anything.", last: true, run: () => stage({ scroll: 'briefing' }) },
   ],

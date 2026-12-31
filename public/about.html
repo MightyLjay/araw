@@ -66,6 +66,7 @@
       <h2>Two devices, no lost changes</h2>
       <div>
         <p>Your day is saved as many small items instead of one big file. When your phone and laptop change different things, both changes are kept. When they change the same thing, the newest one wins, even if one clock is wrong or one device was offline for weeks.</p>
+        <p>In the journal nothing is allowed to win. If two devices write on the same page at the same time, one version stays on the page and the other waits under it until you choose.</p>
         <p>The tests let several pretend devices save to the real server code, lose their connection, sleep and wake up on another day, and check that nothing disappears.</p>
       </div>
     </section>
@@ -75,7 +76,7 @@
       <div>
         <dl>
           <div><dt>Your browser</dt><dd>Does nearly all the work, and keeps your day so it opens offline. It reads your calendar and mail straight from Google.</dd></div>
-          <div><dt>Araw's server</dt><dd>One small Cloudflare Worker with a database, on the free plan. It keeps your sign-in, your to-dos and an encrypted key to Google.</dd></div>
+          <div><dt>Araw's server</dt><dd>One small Cloudflare Worker with a database, on the free plan. It keeps your sign-in and your to-dos, and in encrypted form your journal, its photos and the key to Google. With a passphrase set, not even the server can read what you write.</dd></div>
           <div><dt>Google</dt><dd>Your calendar, and who wrote to you, when, and the subject. Araw can't open what an email says, send one or delete one.</dd></div>
           <div><dt>GitHub</dt><dd>Your projects, read with a key that can only look.</dd></div>
           <div><dt>Open-Meteo</dt><dd>The weather. It gets the name of your city, and its place to the nearest 11 km.</dd></div>
@@ -87,7 +88,7 @@
     <section>
       <h2>What it's made of</h2>
       <div>
-        <p>Plain HTML, CSS and JavaScript, with no framework, no packages and no build step. The whole first visit is under 200 KB, fonts and 3D included. More than 100 automated tests check the briefing at every minute of the day, the planner, the sync and the sign-in.</p>
+        <p>Plain HTML, CSS and JavaScript, with no framework, no packages and no build step. The whole first visit is under 200 KB, fonts and 3D included. More than 200 automated tests check the briefing at every minute of the day, the planner, the sync, the journal and its lock.</p>
         <p>The wave surface is adapted from <a href="https://reactbits.dev">GradientWaves</a> by React Bits. Weather data comes from <a href="https://open-meteo.com/">Open-Meteo.com</a>.</p>
         <p class="ways"><a class="solid" href="/">Open the sample day</a><a class="outline" href="https://github.com/MightyLjay/araw">See the code on GitHub</a></p>
       </div>

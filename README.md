@@ -4,7 +4,7 @@
 
 **[Open the live demo](https://araw.lagunillajaystyn.workers.dev)**. It opens on a sample day, with no sign-in.
 
-Araw tells you what to do now, from your calendar, inbox, to-dos and projects. The top of the page is the sky at that hour, and the sun is the clock.
+Araw tells you what to do now, from your calendar, inbox, to-dos and projects, and keeps a page of every day. The top of the page is the sky at that hour, and the sun is the clock.
 
 ![The sun is dragged from morning to night, and the briefing is rewritten at every hour. Then the day is looked back at as a constellation, and the projects sail in as striped boats](docs/araw.webp)
 
@@ -17,11 +17,13 @@ Araw tells you what to do now, from your calendar, inbox, to-dos and projects. T
 3. **Press Focus, Start, then Fast forward.** The sun crosses the whole sky in the time a task takes.
 4. **Type "Dentist Friday 2pm"** in the to-do box, and see where it would go before you add it.
 5. **Press Ctrl+K and type "6pm".** Search finds anything, and any time of day.
-6. **Open Projects.** Every project is a boat. The closer it is, the more recently it was worked on.
+6. **Open Calendar, then Month, and press a date.** Every day keeps a page: its sky, a star for each thing done, a photo, and what was written.
+7. **Open Projects.** Every project is a boat. The closer it is, the more recently it was worked on.
 
 | | |
 |---|---|
 | ![A week where every day is a column of sky, from dawn to night](docs/calendar.jpg) | ![Projects as striped sailboats, one with a red flag](docs/projects.jpg) |
+| ![One day's page: its sky from dawn to night with a star for each thing done, how it felt, and a photo](docs/day.jpg) | ![A month as one sky, coloured by how each day was, and told in a few sentences](docs/month.jpg) |
 | ![The focus timer: only the sky is left, and the sun shows 31 minutes to go](docs/focus.jpg) | ![The end of the day: each thing done is a star in one constellation](docs/look-back.jpg) |
 
 <img src="docs/phone.jpg" width="260" alt="Araw on a phone in the morning"> <img src="docs/evening.jpg" width="260" alt="Araw on a phone at night, under a moon and stars">
@@ -35,6 +37,9 @@ It is plain HTML, CSS and JavaScript, with no framework, no packages and no buil
 - **Nothing jumps while you drag the sun** ([`hold.js`](public/js/hold.js)). The page works out the tallest briefing of the day and keeps that much room, measuring each sentence only once.
 - **Quick add reads plain words** ([`parse.js`](public/js/parse.js)), such as "in 2 hours", "tomorrow morning" or "shift 10-6am", which has to end the next day.
 - **Two devices never lose each other's changes** ([`sync.js`](public/js/sync.js)). A day is saved as many small items, so changes to different things are both kept. In the tests, several pretend devices save to the real server code, go offline, sleep for weeks and wake up on another day.
+- **The journal never overwrites words** ([`journal.js`](public/js/journal.js)). If two devices write on the same page while one of them is offline, both versions are kept until you choose.
+- **An optional lock that the server can't open** ([`safe.js`](public/js/safe.js)). Pages and photos are encrypted in the browser with a key that only your passphrase opens. Two devices can still change the same locked page, and even one that doesn't have the passphrase keeps both versions.
+- **A photo takes 160 KB at most** ([`photos.js`](public/js/photos.js)). It is made smaller in the browser, which also takes out where it was taken, so years of photos fit in a free database.
 - **The key to Google is encrypted** before it is stored ([`vault.js`](server/vault.js)), and the browser only gets passes that last an hour. The server is one Cloudflare Worker with a database, on the free plan.
 
 ## Run it
