@@ -81,3 +81,11 @@ test('white words can be read on every sky', () => {
   for (const [i, sky] of SKIES.entries()) assert.ok(contrast(sky[0]) >= 4.5 && contrast(sky[1]) >= 4.5, `sky ${i}: ${contrast(sky[0]).toFixed(1)}, ${contrast(sky[1]).toFixed(1)}`);
   assert.equal(shift(TODAY, 0), TODAY);
 });
+
+test('workouts are counted, only the ones that were', () => {
+  const trained = (counts) => over({}, { trained: (date) => counts[date] ?? 0 });
+  assert.deepEqual([{}, { '2026-12-22': 1 }, { '2026-12-22': 1, '2026-12-23': 1 }, { '2026-12-22': 2, '2026-12-24': 1 }].map((counts) => tell(trained(counts), 'week').join(' ')),
+    ['', 'You worked out once.', 'You worked out twice.', 'You worked out 3 times.']);
+  const now = lookOver(daysOf('week', TODAY), { record: () => undefined, entry: () => undefined, habits: [], today: TODAY, trained: () => 1 });
+  assert.equal(now.workouts, 2, 'not the days to come');
+});

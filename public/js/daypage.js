@@ -36,7 +36,7 @@ export function rowsOf({ done = {}, plan = {}, events = [] }, over) {
 
 /**
  * act: today(), now() for the minute the day has got to, record(date), light(date), entry(date), write(date, next, began),
- * go(by) to turn the page, where() for where it was saved, before(date) for the pages of the same date earlier, and
+ * gym(date) for { line, to } about the gym that day, go(by) to turn the page, where() for where it was saved, before(date) for the pages of the same date earlier, and
  * open(date) for one of those, diary() for the journal that is open right now, photos() for where its photos are (photos.js), safe() for the lock (safe.js), forgot() for a lost passphrase, habits() and putHabit(id, habit), and said(message, undo).
  */
 export function createDayPage(act) {
@@ -79,6 +79,7 @@ export function createDayPage(act) {
   const todays = createHabits(forHabits); // the same boxes, on Today
   const unlock = createUnlock({ name: 'day', safe: act.safe, forgot: act.forgot, opened: () => { if (date) self.write(); } });
   const listHead = h('h3', {});
+  const training = h('p', { class: 'day-gym' });
   const list = h('ul', { class: 'day-list happened' });
   const then = h('div', { class: 'then' });
   $('day').replaceChildren(
@@ -88,7 +89,7 @@ export function createDayPage(act) {
       .map((t) => h('span', { class: (t / 60) % 3 ? '' : 'major', style: `left:${percent(t)}%` }, (t / 60) % 3 ? String((t / 60) % 12 || 12) : clock(t).replace(':00', '')))))),
     h('div', { class: 'day-body' },
       h('section', { class: 'writing', 'aria-labelledby': 'write-title' }, head, unlock.el, moods.el, picture, box, others, h('div', { class: 'write-foot' }, pick, status), file, habits.el),
-      h('section', { class: 'happenings' }, listHead, list, then)),
+      h('section', { class: 'happenings' }, listHead, training, list, then)),
   );
 
   /* ---------- the sky ---------- */
@@ -255,11 +256,14 @@ export function createDayPage(act) {
     head.textContent = shut ? 'This page is locked' : askFor(date, today);
     box.placeholder = date > today ? 'Something to remember for that day' : 'What happened, and how was it?';
     listHead.textContent = date > today ? 'On the calendar' : date === today ? 'Today' : 'That day';
-    const signature = [date, today, rows, light];
+    const gym = act.gym(date);
+    training.hidden = !gym;
+    fill(training, gym, () => (gym ? [h('a', { href: gym.to, 'data-key': 'day-gym' }, gym.line)] : []));
+    const signature = [date, today, rows, light, Boolean(gym)];
     fill(list, signature, () => (rows.length ? rows.map((r) => h('li', { class: `happened-row ${r.kind}`, onpointerenter: () => shine(r.id, true), onpointerleave: () => shine(r.id, false) },
       h('i', { class: r.event ? 'swatch' : 'did-star', 'aria-hidden': 'true' }), h('span', { class: 'day-time' }, r.at === -1 ? 'All day' : r.at == null ? '' : clock(r.at)),
       h('span', {}, h('strong', {}, r.title), h('span', { class: 'meta' }, r.about, !r.event && r.minutes && r.kind === 'meant' ? `, ${shortDuration(r.minutes)}` : ''))))
-      : [h('li', { class: 'empty' }, date > today ? 'Nothing on the calendar yet.' : date === today ? 'Nothing yet. What you finish today becomes a star in this sky.' : record.events ? 'Nothing was on the calendar, and nothing was ticked off.' : "Araw doesn't know what happened that day. You can still write about it.")]));
+      : gym ? [] : [h('li', { class: 'empty' }, date > today ? 'Nothing on the calendar yet.' : date === today ? 'Nothing yet. What you finish today becomes a star in this sky.' : record.events ? 'Nothing was on the calendar, and nothing was ticked off.' : "Araw doesn't know what happened that day. You can still write about it.")]));
     if (scene.dataset.signature !== JSON.stringify(signature)) { scene.dataset.signature = JSON.stringify(signature); drawScene(rows); paint(); }
     const earlier = act.before(date);
     fill(then, [earlier, date === today], () => (earlier.length ? [h('h3', {}, 'On this day'), ...earlier.map((x) => h('button', { type: 'button', class: 'memory', 'data-key': `then-${x.date}`, style: `--sky:${wholeSky(act.light(x.date, act.record(x.date).weather), DAY_START, '90deg')}`, onclick: () => act.open(x.date) },

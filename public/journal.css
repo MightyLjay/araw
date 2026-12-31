@@ -69,6 +69,7 @@ body:is([data-view='day'], [data-view='back']) .stars { display: none; }
 .happened-row .did-star { margin-top: 2px; background: #e6a700; --size: 18px; }
 .happened-row.meant .did-star { background: var(--line); }
 
+.day-gym { padding: 10px 0; border-bottom: 1px solid var(--line); } .day-gym a { display: inline-flex; align-items: center; min-height: 24px; color: inherit; font-weight: 600; text-decoration-color: var(--action); text-underline-offset: 3px; }
 .then h3 { margin: 36px 0 4px; }
 .memory { position: relative; display: block; width: 100%; margin-top: 12px; padding: 20px 16px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--sky) top / 100% 9px no-repeat var(--field); color: inherit; text-align: left; line-height: 1.4; overflow: hidden; }
 .memory strong { font-weight: 600; } .memory .meta { display: block; } .memory .photo { float: right; width: 96px; height: 96px; margin: 4px 0 6px 14px; border-radius: 8px; aspect-ratio: 1; }

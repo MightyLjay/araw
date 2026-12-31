@@ -70,6 +70,7 @@
         <a href="#calendar" data-key="nav-calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h16M8 3.5v4M16 3.5v4"/><rect x="4" y="5.5" width="16" height="15" rx="2.5"/></svg><span>Calendar</span><b class="count" hidden></b></a>
         <a href="#inbox" data-key="nav-inbox"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 6 7.5-6"/></svg><span>Inbox</span><b class="count" hidden></b></a>
         <a href="#projects" data-key="nav-projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 3.5v12M12.5 4.5c4 2.5 6 6 6.5 10h-6.5M10.5 7.5c-2.5 2-4 4.5-4.5 7h4.5M3.5 17.5h17c-1 2-2.5 3-4.5 3h-8c-2 0-3.5-1-4.5-3z"/></svg><span>Projects</span><b class="count" hidden></b></a>
+        <a href="gym" data-key="nav-gym"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M6.5 8v8M9.5 5.5v13M14.5 5.5v13M17.5 8v8"/></svg><span>Gym</span></a>
       </nav>
       <div class="bar-actions">
         <button type="button" class="ghost find" id="open-find" aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><span>Search</span><kbd aria-hidden="true">Ctrl K</kbd></button>
@@ -185,7 +186,7 @@
           <button type="button" class="text" id="save-plan" hidden>Put the plan on my calendar</button>
           <ul id="tasks"></ul>
           <p class="meta drag-hint">Drag a task onto the calendar to give it a time.</p>
-          <div class="today-page"><p id="written-today" hidden></p><button type="button" class="outline" id="write-today">Write about today</button><div id="today-habits" hidden></div><div id="long-ago"></div></div>
+          <div class="today-page"><p id="written-today" hidden></p><button type="button" class="outline" id="write-today">Write about today</button><div id="today-habits" hidden></div><a class="today-gym" id="today-gym" href="gym" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M6.5 8v8M9.5 5.5v13M14.5 5.5v13M17.5 8v8"/></svg><span></span></a><div id="long-ago"></div></div>
         </section>
 
         <section class="inbox" aria-labelledby="inbox-title">

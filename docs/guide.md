@@ -26,7 +26,9 @@ What Araw does, how to connect it to your own accounts, and what each file is fo
 - **One photo a day.** Choose, paste or drop a picture. It is made small in the browser, loses the place and camera written in it, and is encrypted on the server.
 - **An optional lock.** With a passphrase only you know, your journal is encrypted in the browser before it is saved. Nobody can reset it.
 - **Any day again.** The search finds every page by its words, and everything you finished or went to. Typing “Dec 24”, “last Friday” or “a year ago” opens that day. Each page shows what you wrote on the same date before.
-- **Everything in one file.** Your days, to-dos and events download as a page that any browser can open. Araw can put it all back from the same file, and keeps what is there already.
+- **Everything in one file.** Your days, workouts, to-dos and events download as a page that any browser can open. Araw can put it all back from the same file, and keeps what is there already.
+- **A gym of its own.** Log sets, reps and weights, with your last numbers filled in and a rest timer. A 3D body wears this week's training as colour and grows with it, and follows your weight, waist and height. A weekly recap says which muscles were left out and starts a workout with them.
+- **The gym is part of the day.** A day page says what you trained and what you weighed, a look back counts your workouts, and the search finds any exercise at the last time you did it.
 - **A 3D sea and sky.** Waves, sun, moon, cloud and rain are drawn live on the graphics chip. The sun you drag is the light on the water, and the cloud hangs over the hours it will rain.
 
 In the sample, changes are saved in your browser and go nowhere else.
@@ -49,6 +51,17 @@ Projects come from GitHub, so they show up on every device you sign in on. Each 
 - **Only you can see them.** The server asks GitHub with a key that can look and nothing else, and doesn't keep the answer. The last list stays in your browser so it opens offline, and signing out removes it.
 
 If you use the Claude desktop app, `npm start` also reads its list of sessions on your own computer. Those boats show when Claude is working or waiting for an answer, and a project that is in both places is one boat. That list is read, never changed, and nothing from it is sent anywhere.
+
+### Gym
+
+**Gym**, at the top, is a page of its own: **Body**, **Workout** and **History**. Until you log something, it shows an example.
+
+- **Bring your workouts along.** A backup file from the Gym body tracker app goes in with **Backup**, then **Restore backup**. Nothing here is deleted by it.
+- **It works in a gym without a signal.** Every tick is saved in the browser at once. It goes online once there is a connection.
+- **Two devices never lose a set.** If both changed the same workout, the two are put together, and when it isn't clear what was meant, a set stays.
+- **A workout that is going on stays on its device** until you press **Finish**.
+- **What can be read on the server:** workouts, weights and measurements are encrypted there the way the journal is. Someone with only the database sees on which days there is something. The passphrase of the journal's lock doesn't cover the gym, so you can log a set without it.
+- **The 3D body** is about 3 MB and is only downloaded on the Gym page. Once it was on the screen, it works offline too.
 
 ### Google Calendar and Gmail (preview)
 
@@ -94,6 +107,14 @@ The server runs on [Cloudflare Workers](https://workers.cloudflare.com/) with a 
 
 Plain HTML, CSS and JavaScript modules, with no framework and no build step. Only what is in `public/` can be seen online.
 
+The Gym page is the exception. It began as an app of its own, in React and three.js, and moved in whole. Its source is in `gym/`, and the built files are kept in `public/gym-app/`, so running, testing and deploying Araw still needs no build. After changing something in `gym/`:
+
+1. Once: `npm --prefix gym install`
+2. `npm run test:gym`
+3. `npm run gym`, which checks the types and builds it
+
+`npm test` fails when the built files don't belong to the source.
+
 | File | What it does |
 |---|---|
 | `public/js/briefing.js` | Writes the headline and sentences for any minute |
@@ -129,6 +150,10 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/journal.js` | Every day so far, and how two devices' versions of a page are put together |
 | `public/js/record.js` | What is remembered of a day, and filling in the days before |
 | `public/js/diary.js` | Writes down each day while it goes on |
+| `public/js/gym.js` | What the gym saves, how two devices' versions of a workout are put together, and what the rest of Araw shows of it |
+| `public/js/gympage.js`, `public/gym.html` | The Gym page: opens your own gym or the sample's, and hands it to what is built from `gym/` |
+| `public/js/gymsample.js` | Mika's workouts, for the sample |
+| `gym/src/` | What you see of the gym: the 3D body, the logger, the history and the sums behind them |
 | `public/js/backup.js`, `public/js/copies.js` | Everything as one file you can read, and the buttons to download it and put it back |
 | `public/js/habits.js` | How a day was, as its weather, and up to five small daily habits |
 | `public/js/safe.js` | The optional lock on your journal: everything is encrypted with a key that only your passphrase opens |
@@ -146,9 +171,9 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `server/worker.js` | The server: sign-in, saving, and a daily clean-up |
 | `server/google.js` | The part of Google sign-in that needs a secret |
 | `server/github.js` | Asks GitHub for your projects |
-| `server/pages.js` | The journal online, encrypted and never cleaned up |
+| `server/pages.js` | The journal and the gym online, encrypted and never cleaned up |
 | `server/photos.js` | Its photos online, encrypted too, with a limit so they never fill the free database |
-| `server/vault.js` | Encrypts the key to Google, and your journal |
+| `server/vault.js` | Encrypts the key to Google, your journal and your gym |
 | `migrations/` | The database's tables |
 | `scripts/serve.js` | The local server |
 | `scripts/projects.js` | Reads your projects from the Claude desktop app, and joins them with GitHub's |

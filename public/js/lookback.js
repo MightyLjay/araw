@@ -25,17 +25,17 @@ const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 const hoursOf = (minutes) => { const half = Math.round(minutes / 30) / 2; return half < 1 ? `${Math.round(minutes)} minutes` : `${half} ${half === 1 ? 'hour' : 'hours'}`; };
 
 /**
- * What the days held together. record(date) and entry(date) are what is kept of a day, `habits` are [id, habit],
+ * What the days held together. record(date) and entry(date) are what is kept of a day, trained(date) is how many workouts were in it, `habits` are [id, habit],
  * and `now` is the minute that today has got to. Days that are still to come don't count.
  */
-export function lookOver(dates, { record, entry, habits, today, now = 1440 }) {
+export function lookOver(dates, { record, entry, habits, today, now = 1440, trained = () => 0 }) {
   const days = dates.map((date) => {
-    if (date > today) return { date, ahead: true, done: [], minutes: {} };
+    if (date > today) return { date, ahead: true, done: [], minutes: {}, trained: 0 };
     const { done = {}, events = [], weather } = record(date) ?? {};
     const page = entry(date) ?? {};
     const minutes = {};
     for (const e of events) if (!e.allDay && (date < today || e.end <= now)) { const kind = Object.hasOwn(KINDS, e.kind) ? e.kind : 'personal'; minutes[kind] = (minutes[kind] ?? 0) + Math.min(e.end, 1440) - e.start; } // what is after midnight counts for the next day
-    return { date, mood: page.mood, photo: page.photo, text: page.text ?? '', habits: page.habits ?? {}, done: Object.values(done).sort((a, b) => (a.at ?? 1440) - (b.at ?? 1440)), minutes, rain: Boolean(weather?.rains?.some((r) => date < today || r.start <= now)), known: Boolean(weather || events.length) };
+    return { date, trained: trained(date), mood: page.mood, photo: page.photo, text: page.text ?? '', habits: page.habits ?? {}, done: Object.values(done).sort((a, b) => (a.at ?? 1440) - (b.at ?? 1440)), minutes, rain: Boolean(weather?.rains?.some((r) => date < today || r.start <= now)), known: Boolean(weather || events.length) };
   });
   const past = days.filter((d) => !d.ahead);
   const time = {};
@@ -46,14 +46,14 @@ export function lookOver(dates, { record, entry, habits, today, now = 1440 }) {
     kept.get(x.id).days[date] = Boolean(ticked[x.id]);
   }
   return {
-    days, past, soFar: dates.includes(today) && today !== dates.at(-1),
+    days, past, workouts: past.reduce((sum, d) => sum + d.trained, 0), soFar: dates.includes(today) && today !== dates.at(-1),
     wrote: past.filter((d) => d.text), finished: past.flatMap((d) => d.done.map((x) => ({ ...x, date: d.date }))),
     time: Object.entries(time).sort((a, b) => b[1] - a[1]), habits: [...kept.values()].map((x) => ({ ...x, count: Object.values(x.days).filter(Boolean).length })).filter((x) => x.count || dates.includes(today)),
   };
 }
 
 /** The same in a few sentences. Nothing is made of what isn't known. */
-export function tell({ past, soFar, wrote, finished, time, habits }, span) {
+export function tell({ past, soFar, wrote, finished, workouts, time, habits }, span) {
   const name = (date) => say(date, span === 'week' ? { weekday: 'long' } : { month: 'long', day: 'numeric' });
   const said = [];
   const moods = past.filter((d) => d.mood);
@@ -70,6 +70,7 @@ export function tell({ past, soFar, wrote, finished, time, habits }, span) {
     const [top, next] = past.toSorted((a, b) => b.done.length - a.done.length);
     said.push(`You finished ${many(finished.length, 'to-do')}${top.done.length > 2 && top.done.length > (next?.done.length ?? 0) ? `, ${top.done.length === finished.length ? 'all of them' : top.done.length > finished.length / 2 ? 'most of them' : `${top.done.length} of them`} on ${name(top.date)}` : ''}.`);
   }
+  if (workouts) said.push(`You worked out ${['once', 'twice'][workouts - 1] ?? `${workouts} times`}.`);
   const all = time.reduce((sum, [, n]) => sum + n, 0);
   if (all >= 60) said.push(`Your calendar took ${hoursOf(all)}${time.length > 1 && time[0][1] > all / 2 ? `, mostly ${time[0][0] === 'personal' ? 'your own time' : time[0][0]}` : ''}.`);
   const top = habits.toSorted((a, b) => b.count - a.count);
@@ -93,7 +94,7 @@ export const SKIES = [
 const MIX = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
 
 /**
- * act: today(), now(), photos() for where the photos are, safe() for the lock (safe.js), forgot() for a lost passphrase, first() for the day weeks start on, record(date), entry(date), habits(), open(date), go(span, date),
+ * act: today(), now(), photos() for where the photos are, safe() for the lock (safe.js), forgot() for a lost passphrase, first() for the day weeks start on, record(date), entry(date), habits(), trained(date), open(date), go(span, date),
  * and calendar() to go back to it.
  */
 export function createLookPage(act) {
@@ -150,7 +151,7 @@ export function createLookPage(act) {
     let last = false;
     days.forEach((d, i) => { if (d.mood) path += `${last ? 'L' : 'M'}${place(i).toFixed(2)} ${height(d.mood)}`; last = Boolean(d.mood); });
     line.innerHTML = `<path d="${path}"/>`;
-    const words = (d) => [say(d.date, { weekday: 'long', month: 'long', day: 'numeric' }), d.mood && MOODS[d.mood - 1].name.toLowerCase(), d.done.length && `${many(d.done.length, 'to-do')} done`, d.text && 'written about'].filter(Boolean).join(', ');
+    const words = (d) => [say(d.date, { weekday: 'long', month: 'long', day: 'numeric' }), d.mood && MOODS[d.mood - 1].name.toLowerCase(), d.done.length && `${many(d.done.length, 'to-do')} done`, d.trained > 0 && many(d.trained, 'workout'), d.text && 'written about'].filter(Boolean).join(', ');
     scene.replaceChildren(...days.map((d, i) => h('li', { style: `left:${i * wide}%;width:${wide}%` }, h('button', { type: 'button', class: `back-day${d.date === act.today() ? ' today' : ''}`, 'aria-label': words(d), title: words(d), 'data-key': `back-${d.date}`, onclick: () => act.open(d.date) },
       d.mood && h('span', { class: `back-mood m${d.mood}`, style: `top:${height(d.mood)}%` }, moodIcon(d.mood)),
       d.done.length > 0 && h('span', { class: 'back-stars' }, d.done.slice(0, 5).map(() => h('i', { class: 'did-star' })))))));
@@ -165,7 +166,7 @@ export function createLookPage(act) {
     const today = act.today();
     const days = daysOf(span, date, act.first());
     const shut = days.some((day) => day <= today && act.safe().shutOn(day));
-    const found = lookOver(days, { record: act.record, entry: act.entry, habits: shut ? [] : act.habits(), today, now: act.now() });
+    const found = lookOver(days, { record: act.record, entry: act.entry, habits: shut ? [] : act.habits(), today, now: act.now(), trained: act.trained });
     const [from, to] = [days[0], days.at(-1)];
     const year = from.slice(0, 4) !== today.slice(0, 4) || to.slice(0, 4) !== today.slice(0, 4);
     title.textContent = span === 'month' ? say(from, { month: 'long', year: 'numeric' })

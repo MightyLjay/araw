@@ -19,6 +19,7 @@ Araw tells you what to do now, from your calendar, inbox, to-dos and projects, a
 5. **Press Ctrl+K and type "6pm".** Search finds anything, and any time of day.
 6. **Open Calendar, then Month, and press a date.** Every day keeps a page: its sky, a star for each thing done, a photo, and what was written.
 7. **Open Projects.** Every project is a boat. The closer it is, the more recently it was worked on.
+8. **Open Gym.** The body wears this week's training as colour. Tap a muscle, or press **Workout** and log a set.
 
 | | |
 |---|---|
@@ -30,7 +31,7 @@ Araw tells you what to do now, from your calendar, inbox, to-dos and projects, a
 
 ## How the hard parts work
 
-It is plain HTML, CSS and JavaScript, with no framework, no packages and no build step.
+It is plain HTML, CSS and JavaScript, with no framework, no packages and no build step. The Gym page is the exception: it began as an app of its own in React and three.js, and moved in whole ([`gym/`](gym/src)). It loads only when it is opened.
 
 - **The sea is one shader** ([`scene.js`](public/js/scene.js)), a small program that runs on the graphics chip. For every pixel it follows a ray until it meets a wave. The boats use the same wave formula ([`waves.js`](public/js/waves.js)), so they rise and tilt with the swell under them. Slow devices draw fewer pixels.
 - **The briefing is rules, not an AI model** ([`briefing.js`](public/js/briefing.js)). That makes it instant and the same every time. It knows that a 6 pm deadline really means "before your 4:30 shift". The tests read it at every minute of the day.
@@ -40,6 +41,7 @@ It is plain HTML, CSS and JavaScript, with no framework, no packages and no buil
 - **The journal never overwrites words** ([`journal.js`](public/js/journal.js)). If two devices write on the same page while one of them is offline, both versions are kept until you choose.
 - **An optional lock that the server can't open** ([`safe.js`](public/js/safe.js)). Pages and photos are encrypted in the browser with a key that only your passphrase opens. Two devices can still change the same locked page, and even one that doesn't have the passphrase keeps both versions.
 - **A photo takes 160 KB at most** ([`photos.js`](public/js/photos.js)). It is made smaller in the browser, which also takes out where it was taken, so years of photos fit in a free database.
+- **Two phones never lose a set** ([`gym.js`](public/js/gym.js)). A workout is put together set by set from what each device changed. The tests add, change and delete sets on two devices in random orders, with lost connections in between.
 - **The key to Google is encrypted** before it is stored ([`vault.js`](server/vault.js)), and the browser only gets passes that last an hour. The server is one Cloudflare Worker with a database, on the free plan.
 
 ## Run it
@@ -58,5 +60,7 @@ npm test
 The wave surface is adapted from [GradientWaves](https://reactbits.dev) by React Bits, copyright (c) 2026 David Haz, under MIT + Commons Clause (in `public/licenses/`).
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+The 3D bodies on the Gym page are made from [MakeHuman](https://www.makehumancommunity.org/), under CC0 1.0. React, three.js and React Three Fiber are under the MIT License (in `public/licenses/`).
 
 Fonts: [Gabarito](https://github.com/naipefoundry/gabarito) and [Figtree](https://github.com/erikdkennedy/figtree), both under the SIL Open Font License (in `public/fonts/`).

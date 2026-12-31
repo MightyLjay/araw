@@ -18,7 +18,7 @@ export function createFinder(act) {
   let telling = 0;
 
   /** A coloured block for an event, a circle for a to-do, and the section's own icon for the rest. */
-  const icon = (name) => (/^(task|event|add|day|did)/.test(name) ? h('i', { class: `sign sign-${name}` }) : document.querySelector(`#sections a[href="#${name}"] svg`).cloneNode(true));
+  const icon = (name) => (/^(task|event|add|day|did)/.test(name) ? h('i', { class: `sign sign-${name}` }) : document.querySelector(`#sections a:is([href="#${name}"], [href="${name}"]) svg`).cloneNode(true));
 
   function mark(next, scroll = true) {
     at = next;

@@ -74,6 +74,6 @@ test('every script the page needs at once is asked for right away, and the rest 
   assert.deepEqual([...atOnce].filter((f) => !asked(f)), [], 'these are needed at once');
   const later = readdirSync(new URL('../public/js/', import.meta.url)).filter((f) => !['main.js', 'first.js'].includes(f) && !atOnce.has(f));
   assert.deepEqual(later.filter(asked), [], 'these can wait');
-  const ever = reach('main.js', /(?:from|import\() ?'\.\/([\w.-]+)'/g);
+  const ever = new Set(['main.js', 'gympage.js'].flatMap((start) => [start, ...reach(start, /(?:from|import\() ?'\.\/([\w.-]+)'/g)])); // each page starts with one
   assert.deepEqual(later.filter((f) => !ever.has(f)), [], 'nothing uses these');
 });

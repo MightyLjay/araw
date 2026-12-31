@@ -1,10 +1,14 @@
 // Lets Araw open without a connection, once it has been opened with one. sw.js does the work.
 
-/** What a page fetches only when you ask for it: the journal, its lock and its copies. */
-export const LATER = ['journal.css', ...['backup', 'copies', 'daypage', 'diary', 'habits', 'journal', 'lock', 'lookback', 'memories', 'photos', 'recall', 'record', 'safe']
+/** What a page fetches only when you ask for it: the journal, its lock and its copies, and what the gym saved. */
+export const LATER = ['journal.css', ...['backup', 'copies', 'daypage', 'diary', 'gym', 'gymsample', 'habits', 'journal', 'lock', 'lookback', 'memories', 'photos', 'recall', 'record', 'safe']
   .map((name) => `js/${name}.js`)];
 
-export async function keepForLater() {
+/** The Gym page, for a device where you have opened it. Its 3D bodies are left out: each is kept once it was on the screen. */
+export const GYM = ['gym', ...['gym.css', 'gym.js', 'heat.js', 'BodyStage.js'].map((name) => `gym-app/${name}`), 'js/gympage.js'];
+
+/** `gym` is whether the Gym page has been opened on this device. */
+export async function keepForLater({ gym = false } = {}) {
   // On your own computer the page is always there, and an old copy would only get in the way.
   if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
   const first = !navigator.serviceWorker.controller; // asked now, because sw.js takes over the page as soon as it starts
@@ -20,6 +24,6 @@ export async function keepForLater() {
     if (navigator.connection?.saveData) return;
     if (document.readyState !== 'complete') await new Promise((done) => addEventListener('load', done, { once: true }));
     await new Promise((done) => setTimeout(done, 1500)); // after the page has what it needs
-    await kept.addAll(LATER.map((name) => new URL(name, location).href));
+    await kept.addAll([...LATER, ...(gym ? GYM : [])].map((name) => new URL(name, location).href));
   } catch { /* the page still works, it just needs a connection to open */ }
 }

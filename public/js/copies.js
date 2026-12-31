@@ -35,7 +35,7 @@ export function saveFile(parts, name, type) {
 }
 
 /**
- * act: book() is your journal as you can read it (safe.js), photos() its photos, state() your to-dos and events, today() the date, city() the one you picked,
+ * act: book() is your journal as you can read it (safe.js), photos() its photos, gym() your gym (gym.js), state() your to-dos and events, today() the date, city() the one you picked,
  * latest() gets what your other devices did and resolves to why that failed, if it did, and
  * take(add, city) puts to-dos and events from a file in place, where add(now) gives them together with yours, and resolves to whether they were saved.
  */
@@ -60,13 +60,14 @@ export function createCopies(act) {
     const old = found.state && act.adopted(found.state);
     const add = (state) => (old ? joined(state, old, finished) : state);
     const [now, next] = [act.state(), add(act.state())];
-    return { book, album, photos, journal, add, tasks: next.tasks.length - now.tasks.length, events: next.events.length - now.events.length };
+    const training = await act.gym();
+    return { book, album, photos, journal, add, training, more: await training.add(found.gym, { dry: true }), tasks: next.tasks.length - now.tasks.length, events: next.events.length - now.events.length };
   }
 
   return {
     async download() {
       status('Getting everything together…');
-      const [book, album, trouble] = await Promise.all([act.book(), act.photos(), act.latest()]);
+      const [book, album, training, trouble] = await Promise.all([act.book(), act.photos(), act.gym(), act.latest()]);
       if (book.shut) return status(SHUT);
       const all = book.all('entry').flatMap(([, page]) => photosOf(page));
       const pages = ['day', 'entry', 'habit'].flatMap((kind) => book.all(kind).map(([id, value]) => [`${kind}/${id}`, kind === 'entry' ? eachPhoto(value, (photo) => ({ id: nameOf(photo), w: photo.w, h: photo.h })) : value]));
@@ -80,9 +81,10 @@ export function createCopies(act) {
         await Promise.all(ids.slice(i, i + TOGETHER).map(async ([id, photo]) => { const bytes = await album.open(photo).catch(() => null); if (bytes) photos.set(id, await written(bytes)); }));
       }
       const missing = ids.length - photos.size;
-      saveFile(asFile({ pages, state: act.state(), city: act.city(), today, about, photos }), `araw-${today}.html`, 'text/html');
+      const gym = { pages: training.pages(), data: training.data };
+      saveFile(asFile({ pages, state: act.state(), city: act.city(), gym, today, about, photos }), `araw-${today}.html`, 'text/html');
       const days = new Set(pages.filter(([key]) => !key.startsWith('habit/')).map(([key]) => key.split('/')[1])).size;
-      status(`Downloaded ${many(days, 'day')}${photos.size ? ` and ${many(photos.size, 'photo')}` : ''} as araw-${today}.html. Open it in any browser to read it.${missing ? ` ${many(missing, 'photo')} couldn't be found, so ${missing === 1 ? "it isn't" : "they aren't"} in the file.` : ''}${book.on ? ' The file is not locked, so keep it where only you can reach it.' : ''}${book.closed ? ` ${many(book.closed, 'page')} ${book.closed === 1 ? 'is' : 'are'} still locked and not in it.` : ''}${trouble ? ` It has what is in this browser. ${trouble}` : ''}`);
+      status(`Downloaded ${list([many(days, 'day'), gym.data.workouts.length && many(gym.data.workouts.length, 'workout'), photos.size && many(photos.size, 'photo')].filter(Boolean))} as araw-${today}.html. Open it in any browser to read it.${missing ? ` ${many(missing, 'photo')} couldn't be found, so ${missing === 1 ? "it isn't" : "they aren't"} in the file.` : ''}${book.on ? ' The file is not locked, so keep it where only you can reach it.' : ''}${book.closed ? ` ${many(book.closed, 'page')} ${book.closed === 1 ? 'is' : 'are'} still locked and not in it.` : ''}${trouble ? ` It has what is in this browser. ${trouble}` : ''}`);
     },
 
     /** Reads a file and says what is in it. Nothing changes yet. */
@@ -95,8 +97,8 @@ export function createCopies(act) {
       try {
         found = await readFile(textOf(file));
       } catch (error) { return status(error instanceof Unreadable ? error.message : "That file couldn't be read. Try choosing it again."); }
-      const { journal, tasks, events, photos } = await plan();
-      const news = [journal.added && many(journal.added, 'day'), photos.length && many(photos.length, 'photo'), tasks && many(tasks, 'to-do'), events && many(events, 'event')].filter(Boolean);
+      const { journal, tasks, events, photos, more } = await plan();
+      const news = [journal.added && many(journal.added, 'day'), more.workouts && many(more.workouts, 'workout'), more.days && many(more.days, 'weigh-in'), more.other && 'gym settings', photos.length && many(photos.length, 'photo'), tasks && many(tasks, 'to-do'), events && many(events, 'event')].filter(Boolean);
       const made = found.made ? ` from ${say(found.today, { month: 'long', day: 'numeric', year: 'numeric' })}` : '';
       if (!journal.pages.length && !news.length) { found = null; return status(`Everything in that file${made} is here already.`); }
       status([
@@ -116,8 +118,9 @@ export function createCopies(act) {
         if (i % 20 === 0) status(`Putting back photo ${i + 1} of ${photos.length}…`);
         safe = await album.put(id, await picture.arrayBuffer()) && safe;
       }
-      const { journal, add } = await plan(); // and while the photos were put back
+      const { journal, add, training } = await plan(); // and while the photos were put back
       safe = await book.putAll(journal.pages) && safe;
+      safe = (await training.add(found.gym)).saved && safe;
       await book.relock();
       const saved = await act.take(add, found.city);
       found = null;

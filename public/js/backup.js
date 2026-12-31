@@ -1,6 +1,7 @@
 // Everything Araw keeps for you, as one file. The file is a page of its own: any browser can open it to
 // read your days, without Araw. The same file holds everything as data, so Araw can put it all back.
 import { say } from './dates.js';
+import { byDay, isSound, lineOf, setsLine } from './gym.js';
 import { merged, same } from './journal.js';
 import { wholeSky } from './sky.js';
 import { clock, DAY_START } from './time.js';
@@ -19,35 +20,37 @@ article{margin-top:34px;break-inside:avoid-page}.sky{height:10px;border-radius:5
 img{display:block;max-width:100%;max-height:560px;border-radius:10px;margin:12px 0}blockquote{margin:10px 0;padding-left:14px;border-left:3px solid #ffc93c;white-space:pre-wrap}`;
 
 /** A day as parts of the page. The photos are parts of their own, as they are big. */
-function dayAsPage(date, { entry = {}, record = {}, photos, about }) {
+function dayAsPage(date, { entry = {}, record = {}, photos, about, training }) {
   const { done = {}, events = [], weather } = record;
   const list = [
     ...events.map((e) => [e.allDay ? -1 : e.start, `${e.allDay ? 'All day' : `${clock(e.start)} to ${clock(e.end)}`}, ${e.title}${e.place ? `, ${e.place}` : ''}`]),
     ...Object.values(done).map((d) => [d.at ?? 1440, `${d.at == null ? 'Done' : `${clock(d.at)}, done`}: ${d.title}`]),
   ].sort((a, b) => a[0] - b[0]);
   const sky = weather && [`High of ${weather.high}°`, ...(weather.rains ?? []).map((r) => `rain from ${clock(r.start)} to ${clock(r.end)}`)].join(', ');
+  const gym = training ? [`Gym: ${lineOf(training)}`, ...training.workouts.map(setsLine)] : [];
   const image = (photo) => (photos.has(photo?.id) ? [`<img data-photo="${photo.id}" alt="Your photo of this day" src="`, photos.get(photo.id), '">'] : []);
   return [`<article id="day-${date}"><div class="sky" style="background:${wholeSky({ sunrise: 360, sunset: 1080, rains: [], ...weather }, DAY_START, '90deg')}"></div><h3>${say(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</h3>
-${[sky, ...about].filter(Boolean).map((line) => `<p class="note">${safe(line)}</p>`).join('')}`, ...image(entry.photo), `${entry.locked ? '<p class="note">This page is locked. Araw can open it with your passphrase.</p>' : ''}
+${[sky, ...about, ...gym].filter(Boolean).map((line) => `<p class="note">${safe(line)}</p>`).join('')}`, ...image(entry.photo), `${entry.locked ? '<p class="note">This page is locked. Araw can open it with your passphrase.</p>' : ''}
 ${entry.text ? `<p class="words">${safe(entry.text)}</p>` : ''}`, ...(entry.also ?? []).flatMap((x) => (x.photo ? image(x.photo) : [`<p class="note">Another version:</p><blockquote>${safe(x.text)}</blockquote>`])), `${list.length ? `<ul>${list.map(([, text]) => `<li>${safe(text)}</li>`).join('')}</ul>` : ''}</article>\n`];
 }
 
 /**
  * The file, in parts to put one after the other. `pages` are the journal's [key, value], `state` is your
  * to-dos and events as they are saved, `photos` is a Map of a photo's id to the picture (as a data: address), and
- * about(entry) can say more about a page, such as its mood.
+ * about(entry) can say more about a page, such as its mood. `gym` is the whole gym as { pages, data }, see gym.js.
  */
-export function asFile({ pages, state, city, photos = new Map(), made = Date.now(), today, name = 'Your days', about = () => [] }) {
+export function asFile({ pages, state, city, gym, photos = new Map(), made = Date.now(), today, name = 'Your days', about = () => [] }) {
   const of = Object.fromEntries(pages);
-  const dates = [...new Set(pages.filter(([key]) => /^(day|entry)\//.test(key)).map(([key]) => key.split('/')[1]))].sort();
-  const data = JSON.stringify({ format: FORMAT, version: VERSION, made, today, city, state, pages }).replace(/</g, '\\u003c');
+  const training = gym ? byDay(gym.data) : new Map();
+  const dates = [...new Set([...pages.filter(([key]) => /^(day|entry)\//.test(key)).map(([key]) => key.split('/')[1]), ...training.keys()])].sort();
+  const data = JSON.stringify({ format: FORMAT, version: VERSION, made, today, city, state, pages, gym: gym?.pages }).replace(/</g, '\\u003c');
   const parts = [`<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${safe(name)}, from Araw</title><style>${STYLE}</style></head><body>
 <h1>${safe(name)}</h1><p>Everything Araw kept until ${say(today, { month: 'long', day: 'numeric', year: 'numeric' })}. ${dates.length} ${dates.length === 1 ? 'day' : 'days'}, oldest first.</p>
 <p class="note">To put it all back into Araw, open your own day there, press My day, then Restore from a file, and choose this file. Anyone who has this file can read it, so keep it somewhere safe.</p>\n`];
   let month = '';
   for (const date of dates) {
     if (date.slice(0, 7) !== month) { month = date.slice(0, 7); parts.push(`<h2>${say(date, { month: 'long', year: 'numeric' })}</h2>\n`); }
-    parts.push(...dayAsPage(date, { entry: of[`entry/${date}`], record: of[`day/${date}`], photos, about: about(of[`entry/${date}`] ?? {}, date) }));
+    parts.push(...dayAsPage(date, { entry: of[`entry/${date}`], record: of[`day/${date}`], photos, about: about(of[`entry/${date}`] ?? {}, date), training: training.get(date) }));
   }
   const open = (state?.tasks ?? []).filter((t) => !state.done?.[t.id]);
   if (open.length) parts.push(`<h2>Still to do</h2>\n<ul>${open.map((t) => `<li>${safe(t.title)}</li>`).join('')}</ul>\n`);
@@ -119,7 +122,7 @@ function sound(key, page) {
   return Object.keys(right).length ? right : undefined;
 }
 
-/** What a file holds: { made, today, city, state, pages, photos }. Takes its text in parts. Throws Unreadable with words to show. */
+/** What a file holds: { made, today, city, state, pages, gym, photos }. Takes its text in parts. Throws Unreadable with words to show. */
 export async function readFile(chunks) {
   const { start, photos, found } = await apart(chunks);
   if (!found) throw new Unreadable(/araw/i.test(start) ? "That file isn't complete. Its end is missing." : "That isn't a file from Araw. It ends in .html and its name starts with “araw”.");
@@ -129,7 +132,7 @@ export async function readFile(chunks) {
   if (data.version > VERSION) throw new Unreadable('That file was made by a newer Araw. Reload this page, then try again.');
   const pages = data.pages.filter((page) => Array.isArray(page) && KEY.test(page[0]) && isMap(page[1])).map(([key, page]) => [key, sound(key, page)]).filter(([, page]) => page);
   const today = isDate(data.today) ? data.today : undefined;
-  return { made: today ? Number(data.made) || 0 : 0, today, city: has({ name: isText, lat: isMinute, lon: isMinute })(data.city) ? data.city : undefined, state: isMap(data.state) ? data.state : null, pages, photos };
+  return { made: today ? Number(data.made) || 0 : 0, today, city: has({ name: isText, lat: isMinute, lon: isMinute })(data.city) ? data.city : undefined, state: isMap(data.state) ? data.state : null, pages, gym: Array.isArray(data.gym) ? data.gym.filter(isSound) : [], photos };
 }
 
 /**

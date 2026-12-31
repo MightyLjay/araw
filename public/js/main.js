@@ -67,6 +67,7 @@ const account = createAccount({
   },
   async journal() { const { book, safe } = await openDiary('mine'); dayPage?.save(); await safe.kept(); return book; },
   photos: async () => (await openDiary('mine')).photos,
+  gym: async () => (await openGym('mine')).store,
 });
 google.useServer({
   on: () => account.state !== 'none',
@@ -107,6 +108,8 @@ const all = () => (everything ??= applied(source.calendar, saved));
 const stale = () => { everything = null; version++; diary?.remember(); };
 
 let diary = null; // the journal of the open mode, once it is here
+const gyms = {}; // what the Gym page saved, of each mode
+let gym = null; // and of the open one, once it is here
 let dayPage = null; // and its page of one day
 let backPage = null; // and the one that looks back
 const diaries = {};
@@ -247,7 +250,7 @@ function openDiary(of = mode) {
     forPage: {
       today: todayKey, now: () => now, record: (day) => diary.record(day), entry: (day) => diary.entry(day), write: (...page) => diary.write(...page),
       light: (day, weather) => ({ ...CLEAR, ...light(day), rains: [], ...source.days[day], ...weather }),
-      go: (by) => openDay(by ? shift(shownDay, by) : todayKey(), true),
+      go: (by) => openDay(by ? shift(shownDay, by) : todayKey(), true), gym: gymLine,
       where: () => (mode !== 'mine' || account.state !== 'in' ? 'Saved in this browser.' : account.waiting ? 'Saved.' : 'Saved online.'),
       before: (day) => diary.before(day), open: (day) => openDay(day),
       habits: () => diary.habits(), putHabit: (id, habit) => diary.putHabit(id, habit), habitUsed: (id) => diary.habitUsed(id),
@@ -255,9 +258,10 @@ function openDiary(of = mode) {
     },
     forBack: {
       today: todayKey, now: () => now, first: () => FIRST, record: (day) => diary.record(day), entry: (day) => diary.entry(day), habits: () => diary.habits(), photos: () => diary.photos, safe: () => diary.safe, forgot: forgotten,
-      open: (day) => openDay(day), go: (span, day) => openBack(span, day, true),
+      open: (day) => openDay(day), go: (span, day) => openBack(span, day, true), trained: (day) => gymDay(day)?.workouts.length ?? 0,
     },
   })).catch((error) => { delete diaries[of]; throw error; });
+  openGym(of).catch(noGym);
   return diaries[of].then((opened) => {
     if (mode !== of || diary === opened) return opened;
     diary = opened;
@@ -269,6 +273,40 @@ function openDiary(of = mode) {
     return opened;
   });
 }
+
+/* ---------- what the Gym page saved ---------- */
+
+/** Gets it for the pages of the days, for the search and for one line on Today. The Gym page itself is gympage.js. */
+function openGym(of = mode) {
+  gyms[of] ??= import('./gym.js').then(async (tools) => {
+    const opened = { ...tools, days: null };
+    opened.store = await tools.gymOf(of, { tuesday, hear() { opened.days = null; if (gym === opened) render(); }, wrote() { if (of === 'mine') account.wrote(); } });
+    return opened;
+  }).catch((error) => { delete gyms[of]; throw error; });
+  return gyms[of].then((opened) => { if (mode === of && gym !== opened) { gym = opened; render(); } return opened; });
+}
+const noGym = (error) => console.warn(`The gym didn't open: ${error.message}`);
+/** Your own day needs both from the start. The sample's journal waits until you look for it, and its gym until the rest is there. */
+function openBooks() {
+  if (mode === 'mine' || view === 'calendar') openDiary().catch(noDiary);
+  else setTimeout(() => { if (mode === 'sample') openGym().catch(noGym); }, 1200);
+}
+const gymDay = (day) => (gym ? (gym.days ??= gym.byDay(gym.store.data)).get(day) : undefined);
+/** A day at the gym as { line, to }, or null if there was nothing. */
+function gymLine(day) {
+  const found = gymDay(day);
+  return found ? { line: gym.lineOf(found), to: found.workouts.length ? `gym#history/${found.workouts.at(-1).id}` : 'gym' } : null;
+}
+/** The one line about it on Today: what you did today, or else your last workout. */
+function drawGymLine() {
+  const last = gym?.store.data.workouts.at(-1);
+  const today = gymDay(todayKey());
+  const line = !last || today?.workouts.length ? gymLine(todayKey())
+    : { line: `Last workout: ${last.name}, ${nearName(keyOf(new Date(last.start)), todayKey())}. ${gym.lineOf({ weightKg: today?.weightKg })}`.trim(), to: 'gym#log' };
+  $('today-gym').hidden = !line;
+  if (line) { $('today-gym').lastElementChild.textContent = line.line; $('today-gym').href = line.to; }
+}
+
 /** The lock on your journal, in the settings. */
 let lockSettings = null;
 async function drawLock() {
@@ -593,7 +631,7 @@ function render() {
   drawNotice();
   calendar.draw({ blind: day.blind, mode, today: todayKey(), now, version, events: all(), slots: planned(day.tasks, saved.plan), done: saved.done, light, written: (d) => Boolean(diary?.written(d)) });
   if ($('add-text').value) drawReading();
-  if (view === 'day' || view === 'back') drawPage(); else drawWriteToday();
+  if (view === 'day' || view === 'back') drawPage(); else { drawWriteToday(); drawGymLine(); }
 }
 
 const firstWords = (text) => (text?.length > 90 ? `${text.slice(0, 90).replace(/\s+\S*$/, '')}…` : text)?.replace(/\s+/g, ' ');
@@ -1250,6 +1288,7 @@ function travel(t) { if (view !== 'today') open('today'); scrollTo(0, 0); setNow
 const toList = () => { if (!$('todo').offsetParent) open('today'); };
 
 const SECTION_ICONS = { today: 'today', calendar: 'calendar', inbox: 'inbox', projects: 'projects' };
+const visitGym = (to) => { location.href = to; };
 /** What the search window can do, besides finding things. */
 function deeds() {
   const own = mode === 'mine';
@@ -1263,6 +1302,8 @@ function deeds() {
     { title: 'Write about today', detail: 'Opens the page of today', icon: 'calendar', words: 'journal diary entry note day', run: writeToday },
     { title: 'New event', icon: 'calendar', words: 'add create calendar', run: () => $('new-event').click() },
     ...Object.keys(VIEWS).filter((name) => name !== view).map((name) => ({ title: VIEWS[name], detail: 'Go to this section', icon: SECTION_ICONS[name], words: 'go open section', run: () => open(name) })),
+    { title: 'Gym', detail: 'Go to this section', icon: 'gym', words: 'go open section workout body weight', run: () => visitGym('gym') },
+    { title: 'Log a workout', detail: 'Opens the gym', icon: 'gym', words: 'exercise sets train start lift', run: () => visitGym('gym#log') },
     { title: isOver(today()) ? 'Look back at today' : 'Today so far', detail: 'What you did, and what is left over', icon: 'today', words: 'evening review done end day stars', run: () => evening.open() },
     { title: 'Look back at this week', detail: 'How it was, what you wrote and what you finished', icon: 'calendar', words: 'review mood habits journal', run: () => openBack('week', todayKey()) },
     { title: 'Look back at this month', detail: 'How it was, what you wrote and what you finished', icon: 'calendar', words: 'review mood habits journal', run: () => openBack('month', todayKey()) },
@@ -1272,7 +1313,7 @@ function deeds() {
     { title: own ? 'Back to the sample' : 'Open my day', detail: own ? undefined : "Today's date, live weather and your own tasks", icon: 'today', words: 'own mine switch', run: () => $('switch').click() },
     !own && { title: 'Start the sample over', icon: 'today', words: 'reset clear', run: () => $('reset').click() },
     own && { title: 'Settings', detail: 'City, Google and what is saved online', icon: 'today', words: 'weather sign in out account', run: () => $('open-about').click() },
-    own && { title: 'Download everything', detail: 'Your days, to-dos and events as one file', icon: 'today', words: 'backup export save copy restore import', run: () => { $('open-about').click(); $('copy-save').click(); $('copy-save').focus(); } },
+    own && { title: 'Download everything', detail: 'Your days, workouts, to-dos and events as one file', icon: 'today', words: 'backup export save copy restore import', run: () => { $('open-about').click(); $('copy-save').click(); $('copy-save').focus(); } },
     { title: 'How Araw works', icon: 'today', words: 'about code github help', run: () => { location.href = 'about'; } },
   ].filter(Boolean);
 }
@@ -1288,7 +1329,7 @@ createFinder({
       task: (id) => { toList(); goTo('task', id); },
       email: (id, tab) => goTo('email', id, null, tab),
       project: (id) => { open('projects'); projects.pick(id); $('project').scrollIntoView({ block: 'nearest' }); $('project').focus({ preventScroll: true }); },
-    }), ...deeds()];
+    }), ...(gym?.gymThings(gym.store.data, todayKey()) ?? []).map(({ to, ...thing }) => ({ ...thing, icon: 'gym', run: () => visitGym(to) })), ...deeds()];
   },
   first: () => deeds().slice(0, 8),
   typed(query) {
@@ -1304,7 +1345,7 @@ createFinder({
     };
   },
   /** The sample's journal is only fetched once someone looks for something. */
-  more: () => (diary ? null : openDiary().catch(noDiary)),
+  more: () => (diary && gym ? null : Promise.all([openDiary().catch(noDiary), openGym().catch(noGym)])),
   note: (query) => (query && (diary?.safe.shut || diary?.safe.closed) ? 'What you wrote is locked, so it is not searched. Open your journal first.' : query && (diary?.search(query).all ?? 0) > 30 ? `Only the newest 30 of ${diary.search(query).all} days are shown. Add another word to find the right one.` : !usesGoogle() || mine.status === 'on' ? null : mine.status === 'loading' ? 'Still reading your calendar and inbox.' : 'Your calendar and inbox are not here to search until you connect Google.'),
 });
 
@@ -1511,6 +1552,7 @@ function drawSections(day) {
   const counts = { inbox: [waiting(day.emails, day.answered, day.now).length, 'to answer'], projects: [projects.waiting, 'waiting for you'] };
   for (const link of $('sections').children) {
     const name = link.hash.slice(1);
+    if (!name) continue; // the gym is a page of its own
     if (name === view) link.setAttribute('aria-current', 'page'); else if (!(view in VIEWS) && name === 'calendar') link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current');
     const [count, what] = counts[name] ?? [0];
     const badge = link.lastElementChild;
@@ -1567,6 +1609,7 @@ async function show(next) {
   renaming = null;
   dayPage?.close();
   diary = null;
+  gym = null;
   mode = next;
   if (!(view in VIEWS)) { shownDay = todayKey(); history.replaceState(null, '', addressOf(shownSpan, shownDay)); }
   store.setSetting('mode', mode);
@@ -1585,7 +1628,7 @@ async function show(next) {
   paintSky(now);
   holdHeight();
   if (mode === 'mine') { mine.refresh(); projects.refresh(); }
-  if (mode === 'mine' || view === 'calendar') openDiary().catch(noDiary);
+  openBooks();
 }
 
 const LONG_AWAY = 10 * 60000; // then your journal locks itself
@@ -1631,9 +1674,9 @@ focus.back();
 if (!focus.on) sunrise();
 document.querySelector('.first-details').remove();
 document.body.dataset.ready = ''; // everything has its place now, so nothing jumps
-keepForLater();
+keepForLater({ gym: Boolean(store.setting('gym')) });
 if (mode === 'mine') { mine.refresh(); projects.refresh(); }
-if (mode === 'mine' || view === 'calendar') openDiary().catch(noDiary);
+openBooks();
 if (!(view in VIEWS)) holdDay();
 if (cameBack) {
   account.check().then(() => toast(cameBack === 'done' && account.state === 'in' ? "You're signed in, and your day is saved online" : {
@@ -1650,7 +1693,7 @@ $('write-today').addEventListener('click', () => writeToday());
 addEventListener('pagehide', () => dayPage?.save());
 // Encrypting takes a moment, and a page that is closing doesn't get one. So if your last words are still on their way, the browser asks.
 addEventListener('beforeunload', (e) => { if (!diary?.safe.on) return; dayPage?.save(); if (diary.safe.busy) e.preventDefault(); });
-$('sections').addEventListener('click', (e) => { const link = e.target.closest('a'); if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); open(link.hash.slice(1)); });
+$('sections').addEventListener('click', (e) => { const link = e.target.closest('a'); if (!link?.hash || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); open(link.hash.slice(1)); });
 $('play').addEventListener('click', play);
 $('plan-day').addEventListener('click', planOrClear);
 $('save-plan').addEventListener('click', savePlan);
@@ -1685,7 +1728,7 @@ const withCopies = async (run) => {
   stay(1);
   try {
     copies ??= (await import('./copies.js')).createCopies({
-      book: async () => (await openDiary('mine')).safe, photos: async () => (await openDiary('mine')).photos, state: () => saved, adopted: (state) => store.adopted(state, date), today: () => date,
+      gym: async () => (await openGym('mine')).store, book: async () => (await openDiary('mine')).safe, photos: async () => (await openDiary('mine')).photos, state: () => saved, adopted: (state) => store.adopted(state, date), today: () => date,
       city() { const { name, lat, lon } = store.setting('city') ?? {}; return name && { name, lat, lon }; },
       latest: async () => { if (account.state !== 'in') return ''; await account.sync(); return account.trouble; },
       take(add, city) {
@@ -1756,6 +1799,7 @@ $('reset').addEventListener('click', () => {
   setNow(sample.opensAt);
   holdHeight();
   openDiary('sample').then((opened) => opened.startOver()).catch(noDiary);
+  openGym('sample').then((opened) => opened.store.clear()).catch(noGym);
   toast('Started the sample over');
 });
 const fit = () => { measure(); if (view === 'projects') render(); paintSky(now); holdHeight(); };
