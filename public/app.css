@@ -342,8 +342,20 @@ a.solid { display: inline-flex; align-items: center; text-decoration: none; }
 .email-head:hover .subject { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .by { white-space: nowrap; } .late { color: var(--late); font-weight: 600; }
 .email-body { padding: 2px 0 18px; } .email-body p { margin-bottom: 10px; max-width: 52ch; }
-.email-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.email-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .email-actions > .text:first-child { margin-left: -6px; }
 .empty { padding: 14px 0; color: var(--muted); }
+/* With room for it, the chosen email is a letter beside the list. */
+@media (min-width: 1100px) {
+  body[data-view='inbox'] .side { grid-template-columns: minmax(0, 1fr); }
+  .inbox { display: grid; grid-template-columns: minmax(340px, 470px) minmax(0, 720px); grid-template-rows: repeat(4, auto) 1fr; column-gap: clamp(28px, 4vw, 64px); align-items: start; }
+  .inbox > * { grid-column: 1 / -1; } #inbox-briefing { grid-row: 2; } #inbox-tabs { grid-row: 3; } #emails { grid-area: 4 / 1; margin-top: 10px; } .inbox .drag-hint { grid-area: 5 / 1; }
+  .inbox .email { border: 0; } .inbox .email-head { padding: 10px 12px; border-radius: 10px; }
+  .email-head:hover { background: color-mix(in srgb, var(--line) 55%, transparent); } .email-head[aria-current='true'] { background: var(--line); } .email-head[aria-current='true'] .subject { color: var(--ink); }
+  #reader { grid-column: 2; grid-row: 4 / span 2; margin-top: 14px; padding: 28px 32px; border: 1px solid var(--line); border-radius: 14px; background: var(--field); }
+}
+#reader[hidden] { display: none; }
+#reader h3 { font: 600 1.625rem/1.2 var(--display); overflow-wrap: anywhere; } #reader > .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin-top: 6px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.letter { margin: 18px 0 22px; line-height: 1.6; } .letter p { max-width: 60ch; overflow-wrap: anywhere; } .letter p + p { margin-top: 12px; }
 .empty button { margin-top: 12px; }
 a.text { display: inline-flex; align-items: center; }
 .credit { padding: 0 var(--pad) 40px; color: var(--muted); font-size: .9688rem; }

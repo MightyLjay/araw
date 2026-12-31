@@ -111,23 +111,34 @@ export const forecast = (tuesday) => Object.fromEntries(Object.keys(wet).map((n)
 // The other inbox tabs. sent is minutes from the start of the sample day.
 export const mail = {
   primary: [
-    { id: 'p1', from: 'Bea', subject: 'Slides for Thursday, first half', sent: at(6, 20) },
-    { id: 'p2', from: 'Ate Rina', subject: "Photos from Lola's birthday", sent: at(-5, 10), seen: true },
-    { id: 'p3', from: 'Prof. Abad', subject: 'Room change for Statistics', sent: at(-9), seen: true },
+    { id: 'p1', from: 'Bea', subject: 'Slides for Thursday, first half', sent: at(6, 20),
+      body: ['Slides 1 to 6 are done. Yours start at 7, right after the map.', 'Tell me at lunch if you want to swap the order.'] },
+    { id: 'p2', from: 'Ate Rina', subject: "Photos from Lola's birthday", sent: at(-5, 10), seen: true,
+      body: ['Lola keeps asking for these, so here they are. The one with the cake is her favorite.', "Call home tonight. She'll be there."] },
+    { id: 'p3', from: 'Prof. Abad', subject: 'No room change for Statistics', sent: at(-9), seen: true,
+      body: ['Statistics stays in Room 205 this week. The midterm next week is in Room 205 too.', 'Please ignore the notice by the elevator.'] },
   ],
   updates: [
-    { id: 'u1', from: 'University Library', subject: 'Two books are due on Friday', sent: at(7) },
-    { id: 'u2', from: 'Internet provider', subject: 'Your bill is ready', sent: at(5, 30) },
-    { id: 'u3', from: 'Kanto Coffee', subject: 'Schedule for next week', sent: at(-6), seen: true },
-    { id: 'u4', from: 'Student Portal', subject: 'Grades for Lab 4 are posted', sent: at(-10), seen: true },
+    { id: 'u1', from: 'University Library', subject: 'Two books are due on Friday', sent: at(7),
+      body: ['Introduction to Algorithms and Maps That Matter are due on Friday. You can renew each of them once, online.'] },
+    { id: 'u2', from: 'Internet provider', subject: 'Your bill is ready', sent: at(5, 30),
+      body: ["This month's bill is ₱1,299, due tonight at 11:59 pm."] },
+    { id: 'u3', from: 'Kanto Coffee', subject: 'Schedule for next week', sent: at(-6), seen: true,
+      body: ["You're on Tuesday and Thursday, 4:30 to 8:00 pm, closing with Jun.", 'Tell us by Friday if you need to swap.'] },
+    { id: 'u4', from: 'Student Portal', subject: 'Grades for Lab 4 are posted', sent: at(-10), seen: true,
+      body: ['Lab 4: 47 out of 50. Lab 5 is due tonight at 11:59 pm.'] },
   ],
   promotions: [
-    { id: 'm1', from: 'Bookstore', subject: '20% off notebooks this week', sent: at(6) },
-    { id: 'm2', from: 'Print shop', subject: 'Thesis binding, ready in a day', sent: at(-8), seen: true },
+    { id: 'm1', from: 'Bookstore', subject: '20% off notebooks this week', sent: at(6),
+      body: ['Dotted, lined and plain. Until Saturday, at every branch.'] },
+    { id: 'm2', from: 'Print shop', subject: 'Thesis binding, ready in a day', sent: at(-8), seen: true,
+      body: ['Hardbound in one day, softbound while you wait. Bring your file on a USB stick or send us a link.'] },
   ],
   social: [
-    { id: 's1', from: 'Block 3B', subject: 'Jun shared an album with the group', sent: at(-3) },
-    { id: 's2', from: 'Film Club', subject: 'New post: what should we watch Friday?', sent: at(-7), seen: true },
+    { id: 's1', from: 'Block 3B', subject: 'Jun shared an album with the group', sent: at(-3),
+      body: ['“Study group at the library.” 14 photos.'] },
+    { id: 's2', from: 'Film Club', subject: 'New post: what should we watch Friday?', sent: at(-7), seen: true,
+      body: ["Three choices so far, and voting closes Thursday night. Film night starts at 7:00 pm at Bea's place."] },
   ],
 };
 

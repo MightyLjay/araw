@@ -71,3 +71,7 @@ test('a time on its own moves the sun, and anything else does not', () => {
   for (const typed of ['', '6', '7 things', '13pm', '25:00', '3am', '12am', '11:30pm', 'dinner 6pm', '6:75', '0pm']) assert.equal(timeIn(typed), null, typed);
   for (let h = 0; h < 24; h++) { const t = timeIn(`${h}:00`); assert.ok(t == null || (t >= DAY_START && t <= DAY_END), String(h)); }
 });
+
+test('every sample email has words in it, for the letter beside the list', () => {
+  for (const m of [...sample.emails, ...Object.values(sample.mail).flat()]) assert.ok(m.body?.length && m.body.every((line) => line.length > 10), m.id);
+});

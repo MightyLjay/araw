@@ -84,6 +84,7 @@ const VIEWS = { today: 'Today', calendar: 'Calendar', inbox: 'Inbox', projects: 
 const viewIn = (hash) => (hash.slice(1) in VIEWS ? hash.slice(1) : null);
 let view = viewIn(location.hash) ?? 'today'; // one section at a time, so the page stays calm
 const openEmails = new Set();
+let atHand = null; // the email beside the list, on a wide screen
 let renaming = null; // the to-do being edited, and what has been typed so far: { id, text }
 
 /* ---------- small helpers ---------- */
@@ -410,7 +411,7 @@ function goTo(ref, id, from, tab = 'answer') {
   if (ref === 'google') return mine.connect();
   if (ref === 'evening') return evening.open();
   if (ref === 'event') return showEvent(id, from);
-  if (ref === 'email') { inboxTab = tab; openEmails.add(id); open('inbox'); }
+  if (ref === 'email') { inboxTab = tab; openEmails.add(id); atHand = id; open('inbox'); }
   const row = document.querySelector(`[data-row="${ref}-${CSS.escape(id)}"]`);
   if (!row) return;
   row.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
@@ -864,46 +865,78 @@ function drawTab({ emails, answered, now: t }) {
     return keyOf(sent) === date ? clock(sent.getHours() * 60 + sent.getMinutes()) : say(keyOf(sent), { month: 'short', day: 'numeric' });
   };
   const onList = (m) => saved.tasks.some((task) => task.email === m.id);
-  fill($('emails'), [mode, name, state, problem, next, own && [mine.status, mine.problem, mine.canReadMail], items.map((m) => [m.id, m.seen, openEmails.has(m.id), onList(m)])], () => {
+  const closed = own && (!['on', 'failed'].includes(mine.status) || !mine.canReadMail);
+  const lines = closed ? [] : items.map((m) => {
+    const item = { ...m, task: m.task ?? m.subject, minutes: m.minutes ?? 10 };
+    return { m: item, unread: !m.seen, when: () => h('span', { class: 'by' }, when(m)), mark: [when(m), onList(m)], actions: () => [
+      m.link && h('a', { class: 'text', href: m.link, target: '_blank', rel: 'noopener', 'data-key': `open-${m.id}` }, 'Read in Gmail'),
+      listButton(item, onList(m)),
+    ] };
+  });
+  drawLines([mode, name, state, problem, next, own && [mine.status, mine.problem, mine.canReadMail]], lines, (rows) => {
     if (own && !['on', 'failed'].includes(mine.status)) return [connectRow()];
     if (own && !mine.canReadMail) return [allowRow()];
     if (!items.length) return [h('li', { class: 'empty' }, h('p', {}, { new: 'Reading…', loading: 'Reading…', failed: problem }[state] ?? 'Nothing here.'), state === 'failed' && h('button', { type: 'button', class: 'outline', 'data-key': 'again', onclick: () => mine.openTab(name) }, 'Try again'))];
-    return [...items.map((m) => {
-      const item = { ...m, task: m.task ?? m.subject, minutes: m.minutes ?? 10 };
-      return emailRow(item, h('span', { class: 'by' }, when(m)), [
-        m.link && h('a', { class: 'text', href: m.link, target: '_blank', rel: 'noopener', 'data-key': `open-${m.id}` }, 'Read in Gmail'),
-        onList(m) ? h('span', { class: 'meta' }, 'On your to-do list') : h('button', { type: 'button', class: 'text', 'data-key': `make-${m.id}`, onclick: () => makeTask(item) }, 'Make it a task'),
-      ], !m.seen);
-    }), next && h('li', { class: 'empty' }, h('button', { type: 'button', class: 'outline', 'data-key': 'older', disabled: state === 'loading', onclick: () => mine.openTab(name, true) }, state === 'loading' ? 'Reading…' : 'Show older'))];
+    return [...rows, next && h('li', { class: 'empty' }, h('button', { type: 'button', class: 'outline', 'data-key': 'older', disabled: state === 'loading', onclick: () => mine.openTab(name, true) }, state === 'loading' ? 'Reading…' : 'Show older'))];
   });
 }
 
+const listButton = (m, added) => (added ? h('span', { class: 'meta' }, 'On your to-do list') : h('button', { type: 'button', class: 'text', 'data-key': `make-${m.id}`, onclick: () => makeTask(m) }, 'Make it a task'));
+const bodyOf = (m) => (m.body ?? []).map((p) => h('p', {}, p));
+
+const roomy = matchMedia('(min-width: 1100px)');
+roomy.addEventListener('change', () => render());
+
+/**
+ * Draws a tab's emails. On a wide screen the chosen one is beside the list, or else it opens in place.
+ * Each line is { m, unread, when(), actions(), mark }, where mark is whatever else a redraw depends on.
+ */
+function drawLines(signature, lines, around) {
+  const chosen = roomy.matches ? lines.find((l) => l.m.id === atHand) ?? lines[0] : null;
+  const reader = $('reader');
+  const held = reader.contains(document.activeElement);
+  fill($('emails'), [...signature, roomy.matches, chosen?.m.id, lines.map((l) => [l.m.id, l.unread, l.mark, openEmails.has(l.m.id)])], () => around(lines.map((l) => emailRow(l, chosen))));
+  fill(reader, [mode, chosen && [chosen.m.id, chosen.mark]], () => (chosen ? [
+    h('h3', { id: 'reader-title' }, chosen.m.subject),
+    h('p', { class: 'meta' }, h('span', {}, `From ${chosen.m.from}`), chosen.when()),
+    h('div', { class: 'letter' }, chosen.m.body?.length ? bodyOf(chosen.m) : h('p', {}, 'Araw only asks Gmail who wrote, the subject and the time. Read the rest there.')),
+    h('div', { class: 'email-actions' }, chosen.actions()),
+  ] : []));
+  reader.hidden = !chosen;
+  if (held && !chosen) $('inbox-tabs').querySelector('button').focus({ preventScroll: true }); // the last one was answered
+}
+
 /** One email: a line that opens, and can be dragged onto the calendar. */
-function emailRow(m, when, actions, unread = false) {
-  const open = openEmails.has(m.id);
+function emailRow({ m, unread, when, actions }, chosen) {
+  const open = !chosen && openEmails.has(m.id);
   return h('li', { class: unread ? 'email unread' : 'email', 'data-row': `email-${m.id}` },
     h('button', {
-      type: 'button', class: 'email-head', 'aria-expanded': String(open), 'aria-controls': `email-${m.id}`, 'data-key': `email-${m.id}`,
+      type: 'button', class: 'email-head', 'data-key': `email-${m.id}`,
+      ...(chosen ? { 'aria-current': m.id === chosen.m.id ? 'true' : 'false', 'aria-controls': 'reader' } : { 'aria-expanded': String(open), 'aria-controls': `email-${m.id}` }),
       onpointerdown: (e) => calendar.carry({ title: m.task, minutes: m.minutes, kind: 'focus', email: m }, e),
-      onclick: () => { if (open) openEmails.delete(m.id); else openEmails.add(m.id); render(); },
-    }, h('strong', {}, m.from, unread && h('span', { class: 'sr' }, ', unread')), when, h('span', { class: 'subject' }, m.subject)),
-    h('div', { id: `email-${m.id}`, class: 'email-body', hidden: !open }, ...(m.body ?? []).map((p) => h('p', {}, p)), h('div', { class: 'email-actions' }, actions)));
+      onclick: () => { atHand = m.id; if (open) openEmails.delete(m.id); else openEmails.add(m.id); render(); },
+    }, h('strong', {}, m.from, unread && h('span', { class: 'sr' }, ', unread')), when(), h('span', { class: 'subject' }, m.subject)),
+    !chosen && h('div', { id: `email-${m.id}`, class: 'email-body', hidden: !open }, bodyOf(m), h('div', { class: 'email-actions' }, actions())));
 }
 
 function drawEmails({ emails, answered, now: t }) {
   const list = waiting(emails, answered, t).sort((a, b) => (a.due ?? 9999) - (b.due ?? 9999));
   const onList = (m) => saved.tasks.some((task) => task.email === m.id);
-  fill($('emails'), [mode, 'answer', mode === 'mine' && [mine.status, mine.problem, mine.canReadMail], ...list.map((m) => [m.id, openEmails.has(m.id), onList(m), dueText(m)])], () => {
+  const closed = mode === 'mine' && ((mine.status !== 'on' && !list.length) || !mine.canReadMail);
+  const lines = closed ? [] : list.map((m) => ({
+    m,
+    mark: [onList(m), dueText(m), m.due <= t],
+    when: () => h('span', { class: m.due != null && m.due <= t ? 'by late' : 'by' }, m.due != null ? `${m.due <= t ? 'was due' : 'by'} ${clock(m.due)}` : m.dueDay ? `by ${m.dueDay}` : m.since ? `since ${m.since}` : `since ${clock(m.arrived)}`),
+    actions: () => [
+      h('button', { type: 'button', class: 'outline', 'data-key': `answer-${m.id}`, onclick: () => answer(m) }, 'Mark as answered'),
+      m.link && h('a', { class: 'text', href: m.link, target: '_blank', rel: 'noopener', 'data-key': `open-${m.id}` }, 'Open in Gmail'),
+      listButton(m, onList(m)),
+    ],
+  }));
+  drawLines([mode, 'answer', mode === 'mine' && [mine.status, mine.problem, mine.canReadMail]], lines, (rows) => {
     if (mode === 'mine' && mine.status !== 'on' && !list.length) return [connectRow()];
     if (mode === 'mine' && !mine.canReadMail) return [allowRow()];
     if (!list.length) return [h('li', { class: 'empty' }, 'Nobody is waiting for you right now.')];
-    const rows = list.map((m) => emailRow(m,
-      h('span', { class: m.due != null && m.due <= t ? 'by late' : 'by' }, m.due != null ? `${m.due <= t ? 'was due' : 'by'} ${clock(m.due)}` : m.dueDay ? `by ${m.dueDay}` : m.since ? `since ${m.since}` : `since ${clock(m.arrived)}`),
-      [
-        h('button', { type: 'button', class: 'outline', 'data-key': `answer-${m.id}`, onclick: () => answer(m) }, 'Mark as answered'),
-        m.link && h('a', { class: 'text', href: m.link, target: '_blank', rel: 'noopener', 'data-key': `open-${m.id}` }, 'Open in Gmail'),
-        onList(m) ? h('span', { class: 'meta' }, 'On your to-do list') : h('button', { type: 'button', class: 'text', 'data-key': `make-${m.id}`, onclick: () => makeTask(m) }, 'Make it a task'),
-      ]));
     // One of the two can load while the other fails.
     return mode === 'mine' && mine.status === 'failed' ? [connectRow(), ...rows] : rows;
   });
