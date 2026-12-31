@@ -1304,7 +1304,7 @@ createFinder({
   },
   /** The sample's journal is only fetched once someone looks for something. */
   more: () => (diary ? null : openDiary().catch(noDiary)),
-  note: (query) => (query && diary?.safe.closed ? 'What you wrote is locked, so it is not searched. Open your journal first.' : query && (diary?.search(query).all ?? 0) > 30 ? `Only the newest 30 of ${diary.search(query).all} days are shown. Add another word to find the right one.` : !usesGoogle() || mine.status === 'on' ? null : mine.status === 'loading' ? 'Still reading your calendar and inbox.' : 'Your calendar and inbox are not here to search until you connect Google.'),
+  note: (query) => (query && (diary?.safe.shut || diary?.safe.closed) ? 'What you wrote is locked, so it is not searched. Open your journal first.' : query && (diary?.search(query).all ?? 0) > 30 ? `Only the newest 30 of ${diary.search(query).all} days are shown. Add another word to find the right one.` : !usesGoogle() || mine.status === 'on' ? null : mine.status === 'loading' ? 'Still reading your calendar and inbox.' : 'Your calendar and inbox are not here to search until you connect Google.'),
 });
 
 /* ---------- the end of the day ---------- */

@@ -64,10 +64,17 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
 
   /** Every version in a kept page by itself. */
   const versions = ({ others = [], ...page }) => [page, ...others.flatMap((x) => versions(x.page))];
-  const canRead = (raw) => versions(raw).every((x) => !isLocked(x) || opened.has(x.locked.split('.')[0]));
+  /** The ids of the keys that a kept page is locked with. */
+  const keysOf = (raw) => new Set(versions(raw).filter(isLocked).map((x) => x.locked.split('.')[0]));
+  const canRead = (raw) => [...keysOf(raw)].every((id) => opened.has(id));
 
-  /** What a kept page says, or null when the key for it isn't open. */
-  async function read(key, { locked, others = [], names, mark, ...plain }) {
+  /**
+   * What a kept page says, or null when a key for it isn't open. What two versions started from only counts when
+   * it needs none but the `keys` of the page. Otherwise a device with more of them open would read it differently
+   * than another one, and they would correct each other forever.
+   */
+  async function read(key, raw, keys = keysOf(raw)) {
+    const { locked, others = [], names, mark, ...plain } = raw;
     let page = plain;
     if (isLocked({ locked })) {
       const [id, sealed] = locked.split('.');
@@ -75,9 +82,9 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
       page = JSON.parse(new TextDecoder().decode(await decrypt(opened.get(id), key, from64(sealed))));
     }
     for (const other of others) {
-      const theirs = await read(key, other.page);
+      const theirs = await read(key, other.page, keys);
       if (!theirs) return null;
-      const was = other.was ? await read(key, other.was) : undefined;
+      const was = other.was && [...keysOf(other.was)].every((id) => keys.has(id)) ? await read(key, other.was, keys) : undefined;
       page = merged(key, was ?? undefined, { value: page, at: Infinity }, { value: theirs, at: other.at }) ?? {};
     }
     return page;
@@ -98,31 +105,35 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
     if (!key.startsWith('entry/')) return book.get(key);
     if (pending.has(key)) return pending.get(key).page;
     const raw = book.get(key);
-    if (!covered(raw)) return raw && shut() ? SHUT : raw;
+    if (raw && shut()) return SHUT; // also what isn't locked yet, or opens with an older key
+    if (!covered(raw)) return raw;
     const known = seen.get(key);
     return known && canRead(raw) ? known.page : SHUT; // when it changed elsewhere, the old words stay for the moment it takes to read the new ones
   }
 
   function put(key, page) {
+    if (!key.startsWith('entry/')) return book.put(key, page);
     const raw = book.get(key);
-    if (!key.startsWith('entry/') || (!using() && !covered(raw))) return book.put(key, page);
-    if (shut() || get(key) === SHUT) { // it waits beside what is there
+    let before = pending.get(key); // what is still being kept goes first, or the page after this one would start from older words
+    if (!before && !using() && !covered(raw)) { if (page) seen.set(key, { raw: page, page }); else seen.delete(key); return book.put(key, page); }
+    if (!before && (shut() || get(key) === SHUT)) { // it waits beside what is there
       return page === undefined ? Promise.resolve(false) : book.put(key, { ...raw, mark: true, others: [...raw?.others ?? [], { at: now(), page }] });
     }
-    const before = pending.get(key) ?? (covered(raw) ? { raw: seen.get(key).raw, was: seen.get(key).page } : { raw, was: raw }); // what you saw while you wrote
+    before ??= covered(raw) ? { raw: seen.get(key).raw, was: seen.get(key).page } : { raw, was: raw }; // what you saw while you wrote
     pending.set(key, { ...before, page });
     list = null;
-    if (!running.has(key)) running.set(key, store(key).finally(() => running.delete(key)));
+    if (!running.has(key)) running.set(key, store(key).catch((error) => { running.delete(key); throw error; }));
     return running.get(key);
   }
   /** Encrypts and keeps the newest words of a page. Resolves to whether they were saved. */
   async function store(key) {
-    for (;;) {
+    for (let saved = false; ;) {
       const mine = pending.get(key);
-      if (!mine) return false; // everything was forgotten
-      if (shut()) { pending.delete(key); return put(key, mine.page); } // another lock came in just now
+      if (!mine) { running.delete(key); return saved; } // all of it is kept, or everything was forgotten
+      if (shut()) { pending.delete(key); saved = await put(key, mine.page); continue; } // another lock came in just now
+      const id = using();
       const raw = await cover(key, mine.page);
-      if (pending.get(key) !== mine) continue; // you typed on
+      if (pending.get(key) !== mine || using() !== id) continue; // you typed on, or the lock changed
       const there = book.get(key);
       if (there !== mine.raw) { // another device changed it in the meantime
         const theirs = there && await read(key, there).catch(() => null);
@@ -130,7 +141,8 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
         if (theirs === null) { // it can't be read, so this waits beside it
           pending.delete(key);
           list = null;
-          return raw ? book.put(key, { ...there, mark: true, others: [...there.others ?? [], { at: now(), page: raw }] }) : false;
+          saved = raw ? await book.put(key, { ...there, mark: true, others: [...there.others ?? [], { at: now(), page: raw }] }) : false;
+          continue;
         }
         const both = merged(key, mine.was, mine.page === undefined ? { gone: true, at: now() } : { value: mine.page, at: now() }, theirs ? { value: theirs, at: 0 } : { gone: true, at: 0 });
         pending.set(key, { page: both, raw: there, was: theirs });
@@ -139,7 +151,7 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
       if (raw) seen.set(key, { raw, page: mine.page }); else seen.delete(key);
       pending.delete(key);
       list = null;
-      return book.put(key, raw);
+      saved = await book.put(key, raw);
     }
   }
   const idle = async () => { while (running.size) await Promise.allSettled(running.values()); };
@@ -147,6 +159,14 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
   /* ---------- every page ---------- */
 
   const entries = () => book.all('entry').map(([date]) => `entry/${date}`);
+  /** Whether a photo still needs a passphrase from before. */
+  const isOlder = (photo) => Boolean(photo.key && !opened.has(photo.key) && lock()?.keys?.[photo.key]);
+  /** Whether a page, or a photo on it, can't be opened with the keys that are open, or is damaged. */
+  const isClosed = (key) => {
+    if (!canRead(book.get(key))) return true;
+    const page = shut() ? null : get(key);
+    return page === SHUT || (page && photosOf(page).some(isOlder)) || false;
+  };
   /** Reads what can be read. */
   async function look(keys) {
     const news = keys.filter((key) => covered(book.get(key)) && seen.get(key)?.raw !== book.get(key));
@@ -154,7 +174,7 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
       await Promise.all(news.slice(i, i + TOGETHER).map(async (key) => {
         const raw = book.get(key);
         const page = raw && await read(key, raw).catch((error) => { console.warn(`${key} can't be opened: ${error.message}`); return null; });
-        if (page && opened.size) seen.set(key, { raw, page });
+        if (page && (opened.size || !using()) && book.get(key) === raw) seen.set(key, { raw, page }); // otherwise it changed in the meantime
       }));
     }
     list = null;
@@ -190,6 +210,7 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
       const raw = book.get(key);
       const page = get(key);
       if (!raw || page === SHUT || pending.has(key)) continue;
+      if (covered(raw) && seen.get(key)?.raw !== raw) continue; // a newer version came in, and gets its own turn once it is read
       const [next, gone] = await withPhotos(page);
       const id = using();
       const right = !raw.others && (id ? isLocked(raw) && raw.locked.startsWith(`${id}.`) : !raw.locked);
@@ -239,14 +260,16 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
     get shut() { return shut(); },
     /** Whether a page can't be read for now. */
     shutOn: (date) => shut() || get(`entry/${date}`) === SHUT,
-    /** How many pages can't be read for now. */
-    get closed() { return book.all('entry').filter(([date]) => get(`entry/${date}`) === SHUT).length; },
+    /** How many pages need a passphrase that wasn't given yet, if only for a photo. */
+    get closed() { return entries().filter(isClosed).length; },
     /** Whether a page has more than habits on it. That much is known of a locked one too. */
     written(date) {
       const [raw, page] = [book.get(`entry/${date}`), get(`entry/${date}`)];
       if (page === SHUT && covered(raw)) return Boolean(raw.mark);
       return Object.keys((page === SHUT ? raw : page) ?? {}).some((part) => part !== 'habits');
     },
+    /** Whether pages from before the lock are still readable in this browser, until they are online. */
+    get uncovered() { return book.uncovered; },
     /** Whether something is still being encrypted. */
     get busy() { return running.size > 0; },
     idle: async () => { await idle(); await turn; await idle(); },
@@ -260,7 +283,7 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
     /** Something in the journal changed, here or on another device. */
     heard(keys) {
       if (!keys.length) { opened.clear(); seen.clear(); pending.clear(); list = null; return; } // all of it was forgotten
-      if (!opened.size) return;
+      if (!opened.size && using()) return;
       const isNews = (key) => {
         const raw = book.get(key);
         if (!key.startsWith('entry/') || pending.has(key) || (raw && seen.get(key)?.raw === raw)) return false;
@@ -310,6 +333,7 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
     async turnOff(tell) {
       if (shut()) return 'Open your journal first.';
       const locked = self.all('entry').flatMap(([, page]) => photosOf(page)).filter((photo) => photo.key);
+      if (locked.some(isOlder)) return 'Some photos were locked with a passphrase you used before. Open those first.';
       for (const [i, photo] of locked.entries()) {
         if (i % 5 === 0) tell?.('photo', i + 1, locked.length);
         if (!await photos.open(photo)) return "Some photos aren't on this device. Connect to the internet, then try again.";
@@ -332,27 +356,46 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
     /** For a forgotten passphrase: deletes the pages that can't be read any more, and the lock. */
     async forget() {
       await self.idle();
-      const pages = entries().filter((key) => get(key) === SHUT).map((key) => {
+      const [now, keep] = [lock(), !shut()]; // pages that are open now stay as they are, and so does the key to them
+      const closed = entries().filter(isClosed);
+      const half = shut() ? [] : closed.filter((key) => get(key) !== SHUT); // only a photo on it is locked, so the words stay
+      const without = ({ photo, also, ...page }) => ({ ...page, ...(photo && !isOlder(photo) && { photo }), ...(also && { also: also.filter((x) => !x.photo || !isOlder(x.photo)) }) });
+      const words = half.map((key) => [key, without(get(key))]);
+      const pages = closed.filter((key) => !half.includes(key)).map((key) => {
         const plain = readable(book.get(key));
         return [key, plain.length ? plain.reduce((a, b) => merged(key, undefined, { value: a, at: Infinity }, { value: b, at: 0 })) : undefined];
       });
-      opened.clear();
-      seen.clear();
+      const keys = Object.fromEntries(Object.entries(now?.keys ?? {}).filter(([id]) => opened.has(id)));
       list = null;
-      const saved = await book.putAll([['lock', undefined], ...pages]);
+      const saved = await book.putAll([['lock', Object.keys(keys).length ? { ...now, on: Boolean(now.on && keep), keys } : undefined], ...pages]);
       wrote();
+      for (const [key, page] of words) await put(key, Object.keys(page).length ? page : undefined);
+      if (!keep) await later(() => settle(entries()));
+      changed(entries());
       return saved;
     },
   };
 
+  // A page that was written just as the lock closed waits to be read, also when the lock is off by now.
+  if (!using()) later(async () => { const left = entries().filter((key) => covered(book.get(key))); if (left.length && (await look(left)).length && await settle(left)) changed(left); });
   book.onClear(async () => { leaving = true; pending.clear(); await self.idle(); leaving = false; }); // so nothing comes back after it
   photos.guard({
     async seal(first, bytes) {
       const key = using();
       if (!key || shut()) return null;
+      const own = opened.get(key); // it can close before the name is made
       const id = await lockedName(first, key);
-      return { id, key, bytes: await encrypt(opened.get(key), `photo/${id}`, new Uint8Array(bytes)) };
+      return { id, key, bytes: await encrypt(own, `photo/${id}`, new Uint8Array(bytes)) };
     },
+    all: (kind) => self.all(kind),
+    /** The other names that the same picture can have, as { id, key }: before it was locked, and with another key. */
+    async twins({ id, first = id }) {
+      const found = [{ id: first }, ...await Promise.all([...opened.keys()].map(async (key) => ({ id: await lockedName(first, key), key })))];
+      return found.filter((x) => x.id !== id);
+    },
+    /** Locks a picture under a name it already has, or null when that key isn't open. */
+    sealAs: async ({ id, key }, bytes) => (opened.has(key) ? encrypt(opened.get(key), `photo/${id}`, new Uint8Array(bytes)) : null),
+    get shut() { return shut(); },
     open: async (key, place, bytes) => (opened.has(key) ? decrypt(opened.get(key), place, new Uint8Array(bytes)) : null),
   });
   return self;

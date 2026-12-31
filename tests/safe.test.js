@@ -304,3 +304,231 @@ test('a page that says it is locked, but holds nothing locked, still opens', asy
   await laptop.safe.idle();
   assert.deepEqual([laptop.get().text, laptop.get().photo.w, laptop.safe.closed], ['Precious words', 4, 0]);
 });
+
+const OTHER = 'another set of words';
+const slowly = (device, ms = 20) => { const { put } = device.shelf; device.shelf.put = async (...all) => { const saved = put(...all); await new Promise((done) => { setTimeout(done, ms); }); return saved; }; };
+
+test('what you type while the page before it is still being saved is kept', async (t) => {
+  const { laptop } = await world(t);
+  await laptop.safe.turnOn(PASS);
+  slowly(laptop);
+  const first = laptop.put({ text: 'It was a long day.' });
+  await new Promise((done) => { setTimeout(done, 10); });
+  const second = laptop.put({ text: 'It was a long day. I finally told her.' });
+  assert.deepEqual([await first, await second], [true, true]);
+  await laptop.safe.close();
+  await laptop.open();
+  assert.equal(await laptop.safe.open(PASS), true);
+  assert.equal(laptop.get().text, 'It was a long day. I finally told her.');
+});
+
+test('what you type while the lock is being taken away is kept', async (t) => {
+  const { laptop } = await world(t);
+  await laptop.safe.turnOn(PASS);
+  await laptop.put({ text: 'One.' });
+  const type = (more) => { const saved = laptop.put({ text: laptop.get().text + more }); assert.match(laptop.get().text, new RegExp(`${more}$`), 'it shows right away'); return saved; };
+  const all = [type(' Two.'), laptop.safe.turnOff(), type(' Three.')];
+  for (const word of [' Four.', ' Five.', ' Six.', ' Seven.', ' Eight.']) { await Promise.resolve(); all.push(type(word)); }
+  await Promise.all(all);
+  await laptop.safe.idle();
+  assert.equal(laptop.get().text, 'One. Two. Three. Four. Five. Six. Seven. Eight.');
+  await laptop.open();
+  assert.equal(laptop.get().text, 'One. Two. Three. Four. Five. Six. Seven. Eight.', 'and nothing is left locked');
+});
+
+test('two open devices that keep writing on the same page lose nothing', async (t) => {
+  for (const order of ['LPLP', 'LPPL', 'PLLP', 'PLPL']) {
+    await t.test(order, async (t) => {
+      const { laptop, phone, later } = await world(t);
+      await laptop.put({ text: 'Start.' });
+      await laptop.safe.turnOn(PASS);
+      await settled(laptop, phone);
+      await phone.safe.open(PASS);
+      await phone.safe.idle();
+      for (const [i, who] of [...order].entries()) {
+        const device = who === 'L' ? laptop : phone;
+        later(1000);
+        await device.put({ ...device.get(), text: `${device.get().text} ${who}${i}.` });
+        if (i === 1) await laptop.sync();
+      }
+      for (let i = 0; i < 2; i++) await settled(laptop, phone);
+      assert.deepEqual(laptop.get(), phone.get());
+      for (const [i, who] of [...order].entries()) assert.ok(JSON.stringify(laptop.get()).includes(`${who}${i}.`), `${who}${i} is lost: ${JSON.stringify(laptop.get())}`);
+      assert.deepEqual([laptop.book.waiting, phone.book.waiting], [0, 0]);
+    });
+  }
+});
+
+test('words that wait beside a page are still there when more is written before the lock opens', async (t) => {
+  const { laptop, phone, later } = await world(t);
+  await laptop.put({ text: 'From the laptop.' });
+  await phone.safe.turnOn(PASS);
+  await phone.open(); // locked again
+  await phone.put({ text: 'From the phone.' });
+  await settled(laptop, phone);
+  assert.deepEqual([laptop.safe.shut, laptop.get()], [true, SHUT], 'with a lock that is closed, no page shows');
+  later(1000);
+  await laptop.put({ text: 'From the laptop. And more.' });
+  await laptop.safe.open(PASS);
+  await settled(laptop, phone);
+  for (const words of ['From the laptop. And more.', 'From the phone.']) assert.ok(JSON.stringify(laptop.get()).includes(words), words);
+});
+
+test('a forgotten older passphrase takes nothing that is open', async (t) => {
+  const { laptop, phone } = await world(t);
+  await laptop.safe.turnOn(PASS);
+  await laptop.put({ text: 'Open here' });
+  await phone.put({ text: 'Only the phone can open this' }, SUN);
+  await phone.safe.turnOn(OTHER);
+  await laptop.book.put(`entry/${SUN}`, phone.book.get(`entry/${SUN}`));
+  await laptop.safe.idle();
+  assert.deepEqual([laptop.safe.shut, laptop.safe.closed, laptop.get(SUN)], [false, 1, SHUT]);
+  await laptop.safe.forget();
+  assert.deepEqual([laptop.get().text, laptop.get(SUN), laptop.safe.on, laptop.safe.closed], ['Open here', undefined, true, 0]);
+  await laptop.open();
+  assert.deepEqual([laptop.safe.shut, await laptop.safe.open(PASS), laptop.get().text], [true, true, 'Open here']);
+});
+
+test('a photo survives a lock that is set on one device and taken away on the other', async (t) => {
+  const { laptop, phone, later, online } = await world(t);
+  const first = await laptop.add('beach');
+  await settled(laptop, phone);
+  assert.equal(await phone.see(), 'beach');
+  await laptop.safe.turnOn(PASS);
+  await settled(laptop, phone);
+  await phone.safe.open(PASS);
+  assert.equal(await phone.safe.turnOff(), undefined);
+  await settled(phone, laptop);
+  later(DAY * 2);
+  await settled(phone, laptop);
+  assert.deepEqual([await phone.see(), await laptop.see(), online()], ['beach', 'beach', [first]]);
+});
+
+test('a photo is found under its other name when a page names a copy that is gone', async (t) => {
+  const { laptop, phone, later, online } = await world(t);
+  await laptop.add('beach');
+  await laptop.put({ ...laptop.get(), text: 'At the sea' });
+  await laptop.safe.turnOn(PASS);
+  const { photo } = laptop.get();
+  await laptop.safe.turnOff();
+  await laptop.sync();
+  const [plain] = online();
+  assert.notEqual(photo.id, plain);
+  await laptop.put({ ...laptop.get(), photo }); // as after two devices changed the lock at the same time
+  await laptop.safe.idle();
+  assert.equal(await laptop.see(), 'beach');
+  later(DAY + 60000);
+  await laptop.photos.tidy();
+  await settled(laptop, phone);
+  await phone.safe.open(PASS);
+  assert.deepEqual([await laptop.see(), await phone.see()], ['beach', 'beach']);
+});
+
+test('a photo that is locked with an older passphrase asks for it, and the words stay without it', async (t) => {
+  for (const knows of [true, false]) {
+    await t.test(knows ? 'with it' : 'forgotten', async (t) => {
+      const { laptop, phone } = await world(t);
+      await phone.safe.turnOn(OTHER);
+      await phone.add('harbour');
+      await phone.put({ ...phone.get(), text: 'Boats' });
+      const page = phone.get();
+      await laptop.safe.turnOn(PASS);
+      await laptop.photos.put(page.photo.id, (await phone.shelf.one('photos', page.photo.id)).bytes);
+      const keys = { ...phone.book.get('lock').keys, ...laptop.book.get('lock').keys };
+      await laptop.book.put('lock', { ...laptop.book.get('lock'), keys });
+      await laptop.put(page);
+      await laptop.safe.idle();
+      assert.deepEqual([laptop.get().text, laptop.safe.closed], ['Boats', 1]);
+      assert.match(await laptop.safe.turnOff(), /passphrase you used before/);
+      if (knows) {
+        assert.equal(await laptop.safe.open(OTHER), true);
+        await laptop.safe.idle();
+        assert.deepEqual([laptop.safe.closed, await laptop.see(), laptop.get().photo.key === laptop.book.get('lock').use], [0, 'harbour', true]);
+      } else {
+        await laptop.safe.forget();
+        assert.deepEqual([laptop.get(), laptop.safe.closed, laptop.safe.on], [{ text: 'Boats' }, 0, true]);
+      }
+    });
+  }
+});
+
+test('every device reads a page with two versions the same way, whichever other passphrases it knows', async (t) => {
+  const { laptop, phone } = await world(t);
+  const kept = async (page) => { await laptop.put(page); await laptop.safe.idle(); return laptop.book.get(`entry/${MON}`); };
+  await laptop.safe.turnOn(OTHER);
+  const was = await kept({ text: 'Two' });
+  await laptop.safe.turnOff();
+  await laptop.safe.turnOn(PASS);
+  const [one, two] = [await kept({ text: 'One' }), await kept({ text: 'Two' })];
+  await phone.book.put('lock', laptop.book.get('lock'));
+  await phone.safe.open(PASS); // and never the other one
+  for (const device of [laptop, phone]) {
+    await device.book.put(`entry/${MON}`, { ...one, others: [{ at: 1, page: two, was }] });
+    await device.safe.idle();
+  }
+  assert.deepEqual(laptop.get(), phone.get());
+  assert.ok(JSON.stringify(phone.get()).includes('Two'));
+});
+
+test('pages stay readable in this browser until the locked ones are online, and the settings can say so', async (t) => {
+  const { laptop } = await world(t);
+  await laptop.put({ text: 'Tahimik na araw' });
+  await laptop.sync();
+  await laptop.safe.turnOn(PASS);
+  assert.deepEqual([laptop.safe.uncovered, laptop.raw().includes('Tahimik')], [true, true]);
+  await laptop.sync();
+  assert.deepEqual([laptop.safe.uncovered, laptop.raw().includes('Tahimik')], [false, false]);
+});
+
+/** Numbers that look random, and are the same every time. */
+const dice = (seed) => { let a = Math.imul(seed, 2654435761) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; };
+
+test('whatever order two devices write, lock, open and save in, no word and no photo is lost', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  for (let seed = 1; seed <= 20; seed++) {
+    await t.test(`order ${seed}`, async (t) => {
+      const roll = dice(seed);
+      const any = (list) => list[Math.floor(roll() * list.length)];
+      const { laptop, phone, later } = await world(t);
+      const [devices, said, pictures, running, syncing] = [[laptop, phone], [], new Map(), new Set(), new Set()];
+      const steps = [
+        ...Array(6).fill((d, date, i) => { const page = d.get(date); if (page === SHUT) return null; said.push([date, `w${i};`]); return d.put({ ...page, text: `${page?.text ?? ''}w${i};` }, date); }),
+        ...Array(2).fill(async (d, date, i) => {
+          if (d.safe.shut || d.get(date) === SHUT) return;
+          const { photo } = await d.photos.add({ bytes: picture(`p${i}`), w: 4, h: 3 });
+          const page = d.get(date);
+          if (page === SHUT || page?.photo) return;
+          pictures.set(photo.first ?? photo.id, [date, `p${i}`]);
+          await d.put({ ...page, photo }, date);
+        }),
+        ...Array(2).fill((d) => (d.safe.on ? null : d.safe.turnOn(any([PASS, OTHER])))),
+        (d) => (d.safe.on && !d.safe.shut ? d.safe.turnOff() : null),
+        ...Array(2).fill((d) => d.safe.open(any([PASS, OTHER]))),
+        (d) => (d.safe.on && !d.safe.shut ? d.safe.close() : null),
+        async (d) => { await Promise.allSettled(running); await d.safe.idle(); await d.open(); },
+        async (d) => { await Promise.allSettled(running); later(DAY + 1000); await d.photos.tidy(); },
+        ...Array(6).fill(async (d) => { if (syncing.has(d)) return; syncing.add(d); await d.sync().finally(() => syncing.delete(d)); }),
+      ];
+      for (let i = 0; i < 40; i++) {
+        later(1000 + Math.floor(roll() * 5000));
+        const [step, device, date, wait] = [any(steps), any(devices), any([MON, SUN]), roll() < 0.6];
+        const run = Promise.resolve(step(device, date, i));
+        if (wait) await run; else { running.add(run); run.finally(() => running.delete(run)); }
+      }
+      await Promise.all(running);
+      for (let i = 0; i < 4; i++) {
+        for (const d of devices) await d.sync();
+        for (const d of devices) for (const pass of [PASS, OTHER]) if (d.safe.shut || d.safe.closed) await d.safe.open(pass);
+      }
+      await settled(...devices);
+      for (const date of [MON, SUN]) assert.deepEqual(laptop.get(date), phone.get(date), 'both show the same');
+      for (const [date, word] of said) assert.ok(JSON.stringify(laptop.get(date) ?? '').includes(word), `${word} of ${date} is lost`);
+      for (const d of devices) for (const [name, [date, what]] of pictures) {
+        const page = d.get(date);
+        const photo = [page.photo, ...(page.also ?? []).map((x) => x.photo)].find((x) => (x?.first ?? x?.id) === name);
+        assert.equal(photo && read(await d.photos.open(photo)), what, `${what} of ${date} is lost`);
+      }
+      assert.deepEqual(devices.map((d) => d.book.waiting), [0, 0], 'nothing goes back and forth');
+    });
+  }
+});

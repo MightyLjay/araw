@@ -85,6 +85,7 @@ export async function openPhotos({ shelf, book, table = 'photos', signedIn = () 
   let safe = null; // locks and opens pictures, see safe.js
   shelf?.listen((from) => { if (from === table) shelf.keys(table).then((ids) => { held = new Set(ids); lookAgain(); }, () => {}); }); // another tab added or deleted one
   let online = null; // { era, read, ids }
+  let unread = false; // whether the lock was closed the last time that list was read
   try { const kept = JSON.parse(shelf?.table('kept')?.get(READ) ?? 'null'); online = kept && { ...kept, ids: new Set(kept.ids) }; } catch { /* read again */ }
   const note = (next) => { online = next; return shelf?.put('kept', [[READ, next ? JSON.stringify({ ...next, ids: [...next.ids] }) : undefined]]).catch(() => {}); };
 
@@ -112,9 +113,30 @@ export async function openPhotos({ shelf, book, table = 'photos', signedIn = () 
     return found;
   }
   /** The picture that a page names, without its lock, or null when it can't be had or opened now. */
-  async function open({ id, key }) {
+  async function open(photo) {
+    const { id, key } = photo;
     const bytes = await bytesOf(id);
-    return bytes && key ? safe?.open(key, `photo/${id}`, bytes) ?? null : bytes;
+    if (bytes) return key ? safe?.open(key, `photo/${id}`, bytes) ?? null : bytes;
+    // Two devices that change the lock at the same time each make a copy, and then a page can name one that is gone.
+    for (const twin of await safe?.twins(photo) ?? []) {
+      const found = await here(twin.id).catch(() => null) ?? (signedIn() ? await net.get(twin.id).catch(() => null) : null);
+      const plain = found && (twin.key ? await safe.open(twin.key, `photo/${twin.id}`, found) : found);
+      if (!plain) continue;
+      const again = key ? await safe.sealAs(photo, plain) : plain;
+      if (again) await keepAgain(id, again);
+      return plain;
+    }
+    return null;
+  }
+  /** Keeps a picture that has to go online again, because another device may have deleted it when the lock changed. */
+  async function keepAgain(id, bytes) {
+    if (online?.ids.delete(id)) note(online);
+    return put(id, bytes);
+  }
+  const has = (id) => held.has(id) || loose.has(id) || Boolean(online?.ids.has(id));
+  /** Finds the pictures that are neither here nor online under the name their page gives them. */
+  async function mend() {
+    for (const [, page] of safe?.all('entry') ?? []) for (const photo of photosOf(page)) if (!has(photo.id) && (await safe.twins(photo)).some((twin) => has(twin.id))) await open(photo);
   }
   async function forget(ids) {
     for (const id of ids) { loose.delete(id); held.delete(id); }
@@ -122,7 +144,7 @@ export async function openPhotos({ shelf, book, table = 'photos', signedIn = () 
   }
   /** What no page has named for a day is forgotten here. */
   async function tidy() {
-    if (!shelf || !book.all('entry').length) return;
+    if (!shelf || !book.all('entry').length || ((online || signedIn()) && (!online || unread || book.waiting || now() - online.read > DAY))) return; // what comes in may still name them
     const over = [];
     for (const id of held) if (!wanted().has(id) && !((await shelf.one(table, id).catch(() => null))?.at > now() - DAY)) over.push(id);
     if (over.length) await forget(over);
@@ -133,12 +155,12 @@ export async function openPhotos({ shelf, book, table = 'photos', signedIn = () 
     guard(next) { safe = next; },
     /** Forgets the pictures that are ready to show, because they were locked. */
     hide() { for (const address of addresses.values()) address.then((found) => found && URL.revokeObjectURL(found)); addresses.clear(); },
-    has: (id) => held.has(id) || loose.has(id) || Boolean(online?.ids.has(id)),
+    has,
     /** Keeps a new picture, and resolves to what a page needs to name it, and whether it was `safe`. */
     async add({ bytes, w, h, first = random() }) {
       const sealed = await safe?.seal(first, bytes);
       const id = sealed?.id ?? first;
-      return { safe: await put(id, sealed?.bytes ?? bytes), photo: { id, w, h, ...(sealed && { key: sealed.key, first }) } };
+      return { safe: await keepAgain(id, sealed?.bytes ?? bytes), photo: { id, w, h, ...(sealed && { key: sealed.key, first }) } };
     },
     /** Deletes photos that were replaced by a locked or an opened copy, here now and online the next time. */
     async forget(ids) { for (const id of ids) gone.add(id); await forget(ids); },
@@ -157,13 +179,15 @@ export async function openPhotos({ shelf, book, table = 'photos', signedIn = () 
     /** Sends what isn't online yet. Only for after the pages themselves were sent and read. */
     async exchange(era) {
       lookAgain();
-      const fresh = online?.era !== era || now() - online.read > DAY;
+      const fresh = online?.era !== era || now() - online.read > DAY || (unread && !safe?.shut);
       if (!fresh && !this.waiting && !gone.size) return;
       if (fresh) {
         const answer = await net.list();
         await note({ era: answer.era, read: now(), ids: new Set(answer.photos.map(([id]) => id)) });
-        // Never on the word of an empty or unfinished journal.
-        const over = book.all('entry').length && !book.waiting ? answer.photos.filter(([id, age]) => age > DAY && !wanted().has(id)).map(([id]) => id).slice(0, 500) : [];
+        unread = Boolean(safe?.shut);
+        if (!unread) await mend();
+        // Never on the word of an empty, unfinished or locked journal.
+        const over = book.all('entry').length && !book.waiting && !unread ? answer.photos.filter(([id, age]) => age > DAY && !wanted().has(id)).map(([id]) => id).slice(0, 500) : [];
         if (over.length) { await net.drop(over); for (const id of over) online.ids.delete(id); await note(online); }
       }
       for (const id of wanted()) {

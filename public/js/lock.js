@@ -106,6 +106,8 @@ export function createLockSettings(place, act) {
       h('div', { class: 'lock-warning' }, h('p', {}, h('strong', {}, "A forgotten passphrase can't be recovered."), ' There is no reset and no other way in. The pages would be lost for good.'), h('p', {}, 'Want a way back? Download everything first, and keep that file where only you can reach it. The file is not locked.')), 'Lock my journal')],
     open: () => [
       h('p', {}, 'Your journal is locked, and open right now. It locks itself when you close Araw or leave it for 10 minutes.'),
+      act.safe().uncovered && h('p', {}, 'This browser still has a readable copy of older pages, until it has sent the locked ones. Connect to the internet to finish.'),
+      ...(act.safe().closed ? older() : []),
       actions(button('outline', 'Lock it now', async () => { act.flush(); await act.safe().close(); tell(''); go(null); }), button('text', 'Change the passphrase', () => { tell(''); go('change'); }), remove()),
     ],
     shut: () => { unlock.draw(); return [h('p', {}, act.safe().shut ? 'Your journal is locked.' : `The lock is off, but ${many(act.safe().closed, 'page')} ${act.safe().closed === 1 ? 'is' : 'are'} still locked.`), unlock.el]; },
@@ -123,7 +125,7 @@ export function createLockSettings(place, act) {
       const n = act.safe().closed;
       const wipe = button('outline', n ? `Delete ${many(n, 'locked page')}` : 'Take the lock away', () => {
         if (n && !wipe.dataset.sure) { wipe.dataset.sure = 'yes'; wipe.textContent = 'Yes, delete them for good'; return; }
-        work(n ? 'Deleting them…' : 'Taking the lock away…', async () => (await act.safe().forget() ? (n ? 'The locked pages are deleted, and the lock is off.' : 'The lock is off.') : 'Some of it could not be saved in this browser. Make some room on this device, then try again.'));
+        work(n ? 'Deleting them…' : 'Taking the lock away…', async () => (await act.safe().forget() ? (act.safe().on ? 'Those pages are deleted. The rest of your journal keeps its lock.' : n ? 'The locked pages are deleted, and the lock is off.' : 'The lock is off.') : 'Some of it could not be saved in this browser. Make some room on this device, then try again.'));
       });
       if (!n) return [h('p', {}, 'Nothing is locked yet, so nothing is lost. Take the lock away, and set a new one if you like.'), actions(wipe, button('text quiet', 'Try again', () => go(null)))];
       return [
@@ -135,6 +137,12 @@ export function createLockSettings(place, act) {
     },
     working: () => [],
   };
+  /** What is still locked with an older passphrase, while the rest is open. */
+  function older() {
+    const n = act.safe().closed;
+    unlock.draw();
+    return [h('p', {}, `${many(n, 'page')} still ${n === 1 ? 'needs' : 'need'} another passphrase.`), unlock.el];
+  }
   function remove() {
     const off = button('text quiet', 'Take the lock away', () => {
       if (!off.dataset.sure) { off.dataset.sure = 'yes'; off.textContent = 'Yes, take it away'; return tell('Without the lock, your pages are encrypted by the server only, as they were before.'); }
@@ -147,11 +155,11 @@ export function createLockSettings(place, act) {
   function draw(again = false) {
     const safe = act.safe();
     const now = step ?? (safe.shut || (!safe.on && safe.closed) ? 'shut' : safe.on ? 'open' : 'off');
-    const signature = `${now}/${now === 'shut' || now === 'forgot' ? safe.closed : ''}`;
+    const signature = `${now}/${now === 'shut' || now === 'forgot' ? safe.closed : now === 'open' ? `${safe.closed}/${safe.uncovered}` : ''}`;
     if (!again && signature === drawn) return;
     if ((step === 'change' && safe.shut) || (step === 'forgot' && !safe.closed && !safe.shut) || (step === 'set' && safe.on)) { step = null; return draw(true); } // changed on another device
     drawn = signature;
-    body.replaceChildren(...views[now]());
+    body.replaceChildren(...views[now]().filter(Boolean));
   }
   return {
     draw,

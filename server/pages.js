@@ -13,8 +13,8 @@ const ROOM = 160000;
 const placeOf = (owner, key) => `${owner}/${key}`;
 
 /** The changes a device sent, or null if they make no sense. A page is text to the server: it doesn't look inside. */
-function read({ after, items, now: theirs } = {}, now) {
-  const right = Array.isArray(items) && items.length <= MOST.items && Number.isFinite(theirs)
+function read({ era, after, items, now: theirs }, now) {
+  const right = (era === undefined || typeof era === 'string') && Array.isArray(items) && items.length <= MOST.items && Number.isFinite(theirs)
     && Array.isArray(after) && Number.isSafeInteger(after[0]) && typeof after[1] === 'string' && after[1].length < 200
     && items.every((i) => typeof i?.key === 'string' && KEYS.test(i.key) && Number.isFinite(i.at) && Number.isSafeInteger(i.base) && (i.gone === true || (typeof i.value === 'string' && i.value.length <= MOST.value)))
     && new Set(items.map((i) => i.key)).size === items.length;
@@ -23,7 +23,7 @@ function read({ after, items, now: theirs } = {}, now) {
 
 /** Takes in changed pages, and answers with the ones that are new since `after`: [seq, key] of the last one seen. */
 export async function exchange({ DB, secret, owner, now }, body) {
-  const rows = read(body, now);
+  const rows = read(body ?? {}, now);
   if (!rows) return null;
   const sealed = await Promise.all(rows.map(async (r) => ({ ...r, v: r.v === null ? null : await seal(secret, placeOf(owner, r.k), r.v) })));
   const sent = JSON.stringify(sealed);
@@ -44,7 +44,8 @@ export async function exchange({ DB, secret, owner, now }, body) {
       DB.prepare(`INSERT INTO pages (owner, key, value, at, seq)
         SELECT ?1, json_extract(value, '$.k'), json_extract(value, '$.v'), json_extract(value, '$.at'), (SELECT seq FROM owners WHERE id = ?1) FROM json_each(?2)
           WHERE json_extract(value, '$.base') = coalesce((SELECT seq FROM pages WHERE owner = ?1 AND key = json_extract(json_each.value, '$.k')), 0)
-        ON CONFLICT (owner, key) DO UPDATE SET value = excluded.value, at = excluded.at, seq = excluded.seq`).bind(owner, sent),
+            AND coalesce(?3, (SELECT era FROM owners WHERE id = ?1)) = (SELECT era FROM owners WHERE id = ?1)
+        ON CONFLICT (owner, key) DO UPDATE SET value = excluded.value, at = excluded.at, seq = excluded.seq`).bind(owner, sent, body.era ?? null), // a device that doesn't know yet that everything was deleted starts over first
     );
   }
   const [[mine], own, next] = (await DB.batch(steps)).slice(-3).map((r) => r.results); // all of it happens, or none

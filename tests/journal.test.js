@@ -108,6 +108,19 @@ test('different parts of a page changed on two devices are both kept', () => {
   assert.deepEqual([settled.events, settled.settled, settled.done], [[{ id: 'y' }], true, { a: {} }]);
 });
 
+test('of two devices, the one that saw a to-do ticked off first is right about the time', () => {
+  const day = (at) => ({ value: { done: { gym: { title: 'Gym', minutes: 30, at } } }, at: 5 });
+  for (const [a, b] of [[840, 1200], [1200, 840], [840, undefined]]) assert.equal(merged('day/2026-12-28', undefined, day(a), day(b)).done.gym.at, 840);
+});
+
+test('a photo and its locked copy are one photo, and every device picks the same copy', () => {
+  const [open, locked, other] = [{ id: 'bbbb', w: 4, h: 3 }, { id: 'aaaa', w: 4, h: 3, key: 'k', first: 'bbbb' }, { id: 'cccc', w: 4, h: 3 }];
+  const both = (a, b) => merged('entry/2026-12-28', undefined, { value: a, at: 2 }, { value: b, at: 1 });
+  assert.deepEqual([both({ photo: open }, { photo: locked }), both({ photo: locked }, { photo: open })], [{ photo: locked }, { photo: locked }]);
+  const also = [{ id: 'photo-bbbb', photo: open, at: 1 }];
+  assert.deepEqual(both({ photo: locked }, { photo: other, also }), { photo: locked, also: [{ id: 'photo-cccc', photo: other, at: 1 }] }, 'and it never shows twice');
+});
+
 test('an answer that never arrives does not make a second version', async (t) => {
   const { laptop, phone, net, rows } = await pair(t);
   await laptop.write('First words');
@@ -197,6 +210,33 @@ test('deleting everything online leaves the journal here, and signing in again s
   assert.equal(laptop.text(), 'Still mine', 'signed in again after signing out, all of it comes back');
 });
 
+test('a page that was deleted after an answer got lost does not come back', async (t) => {
+  const { laptop, phone, net } = await pair(t);
+  await laptop.sync();
+  await laptop.write('I regret this');
+  net.lost = true;
+  await assert.rejects(laptop.sync());
+  await laptop.reload(); // it no longer knows that this was sent
+  await laptop.book.put('entry/2026-12-28', undefined);
+  net.lost = false;
+  await laptop.sync();
+  await phone.sync();
+  assert.deepEqual([laptop.text(), phone.text(), laptop.book.waiting], [undefined, undefined, 0]);
+});
+
+test('a device that missed the deletion of everything online starts over before it sends anything', async (t) => {
+  const { laptop, phone, rows } = await pair(t);
+  await laptop.write('One');
+  await laptop.sync();
+  await phone.sync();
+  const { era } = (await laptop.web.post('/api/journal', { after: [0, ''], items: [], now: 1 }))[1];
+  const page = (base) => ({ key: 'entry/2026-12-27', value: '{"text":"Two"}', at: 1, base });
+  const [, refused] = await laptop.web.post('/api/journal', { era: 'before', after: [0, ''], items: [page(0)], now: 1 });
+  assert.deepEqual([refused.era, rows("SELECT * FROM pages WHERE key = 'entry/2026-12-27'").length], [era, 0], 'it only hears that it has to start over');
+  await laptop.web.post('/api/journal', { era, after: [0, ''], items: [page(0)], now: 1 });
+  assert.equal(rows("SELECT * FROM pages WHERE key = 'entry/2026-12-27'").length, 1);
+});
+
 test('the server refuses what is not a page', async (t) => {
   const { laptop, browser } = await pair(t);
   const good = { key: 'entry/2026-12-28', value: '{}', at: 1, base: 0 };
@@ -207,9 +247,32 @@ test('the server refuses what is not a page', async (t) => {
   assert.equal(await send(Array.from({ length: 61 }, (_, i) => ({ ...good, key: `habit/${i}` }))), 400);
   assert.equal(await send([], { after: ['x', ''] }), 400);
   assert.equal(await send([], { after: null }), 400);
+  assert.equal(await send([], { era: 5 }), 400);
+  assert.equal((await laptop.web.post('/api/journal', null))[0], 400);
   assert.equal((await browser().post('/api/journal', { after: [0, ''], items: [], now: 1 }))[0], 401);
   assert.equal((await laptop.web.send('/api/journal', { method: 'POST', body: '{}', headers: { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' } })).status, 403);
   assert.equal((await laptop.web.send('/api/journal', { method: 'POST', body: '{', headers: { origin: HOME } })).status, 400);
+});
+
+test('what found no room before reaches the other tab later, and is cleared with the rest', async () => {
+  const db = pretendIndexedDB();
+  const tabs = [];
+  class Channel { constructor() { this.hear = []; tabs.push(this); } addEventListener(_, run) { this.hear.push(run); } postMessage(data) { for (const tab of tabs) if (tab !== this) for (const run of tab.hear) run({ data: structuredClone(data) }); } close() {} }
+  const [one, two] = [await openShelf({ indexedDB: db, Channel }), await openShelf({ indexedDB: db, Channel })];
+  await one.use('pages');
+  await two.use('pages');
+  db.full = true;
+  await assert.rejects(one.put('pages', [['entry/2026-12-28', 'A long evening']]));
+  assert.equal(two.table('pages').size, 0);
+  db.full = false;
+  await one.retry();
+  assert.equal(two.table('pages').get('entry/2026-12-28'), 'A long evening');
+  db.full = true;
+  await assert.rejects(one.put('pages', [['entry/2026-12-27', 'Another']]));
+  db.full = false;
+  await one.clear('pages');
+  await one.retry();
+  assert.deepEqual([one.table('pages').size, db.tables.get('pages').size], [0, 0]);
 });
 
 test('the lists of pages are up to date after every sort of change', async () => {

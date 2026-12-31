@@ -34,32 +34,44 @@ function twoDays(was, mine, theirs) {
   const events = settled?.events ?? (settled ? [] : Object.values(eachOf(byId(was.events), byId(mine.events), byId(theirs.events))).sort((a, b) => (a.start ?? -1) - (b.start ?? -1) || (a.id < b.id ? -1 : 1)));
   return clean({
     ...theirs, ...mine, settled: settled ? true : undefined, events,
-    done: eachOf(was.done, mine.done, theirs.done), plan: eachOf(was.plan, mine.plan, theirs.plan),
+    done: eachOf(was.done, mine.done, theirs.done, (a, b) => ((b.at ?? 1440) < (a.at ?? 1440) ? b : a)), plan: eachOf(was.plan, mine.plan, theirs.plan),
     weather: theirs.weather?.final ? theirs.weather : mine.weather?.final ? mine.weather : either(was.weather, mine.weather, theirs.weather, (a, b) => a ?? b),
   });
 }
 
 /** A short mark of a text, the same on every device. */
 const markOf = (text) => [...text].reduce((sum, c) => Math.imul(sum ^ c.codePointAt(0), 16777619) >>> 0, 2166136261).toString(36);
+/** A locked photo and the one it was before are the same picture. */
+const picture = (photo) => photo?.first ?? photo?.id;
 /** What two devices wrote about the same day. The words of both stay: `also` holds the other version. */
 function twoEntries(was, mine, theirs, newest) {
-  const also = Object.values(eachOf(byId(was.also), byId(mine.also), byId(theirs.also)));
+  const others = Object.values(eachOf(byId(was.also), byId(mine.also), byId(theirs.also)));
   const text = either(was.text ?? '', mine.text ?? '', theirs.text ?? '', (a, b) => {
     if (a.includes(b.trim())) return a; // one is just the longer one
     if (b.includes(a.trim())) return b;
-    if (!also.some((x) => x.text === b)) also.push({ id: `${newest.theirs.at}-${markOf(b)}`, text: b, at: newest.theirs.at });
+    if (!others.some((x) => x.text === b)) others.push({ id: `${newest.theirs.at}-${markOf(b)}`, text: b, at: newest.theirs.at });
     return a;
   });
   const photo = either(was.photo, mine.photo, theirs.photo, (a, b) => {
-    if (a && b && !also.some((x) => x.photo?.id === b.id)) also.push({ id: `photo-${b.id}`, photo: b, at: newest.theirs.at });
+    if (a && b && picture(a) === picture(b)) return a.id < b.id ? a : b; // every device picks the same one
+    if (a && b && !others.some((x) => picture(x.photo) === picture(b))) others.push({ id: `photo-${b.id}`, photo: b, at: newest.theirs.at });
     return a ?? b;
   });
+  const also = others.filter((x) => !x.photo || picture(x.photo) !== picture(photo));
   return clean({ ...theirs, ...mine, text, also, photo, mood: either(was.mood, mine.mood, theirs.mood, newest.pick), habits: eachOf(was.habits, mine.habits, theirs.habits, newest.pick) });
 }
 
-/** Pages that can't be read here. Both versions are kept until someone opens the lock (safe.js). */
-function twoLocked(was, newest, { others = [], ...page }, at) {
-  const both = (from) => ({ ...newest, ...((newest.mark || page.mark) && { mark: true }), others: [...newest.others ?? [], ...others, { at, page, ...(from && { was: from }) }] });
+/** Every version in a kept page by itself. */
+const versionsIn = ({ others = [], mark, ...page }) => [page, ...others.flatMap((x) => versionsIn(x.page))];
+const holds = (big, small) => versionsIn(small).every((x) => versionsIn(big).some((y) => same(x, y)));
+/**
+ * Pages that can't be read here. Both versions are kept until someone opens the lock (safe.js). `was` is what both
+ * started from, so the other one stays whole: taken apart, its pieces would look as if they had deleted each other.
+ */
+function twoLocked(was, newest, page, at) {
+  if (holds(newest, page)) return newest;
+  if (holds(page, newest)) return page;
+  const both = (from) => ({ ...newest, ...((newest.mark || page.mark) && { mark: true }), others: [...newest.others ?? [], { at, page, ...(from && { was: from }) }] });
   const next = both(was);
   return JSON.stringify(next).length > LONGEST * 1.5 ? both() : next;
 }
@@ -116,7 +128,10 @@ export async function openJournal({ shelf, table = TABLE, hear = () => {}, now =
     const old = items.get(key);
     if (same(get(key), value) && (value !== undefined || !old || old.gone)) return null;
     const base = old?.sent ? { seq: old.seq, was: old.gone ? undefined : old.value } : { seq: old?.seq ?? 0, was: old?.was };
-    if (value === undefined && !base.seq && !out.has(key) && !(key in given)) return [key, undefined]; // nobody else ever heard of it
+    if (value === undefined && !base.seq && !out.has(key) && !(key in given)) {
+      if (!old || !at.era) return [key, undefined]; // nobody else ever heard of it
+      base.was = old.value; // it may have been sent before this page was opened, without an answer
+    }
     return [key, { ...(value === undefined ? { gone: true } : { value }), at: now(), sent: false, ...base }];
   }
   /** Changes pages, given as [key, value], or deletes them with undefined. Resolves to whether all of it was saved. */
@@ -172,7 +187,7 @@ export async function openJournal({ shelf, table = TABLE, hear = () => {}, now =
       flush();
       const sent = batch();
       for (const s of sent) out.set(s.key, [...(out.get(s.key) ?? []).slice(-4), { gone: s.gone, value: s.gone ? undefined : JSON.parse(s.value) }]);
-      const answer = await ask({ after: at.after, items: sent, now: now() });
+      const answer = await ask({ era: at.era, after: at.after, items: sent, now: now() });
       flush(); // you may have typed on while it was on its way
       if (at.era && at.era !== answer.era) { // everything online was deleted since, so all of it is new there
         await store([...items].map(([key, item]) => [key, item.gone ? undefined : { value: item.value, at: item.at, seq: 0, sent: false }]));
@@ -193,6 +208,8 @@ export async function openJournal({ shelf, table = TABLE, hear = () => {}, now =
   return {
     get, put, putAll, exchange,
     get waiting() { return waiting().length; },
+    /** Whether this browser still has what a page said before it was locked, for as long as that hasn't been sent. */
+    get uncovered() { return [...items].some(([key, item]) => key.startsWith('entry/') && item.was && !item.was.locked && item.value?.locked); },
     /** Whether this browser has read what is online. */
     get online() { return Boolean(at.era); },
     /** Whether there is anything to say to the server, whose last change was `seq`. */

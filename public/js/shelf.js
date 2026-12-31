@@ -65,6 +65,7 @@ export async function openShelf({ indexedDB = globalThis.indexedDB, Channel = gl
     }
     for (const [t, key] of [...list, ...again]) owed.delete(`${t}/${key}`);
     channel?.postMessage({ table, changes });
+    for (const [t, key, value] of again) channel?.postMessage({ table: t, changes: [[key, value]] });
   }
 
   return {
@@ -88,8 +89,8 @@ export async function openShelf({ indexedDB = globalThis.indexedDB, Channel = gl
       if (!db) await open();
       return answer(db.transaction(table).objectStore(table).getAllKeys());
     },
-    /** Empties a table. */
-    async clear(table) { const all = await this.keys(table); if (all.length) await put(table, all.map((key) => [key, undefined])); },
+    /** Empties a table, also of what there was no room for. */
+    async clear(table) { const all = [...new Set([...await this.keys(table), ...tables.get(table)?.keys() ?? []])]; if (all.length) await put(table, all.map((key) => [key, undefined])); },
     /** tell(table, keys): another tab saved something. */
     listen(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     get owes() { return owed.size > 0; },
