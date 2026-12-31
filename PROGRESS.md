@@ -4,10 +4,22 @@ The live site is what is on `main`.
 
 ## Doing
 
-Twelve rounds of improvements are finished on the `improvements` branch: search, a tour, a focus timer, an evening look back and a new README. Next is putting them live. [ROADMAP.md](ROADMAP.md) has the scores.
+Araw is becoming a journal too: it remembers every day, and any date opens as a page to write on. This is built on the `journal` branch, on this computer only. Nothing from it is live.
 
 - [x] Make a GitHub key that can only read, and paste it in
 - [x] Put it live and check it there with the real projects
+- [x] Twelve rounds of improvements on the `improvements` branch: search, a tour, a focus timer, an evening look back and a new README. [ROADMAP.md](ROADMAP.md) has the scores
+- [ ] Safe saving: say so when a save fails and keep what was typed, and move to the browser's bigger storage with nothing lost
+- [ ] Remember every day: one record per day of what was done, planned, on the calendar, and the weather
+- [ ] Encrypt the journal on the server before any of it is saved
+- [ ] Day pages: tap any date for its sky, its weather, what was done as stars, and a box to write in
+- [ ] Download everything as one readable file, and restore from it
+- [ ] Search every day, and "On this day"
+- [ ] Mood, and up to five small daily habits
+- [ ] Look back at a week and a month
+- [ ] One photo a day, made smaller before it is saved
+- [ ] An optional lock with a passphrase only you know
+- [ ] A made-up journal in the sample, README and guide, every test, a full code review, and old data opened in the new version
 
 ## Done
 
@@ -37,9 +49,18 @@ Twelve rounds of improvements are finished on the `improvements` branch: search,
 
 ## Questions for you
 
-- [ ] Put the `improvements` branch live.
+- [ ] Put the `improvements` branch live, and later the `journal` branch. The journal also needs one change to the live database.
+- [ ] You said "keep track of everything". Money, health and fitness are left out for now. Do you want any of them?
 - [ ] Sign in on a real phone. Left out for now.
 - [ ] Try it in Safari and Firefox, and install it on a real phone. Only Chrome's engine was tested here.
+
+Choices made for the journal, easy to change:
+
+- Days are kept forever. The other choice is to delete them after some years.
+- The first three things to track are writing, mood and habits.
+- It stays one app, and the real journal is only behind your sign-in. The other choice is a separate app.
+- There is no daily reminder.
+- Buttons and labels are in English. You can write in any language.
 
 Choices made along the way, easy to change:
 
