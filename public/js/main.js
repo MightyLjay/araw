@@ -110,6 +110,7 @@ const stale = () => { everything = null; version++; diary?.remember(); };
 let diary = null; // the journal of the open mode, once it is here
 const gyms = {}; // what the Gym page saved, of each mode
 let gym = null; // and of the open one, once it is here
+let refused = ''; // why signing out had to wait, until you close the settings
 let dayPage = null; // and its page of one day
 let backPage = null; // and the one that looks back
 const diaries = {};
@@ -1595,7 +1596,7 @@ function drawSettings() {
   for (const el of document.querySelectorAll('[data-served]')) el.hidden = el.dataset.served !== String(mine.served);
   $('mine-kept').textContent = !store.works() ? "This browser won't let Araw save anything, so your tasks last until you close this page." : `Today's date, live weather and your own tasks, saved in this browser${online ? ' and online' : ''}. Unfinished tasks carry over to tomorrow.`;
   $('online').hidden = !online;
-  if (!$('erase').dataset.sure) $('online-status').textContent = !online ? '' : account.trouble ? `${account.waiting ? 'Your last changes are only in this browser for now.' : 'Looking for changes from your other devices failed.'} ${account.trouble}` : 'Everything is saved online.';
+  if (!$('erase').dataset.sure) $('online-status').textContent = !online ? '' : account.trouble ? `${account.waiting ? 'Your last changes are only in this browser for now.' : 'Looking for changes from your other devices failed.'} ${account.trouble}` : refused || `Everything is saved online${gym?.store.busy ? ', except the workout that is still going on' : ''}.`;
   const button = $('google-button');
   button.hidden = ['missing', 'loading'].includes(mine.status) || (mine.served && mine.status === 'on' && mine.canWrite && mine.canReadMail);
   button.textContent = { on: mine.served ? (mine.canWrite ? 'Allow Gmail' : 'Allow changes') : 'Disconnect Google', off: 'Connect Google', expired: 'Sign in again', asking: 'Open it again' }[mine.status] ?? 'Try again';
@@ -1748,7 +1749,8 @@ $('copy-cancel').addEventListener('click', () => withCopies((c) => c.cancel()));
 $('google-button').addEventListener('click', () => (mine.status === 'on' && !mine.served ? mine.disconnect() : mine.connect()));
 $('sign-out').addEventListener('click', async () => {
   let cleared;
-  try { cleared = await account.signOut(); } catch (error) { $('online-status').textContent = error.message; return; }
+  refused = '';
+  try { cleared = await account.signOut(); } catch (error) { $('online-status').textContent = refused = error.message; return; }
   signedOut(cleared ? "Signed out. Your day is saved online, and isn't in this browser any more." : 'You were signed out already, so your day stays in this browser.');
 });
 $('erase').addEventListener('click', async () => {
@@ -1764,7 +1766,7 @@ $('erase').addEventListener('click', async () => {
   try { back = await account.erase(); } catch (error) { $('online-status').textContent = error.message; return; }
   signedOut(`Deleted everything that was saved online${back ? '' : '. Google may still list Araw. You can remove it at myaccount.google.com/connections'}`);
 });
-const calmErase = () => { delete $('erase').dataset.sure; $('erase').textContent = 'Delete what is saved online'; };
+const calmErase = () => { refused = ''; delete $('erase').dataset.sure; $('erase').textContent = 'Delete what is saved online'; };
 $('about').addEventListener('close', calmErase);
 function signedOut(message) {
   mine.disconnect();
