@@ -20,6 +20,7 @@ Out of 10, given as strictly as a stranger would. A 9 means I would show it to a
 | 4 | 7.5 | 8.5 | 8 | 8 | 8.5 | 8 |
 | 5 | 8 | 8.5 | 8 | 8 | 8.5 | 8 |
 | 6 | 8 | 8.5 | 8 | 8 | 8.5 | 9 |
+| 7 | 8.5 | 8.5 | 8 | 8 | 8.5 | 9 |
 
 Why, in round 1:
 
@@ -48,7 +49,6 @@ None of the five pages offers a demo you can use without signing up. Araw opens 
 
 Ranked by how much it would impress a visitor for the work it takes.
 
-- [ ] **An ending for the day.** At sunset, look back at what got done and decide what moves to tomorrow.
 - [ ] **Focus on one task.** The sun crosses the whole sky in the time the task takes.
 - [ ] **Read an email beside the list** on wide screens, so the inbox isn't half empty.
 - [ ] **Run the tests on GitHub** for every push, with a badge in the README.
@@ -70,3 +70,4 @@ Rounds 4, 8 and 12 add nothing new. They fix, tidy and polish.
 4. **Polish.** The empty row for planned tasks is gone until there is a plan. A long headline stops before the note beside it. The window behind the second button now leads with your own day, and is half as long. On a phone, the Undo message moves to the top while you type, so it isn't behind the keys.
 5. **Search, with Ctrl+K.** Finds any event, email, to-do, project or button, adds what you type, and "6pm" shows what your day looks like then. The top bar fits every width from 320 pixels up.
 6. **A short tour.** Five stops where the page shows itself: the sun moves, the briefing changes, the to-dos get planned, the box types by itself and the boats sail in. It leaves everything as it was. First impression goes to 9: a stranger now learns what this is without reading a word of the README.
+7. **An ending for the day.** After sunset, everything done becomes a star in one constellation. Each to-do that is left gets a time tomorrow, around what is already on the calendar. "Play the day" now ends there too.

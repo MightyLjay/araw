@@ -4,6 +4,7 @@ import { createCalendar } from './calendar.js';
 import { daysBetween, keyOf, nearName, say, shift, weekStart } from './dates.js';
 import { $, closeBeside, fill, h, plainNote } from './dom.js';
 import { createEditor } from './editor.js';
+import { createEvening } from './evening.js';
 import { allDayOn, applied, onDay } from './events.js';
 import { findSlot, overlapping, planDay, planned } from './planner.js';
 import { asTask, parse } from './parse.js';
@@ -307,7 +308,7 @@ function play() {
   if (calm.matches) {
     setNow(from, { byHand: false });
     playing.timer = setInterval(() => {
-      if (now + 30 > until) return stopPlaying();
+      if (now + 30 > until) return finale();
       setNow(now + 30, { byHand: false });
     }, 1500);
     return;
@@ -315,12 +316,18 @@ function play() {
   const began = performance.now();
   const step = (time) => {
     const t = from + Math.max(0, time - began) * (SPAN / 30000);
-    if (t >= until) { setNow(until, { byHand: false }); return stopPlaying(); }
+    if (t >= until) { setNow(until, { byHand: false }); return finale(); }
     if (Math.round(t / 5) * 5 !== now) setNow(t, { byHand: false });
     paintSky(t);
     playing.frame = requestAnimationFrame(step);
   };
   playing.frame = requestAnimationFrame(step);
+}
+
+/** The sample day ends with a look back at it. On your own day the evening hasn't happened yet. */
+function finale() {
+  stopPlaying();
+  if (mode === 'sample') evening.open();
 }
 
 /** The one entrance: the sun comes up to the time the page opens at. */
@@ -441,10 +448,14 @@ function drawBriefing(day) {
   $('greeting').textContent = hello(b);
   fill($('headline'), b.headline, () => words(b.headline, 'headline'));
   fill($('summary'), b.sentences, () => b.sentences.flatMap((s, i) => [...words(s, `s${i}`), ' ']));
+  $('look-back').hidden = !isOver(now);
   const sun = $('sun');
   sun.setAttribute('aria-valuenow', clamp(now, DAY_START, DAY_END));
   sun.setAttribute('aria-valuetext', `${clock(now)}. ${plain(b.headline)}`);
 }
+
+/** Once the sun is down, there is a day to look back at. */
+const isOver = (t) => t >= (light(todayKey()).sunset ?? 18 * 60);
 
 const LINES = ['greeting', 'headline', 'summary'];
 const ruler = createRuler((pieces) => {
@@ -469,7 +480,7 @@ function holdHeight() {
   for (let t = DAY_START; t <= DAY_END; t += 5) times.push(t);
   const versions = times.map((t) => {
     const b = briefing({ ...day, now: t });
-    return [['rest', ''], ['greeting', hello(b)], ['headline', plain(b.headline)], ['summary', b.sentences.map(plain).join(' ')]];
+    return [['rest', ''], ['greeting', hello(b)], ['headline', plain(b.headline)], ['summary', b.sentences.map(plain).join(' ')], ...(isOver(t) ? [['look-back', '']] : [])];
   });
   $('briefing').style.minHeight = `${ruler.tallest(versions, size?.width)}px`;
 }
@@ -1022,6 +1033,7 @@ function deeds() {
     !own && { title: 'Show me around', detail: 'A short tour. The page shows itself', icon: 'today', words: 'tour help start guide', run: () => tour.start() },
     { title: 'New event', icon: 'calendar', words: 'add create calendar', run: () => $('new-event').click() },
     ...Object.keys(VIEWS).filter((name) => name !== view).map((name) => ({ title: VIEWS[name], detail: 'Go to this section', icon: SECTION_ICONS[name], words: 'go open section', run: () => open(name) })),
+    { title: isOver(now) ? 'Look back at today' : 'Today so far', detail: 'What you did, and what is left over', icon: 'today', words: 'evening review done end day stars', run: () => evening.open() },
     sunset && { title: 'Sunset', detail: `Move the sun to ${clock(sunset)}`, icon: 'today', words: 'evening time', run: () => travel(sunset) },
     sunrise && { title: 'Sunrise', detail: `Move the sun to ${clock(sunrise)}`, icon: 'today', words: 'morning time', run: () => travel(sunrise) },
     { title: own ? 'Back to the sample' : 'Open my day', detail: own ? undefined : "Today's date, live weather and your own tasks", icon: 'today', words: 'own mine switch', run: () => $('switch').click() },
@@ -1056,6 +1068,30 @@ createFinder({
   },
   note: () => (!usesGoogle() || mine.status === 'on' ? null : mine.status === 'loading' ? 'Still reading your calendar and inbox.' : 'Your calendar and inbox are not here to search until you connect Google.'),
 });
+
+/* ---------- the end of the day ---------- */
+
+const evening = createEvening({
+  day() {
+    const day = today();
+    return { ...day, today: todayKey(), over: isOver(now), next: day.tomorrow };
+  },
+  tomorrow: () => onDay(all(), shift(todayKey(), 1)),
+  async book(slots) {
+    const { plan } = structuredClone(saved);
+    const made = [];
+    for (const { task, ...slot } of slots) {
+      const { event } = await saveEvent(null, { title: task.title, kind: 'focus', task: task.id, ...slot });
+      made.push(event);
+    }
+    change((s) => { for (const e of made) delete s.plan[e.task]; });
+    toast(`Put ${made.length} ${made.length === 1 ? 'to-do' : 'to-dos'} on tomorrow's calendar`, async () => {
+      for (const e of made) await remove(e, false, true);
+      change((s) => { s.plan = plan; });
+    });
+  },
+});
+$('open-evening').addEventListener('click', () => evening.open());
 
 /* ---------- the tour ---------- */
 

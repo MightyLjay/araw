@@ -33,6 +33,7 @@ There are four sections, shown one at a time: **Today**, **Calendar**, **Inbox**
 - **Opens without a connection.** After one visit the page works offline, and it can be installed as an app from the browser's menu.
 - **A tour that uses the real page.** Press **Show me around**: the sun moves, the to-dos get planned and the box types by itself. Afterwards everything is as you left it.
 - **Search, with Ctrl+K.** Finds any event, email, to-do or project. Type "6pm" and it tells you what your day looks like then, and moves the sun there.
+- **An ending.** Once the sun is down, everything you did becomes a star, joined into one constellation. What's left over gets a time tomorrow, if you want.
 - **Play the day.** Runs from morning to night in under 30 seconds.
 - **A 3D sea and sky.** Waves, sun, moon, cloud and rain are drawn live on the graphics chip. The sun you drag is the light on the water, and the cloud hangs over the hours it will rain.
 
@@ -120,6 +121,7 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/dates.js` | Days, weeks and months |
 | `public/js/planner.js` | Finds free time and fits tasks into it |
 | `public/js/parse.js` | Reads what you type into quick add |
+| `public/js/evening.js` | The look back at the end of the day |
 | `public/js/tour.js` | The tour, where the page shows itself |
 | `public/js/finder.js` | The search window |
 | `public/js/find.js`, `public/js/things.js` | What it searches, and what fits best |

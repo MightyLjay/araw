@@ -41,6 +41,7 @@
   <link rel="modulepreload" href="js/finder.js">
   <link rel="modulepreload" href="js/things.js">
   <link rel="modulepreload" href="js/tour.js">
+  <link rel="modulepreload" href="js/evening.js">
   <link rel="modulepreload" href="js/planner.js">
   <link rel="modulepreload" href="js/projects.js">
   <link rel="modulepreload" href="js/progress.js">
@@ -84,6 +85,7 @@
       <p class="greeting" id="greeting"></p>
       <h2 class="headline" id="headline"></h2>
       <p class="summary" id="summary"></p>
+      <p class="look-back" id="look-back" hidden><button type="button" class="ghost" id="open-evening">Look back at today</button></p>
     </section>
 
     <section class="briefing fleet-intro" aria-label="Your projects">
@@ -251,6 +253,27 @@
         <button type="submit" class="solid" id="editor-save">Save</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="evening" aria-labelledby="evening-title">
+    <div class="night">
+      <h2 id="evening-title"></h2>
+      <p id="evening-told"></p>
+      <div class="constellation">
+        <svg width="100" aria-hidden="true"><polyline id="evening-line"/></svg>
+        <ol id="evening-stars"></ol>
+      </div>
+    </div>
+    <div class="leftover">
+      <h3 id="evening-head"></h3>
+      <p class="meta" id="evening-hint"></p>
+      <ul id="evening-left"></ul>
+      <p id="evening-next"></p>
+      <div class="dialog-actions">
+        <button type="button" class="outline" id="close-evening">Close</button>
+        <button type="button" class="solid" id="evening-move"></button>
+      </div>
+    </div>
   </dialog>
 
   <dialog id="finder" aria-label="Search">
