@@ -8,6 +8,8 @@
   "scripts": {
     "start": "node scripts/serve.js",
     "server": "npx wrangler dev",
-    "test": "node --test \"tests/*.test.js\""
+    "test": "node --test \"tests/*.test.js\"",
+    "gym": "npm --prefix gym run build",
+    "test:gym": "npm --prefix gym test"
   }
 }

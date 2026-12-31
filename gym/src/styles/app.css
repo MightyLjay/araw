@@ -1,0 +1,10 @@
+.backup-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.section-message:not(:empty) {
+  margin-top: 12px;
+  font-weight: 600;
+}

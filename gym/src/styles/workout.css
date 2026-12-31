@@ -1,0 +1,279 @@
+.routine-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+.routine-card {
+  position: relative;
+  display: grid;
+}
+.routine-start {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-height: 128px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--field);
+  text-align: left;
+}
+.routine-start:hover {
+  border-color: var(--action);
+}
+.routine-start.empty {
+  border: 2px dashed var(--line);
+  background: none;
+  color: var(--ink);
+}
+.routine-name {
+  padding-right: 64px;
+  font: 700 1.875rem/1 var(--display);
+}
+.routine-exercises {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.routine-summary {
+  color: var(--action);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.routine-delete {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  font-size: 0.9375rem;
+}
+
+.workout-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  background: var(--ground);
+}
+.gym .workout-header input.workout-name {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 700 1.875rem/1.1 var(--display);
+}
+.gym .workout-time {
+  color: var(--muted);
+  font-size: 1.625rem;
+}
+.workout-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.gym .workout-meta label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gym .workout-meta select {
+  width: auto;
+}
+.workout-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 24px;
+}
+
+.exercise-card {
+  margin-bottom: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--field) 60%, var(--ground));
+}
+.exercise-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.exercise-card small {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.exercise-actions {
+  display: flex;
+  gap: 16px;
+  margin-top: 2px;
+}
+
+.set-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 72px 60px 46px;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -4px;
+  padding: 4px;
+  border-radius: 12px;
+}
+.set-row.edit {
+  grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) 44px;
+}
+.set-row.edit.set-heading span:not(:first-child) {
+  text-align: center;
+}
+.set-row.done {
+  background: color-mix(in srgb, var(--sun) 26%, transparent);
+}
+.gym .set-row input {
+  padding: 0 4px;
+  text-align: center;
+}
+.set-heading {
+  padding-block: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.set-number {
+  font-weight: 700;
+  text-align: center;
+}
+.set-previous {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.set-tick {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--muted);
+}
+.done .set-tick {
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--on-action);
+}
+
+.gym .picker-group h3 {
+  margin: 18px 0 2px;
+  font: 600 1rem/1.4 var(--body);
+  color: var(--muted);
+}
+.picker-group button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 4px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.picker-group button:hover {
+  background: var(--soft);
+}
+.picker-group small {
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: right;
+}
+.picker-empty {
+  margin-top: 12px;
+}
+.custom-exercise {
+  margin-top: 16px;
+}
+.custom-exercise summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--action);
+  font-weight: 600;
+  cursor: pointer;
+}
+.custom-exercise form {
+  display: grid;
+  gap: 12px;
+}
+
+.rest-timer {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 8px 8px 8px 18px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #12204a;
+  color: #fff;
+  box-shadow: 0 8px 24px rgb(8 14 44 / 0.35);
+}
+.rest-timer > * {
+  position: relative;
+}
+.rest-timer .rest-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: #2a57b8;
+}
+.gym .rest-timer b {
+  margin-right: auto;
+  font-size: 2rem;
+}
+.rest-timer button {
+  min-width: 46px;
+  min-height: 46px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.16);
+  font-weight: 600;
+}
+.rest-timer button:hover {
+  background: rgb(255 255 255 / 0.28);
+}
+.rest-timer :focus-visible {
+  outline-color: #fff;
+}
+/* The sun is up: go. */
+.rest-timer.over {
+  background: var(--sun);
+  color: #12204a;
+}
+.rest-timer.over .rest-fill {
+  display: none;
+}
+.rest-timer.over button {
+  background: rgb(18 32 74 / 0.14);
+}
+@media (max-width: 760px) {
+  .rest-timer {
+    bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+}

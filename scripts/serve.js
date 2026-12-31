@@ -18,6 +18,7 @@ const types = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.glb': 'model/gltf-binary',
   '.webmanifest': 'application/manifest+json',
 };
 

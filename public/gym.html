@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- The 3D body's pictures are inside its file, and are read through blob: addresses. Only this page allows that. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Gym: Araw</title>
+  <meta name="description" content="Log your workouts and watch a 3D body change with your training, weight and height.">
+  <meta name="theme-color" content="#1a4aa0">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="gym-app/gym.css">
+  <link rel="modulepreload" href="gym-app/gym.js">
+</head>
+<body class="gym" data-tab="body">
+  <a class="skip" href="#gym">Skip to the content</a>
+  <header class="sky">
+    <div class="bar">
+      <h1 class="wordmark"><a href="./">Araw</a></h1>
+      <nav class="sections" id="sections" aria-label="Sections">
+        <a href="./#today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/><circle cx="12" cy="12" r="4"/></svg><span>Today</span></a>
+        <a href="./#calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h16M8 3.5v4M16 3.5v4"/><rect x="4" y="5.5" width="16" height="15" rx="2.5"/></svg><span>Calendar</span></a>
+        <a href="./#inbox"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 6 7.5-6"/></svg><span>Inbox</span></a>
+        <a href="./#projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 3.5v12M12.5 4.5c4 2.5 6 6 6.5 10h-6.5M10.5 7.5c-2.5 2-4 4.5-4.5 7h4.5M3.5 17.5h17c-1 2-2.5 3-4.5 3h-8c-2 0-3.5-1-4.5-3z"/></svg><span>Projects</span></a>
+        <a href="gym" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M6.5 8v8M9.5 5.5v13M14.5 5.5v13M17.5 8v8"/></svg><span>Gym</span></a>
+      </nav>
+      <div class="bar-actions" id="gym-actions"></div>
+    </div>
+    <div class="gym-bar">
+      <nav class="gym-tabs" id="gym-tabs" aria-label="In the gym"></nav>
+      <p id="made-up" hidden>Mika's gym is made up, so try anything.</p>
+    </div>
+  </header>
+  <main id="gym" tabindex="-1"><p class="gym-wait">Opening the gym…</p></main>
+  <p class="meta gym-where" id="gym-where" role="status"></p>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/gympage.js"></script>
+</body>
+</html>

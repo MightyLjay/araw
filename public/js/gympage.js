@@ -1,0 +1,81 @@
+// The Gym page. It opens the gym that belongs to the open day, your own or the sample's, puts the sky over it, and
+// hands the rest to the part that draws it: gym-app/, which is built from the gym/ folder.
+import { createAccount } from './account.js';
+import { keyOf, shift, weekStart } from './dates.js';
+import { $ } from './dom.js';
+import { exampleGym, gymOf } from './gym.js';
+import { keepForLater } from './offline.js';
+import { sky } from './sky.js';
+import * as store from './store.js';
+import { at } from './time.js';
+import { toast } from './toast.js';
+
+const own = store.setting('mode') === 'mine';
+const tuesday = shift(weekStart(keyOf()), 1); // the sample is always this week's Tuesday, at 7:40 in the morning
+const [y, m, d] = tuesday.split('-').map(Number);
+const ahead = own ? 0 : new Date(y, m - 1, d, 7, 40).getTime() - Date.now();
+const now = () => Date.now() + ahead;
+
+/** The same sky as over the rest of Araw. */
+function paintSky() {
+  const time = new Date(now());
+  const s = sky(at(time.getHours(), time.getMinutes()));
+  const root = document.documentElement.style;
+  for (const name of ['top', 'middle', 'haze', 'horizon']) root.setProperty(`--sky-${name}`, s[name]);
+  root.setProperty('--water', s.deep);
+  document.body.toggleAttribute('data-night', s.night);
+}
+paintSky();
+setInterval(paintSky, 60000);
+$('made-up').hidden = own;
+
+const listeners = new Set();
+let gym = null;
+let asked = false;
+const account = own && createAccount({ gym: async () => gym, onDay() {}, onChange: tellWhere });
+
+/** Where the gym is saved, in the words of the rest of Araw. */
+function where() {
+  if (!own) return 'This gym is made up, and what you change in it stays in this browser.';
+  if (!gym.lasts) return "This browser doesn't let Araw save anything, so what you log is gone when you close the page.";
+  if (account.state !== 'in') return account.state === 'unknown' && store.setting('google') ? 'Saved in this browser. It goes online once there is a connection.' : 'Saved in this browser only.';
+  return gym.book.waiting ? `Saved in this browser, and not online yet.${account.trouble ? ` ${account.trouble}` : ''}` : 'Saved online with your account.';
+}
+function tellWhere() { if (gym) $('gym-where').textContent = where(); }
+
+async function open() {
+  if (own) await store.open();
+  gym = await gymOf(own ? 'mine' : 'sample', {
+    tuesday, now,
+    hear() { for (const listener of listeners) listener(); tellWhere(); },
+    wrote() {
+      if (!own) return;
+      account.wrote();
+      if (!asked) { asked = true; navigator.storage?.persist?.().catch(() => {}); } // so the browser doesn't clear it to make room
+    },
+  });
+  // On a device that hasn't read your gym yet, it comes first. But not for long, as you may be waiting to start.
+  if (own && !gym.book.online && !gym.data.workouts.length && store.syncState()?.seq) await Promise.race([account.check(), new Promise((done) => setTimeout(done, 4000))]);
+  // Until you log something of your own, an example shows what it will look like.
+  const { workouts, bodyLogs, profile } = gym.data;
+  const example = own && !(workouts.length && bodyLogs.length && profile?.heightCm) ? await exampleGym(keyOf()) : null;
+  const app = await import('../gym-app/gym.js');
+  app.open($('gym'), {
+    store: gym, example, now, toast, where,
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+    places: { tabs: $('gym-tabs'), actions: $('gym-actions') },
+  });
+  tellWhere();
+  store.setSetting('gym', true); // from now on its files are kept up to date for when there is no connection
+  if (!own) return;
+  await account.check();
+  setInterval(() => account.tick(), 5000);
+  addEventListener('online', () => account.sync());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') account.hurry(); else account.tick(); });
+}
+
+open().catch((error) => {
+  console.error(error);
+  $('gym').textContent = "The gym couldn't open. Check your connection, then reload the page. What you logged is still here.";
+});
+keepForLater({ gym: true });

@@ -1,0 +1,179 @@
+/* The Gym page on top of Araw's own styles (public/app.css), which hold the colours, fonts and buttons. */
+body.gym {
+  --arc: 26px;
+  --sea: 14px;
+  --soft: color-mix(in srgb, var(--action) 9%, var(--ground));
+  --danger: var(--late);
+}
+.gym * {
+  min-width: 0;
+}
+html:has(body.gym) {
+  scroll-padding-top: 76px;
+}
+
+/* ---------- the top of the page ---------- */
+
+.gym .wordmark a {
+  color: inherit;
+  text-decoration: none;
+}
+/* The sky is a strip over the workout and the history, and the whole picture behind the 3D body. */
+.gym .sky {
+  padding-bottom: calc(var(--band) - 4px);
+}
+.gym[data-tab='body'] .sky {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  overflow: visible;
+  background: none;
+  padding: 0;
+  pointer-events: none;
+}
+.gym[data-tab='body'] .sky :is(a, button) {
+  pointer-events: auto;
+}
+.gym-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 20px;
+  padding: 14px var(--pad) 0;
+}
+.gym-tabs {
+  display: flex;
+  gap: 6px;
+}
+.gym-tabs a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 2px solid rgb(255 255 255 / 0.55);
+  border-radius: 10px;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.gym-tabs a:hover {
+  border-color: #fff;
+}
+.gym-tabs [aria-current] {
+  border-color: #fff;
+  background: #fff;
+  color: #12204a;
+}
+.live-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--sun);
+}
+#made-up {
+  font-size: 0.9688rem;
+}
+
+/* ---------- things used everywhere ---------- */
+
+.gym .view {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 28px var(--pad) 0;
+}
+.gym :is(h2, h3) {
+  font: 600 1.5rem/1.2 var(--display);
+}
+.gym .view-title {
+  font-size: 2rem;
+}
+.gym .wide {
+  width: 100%;
+}
+.gym :is(.solid, .outline).wide {
+  min-height: 50px;
+}
+.gym .danger {
+  color: var(--danger);
+}
+.gym .muted,
+.gym .small {
+  color: var(--muted);
+}
+.gym .small {
+  font-size: 0.9688rem;
+}
+.gym .icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.gym .icon-button:hover {
+  color: var(--ink);
+}
+.gym .note {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--flash);
+  font-size: 0.9688rem;
+}
+.gym .number {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 16px text stops iPhones zooming in when a field is tapped. */
+.gym input:not([type='radio'], [type='file']),
+.gym select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--ink);
+  font-size: 1rem;
+}
+.gym input::placeholder {
+  color: color-mix(in srgb, var(--muted) 72%, transparent);
+}
+.gym input[aria-invalid='true'] {
+  border-color: var(--danger);
+  outline-color: var(--danger);
+}
+.gym label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.gym-wait,
+.load-error {
+  display: grid;
+  place-items: center;
+  min-height: 60svh;
+  padding: 120px 24px 40px;
+  text-align: center;
+}
+.gym[data-tab='body'] .gym-wait {
+  min-height: 78svh;
+  background: linear-gradient(var(--sky-top), var(--sky-middle) 45%, var(--sky-haze) 70%, var(--sky-horizon) 80%, var(--water));
+  color: #fff;
+}
+.gym-where {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 36px var(--pad) 32px;
+}

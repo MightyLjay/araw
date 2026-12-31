@@ -1,0 +1,50 @@
+.gym .sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 86dvh;
+  margin: auto auto 0;
+  padding: 0;
+  overscroll-behavior: contain;
+  border-radius: 16px 16px 0 0;
+}
+.sheet-content {
+  padding: 18px 20px calc(20px + env(safe-area-inset-bottom));
+  outline: 0;
+}
+.sheet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.gym .sheet-header h2 {
+  font-size: 1.75rem;
+}
+.sheet-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+@media (min-width: 700px) {
+  .gym .sheet {
+    width: calc(100vw - 32px);
+    margin: auto;
+    border-radius: 16px;
+  }
+}
+
+/* Clear of the rest timer. */
+.gym:has(.rest-timer) .toast {
+  bottom: calc(104px + env(safe-area-inset-bottom));
+}
+@media (max-width: 760px) {
+  .gym:has(.rest-timer) .toast {
+    bottom: calc(166px + env(safe-area-inset-bottom));
+  }
+  .gym .sheet {
+    z-index: 5;
+  }
+}
