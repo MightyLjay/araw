@@ -40,6 +40,7 @@
   <link rel="modulepreload" href="js/find.js">
   <link rel="modulepreload" href="js/finder.js">
   <link rel="modulepreload" href="js/things.js">
+  <link rel="modulepreload" href="js/tour.js">
   <link rel="modulepreload" href="js/planner.js">
   <link rel="modulepreload" href="js/projects.js">
   <link rel="modulepreload" href="js/progress.js">
@@ -67,7 +68,7 @@
         <a href="#projects" data-key="nav-projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 3.5v12M12.5 4.5c4 2.5 6 6 6.5 10h-6.5M10.5 7.5c-2.5 2-4 4.5-4.5 7h4.5M3.5 17.5h17c-1 2-2.5 3-4.5 3h-8c-2 0-3.5-1-4.5-3z"/></svg><span>Projects</span><b class="count" hidden></b></a>
       </nav>
       <div class="bar-actions">
-        <button type="button" class="ghost find" id="open-find" aria-label="Search" aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><span aria-hidden="true">Search</span><kbd aria-hidden="true">Ctrl K</kbd></button>
+        <button type="button" class="ghost find" id="open-find" aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><span>Search</span><kbd aria-hidden="true">Ctrl K</kbd></button>
         <button type="button" class="ghost" id="play">Play the day</button>
         <button type="button" class="ghost" id="open-about"><span class="if-wide">Your own day</span><span class="if-small">My day</span></button>
       </div>
@@ -75,6 +76,7 @@
 
     <aside class="intro" aria-label="About this page" data-for="sample">
       <p><span class="full">Araw tells you what to do now, from your calendar, inbox and to-dos. </span>This day is made up<span class="full">, so try anything</span>.</p>
+      <button type="button" id="start-tour">Show me around</button>
       <a href="about" data-key="intro-about">How Araw works</a>
     </aside>
 
@@ -181,6 +183,16 @@
   <div id="pop" class="pop" popover></div>
 
   <div id="toast" class="toast" role="status"></div>
+  <section id="tour" class="tour" role="dialog" aria-label="A tour of Araw" aria-describedby="tour-text" hidden>
+    <p id="tour-text" aria-live="polite"></p>
+    <div class="tour-actions">
+      <span class="meta" id="tour-count"></span>
+      <button type="button" class="text" id="tour-stop">Stop</button>
+      <a class="text" id="tour-more" href="about" hidden>How Araw works</a>
+      <button type="button" class="outline" id="tour-back" hidden>Back</button>
+      <button type="button" class="solid" id="tour-next">Next</button>
+    </div>
+  </section>
 
   <dialog id="editor" aria-labelledby="editor-title">
     <h2 id="editor-title">New event</h2>

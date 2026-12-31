@@ -23,6 +23,7 @@ import { createScene } from './scene.js';
 import { sky } from './sky.js';
 import * as store from './store.js';
 import { DAY_END, DAY_START, clamp, clock, percent, shortDuration, SPAN } from './time.js';
+import { createTour, typeOut } from './tour.js';
 import { cloudAt } from './weather.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1018,6 +1019,7 @@ function deeds() {
     !$('plan-day').hidden && { title: planning, detail: planning === 'Plan my tasks' ? 'Fits your to-dos into the free time you have left today' : undefined, icon: 'task', words: 'schedule fit', run: () => { toList(); planOrClear(); } },
     own && !follow && { title: 'Back to now', icon: 'today', words: 'time clock', run: () => { travel(now); backToNow(); } },
     { title: 'Play the day', detail: 'From morning to night in 30 seconds', icon: 'today', words: 'watch animation demo', run: () => { travel(own ? DAY_START : now); play(); } },
+    !own && { title: 'Show me around', detail: 'A short tour. The page shows itself', icon: 'today', words: 'tour help start guide', run: () => tour.start() },
     { title: 'New event', icon: 'calendar', words: 'add create calendar', run: () => $('new-event').click() },
     ...Object.keys(VIEWS).filter((name) => name !== view).map((name) => ({ title: VIEWS[name], detail: 'Go to this section', icon: SECTION_ICONS[name], words: 'go open section', run: () => open(name) })),
     sunset && { title: 'Sunset', detail: `Move the sun to ${clock(sunset)}`, icon: 'today', words: 'evening time', run: () => travel(sunset) },
@@ -1030,6 +1032,7 @@ function deeds() {
 }
 
 createFinder({
+  opening: () => tour.stop(),
   things() {
     const day = today();
     return [...thingsFrom({
@@ -1053,6 +1056,80 @@ createFinder({
   },
   note: () => (!usesGoogle() || mine.status === 'on' ? null : mine.status === 'loading' ? 'Still reading your calendar and inbox.' : 'Your calendar and inbox are not here to search until you connect Google.'),
 });
+
+/* ---------- the tour ---------- */
+
+let before = null; // the day as it was when the tour began: { saved, now, view, hint, scroll }
+
+/** Sets the page up for a stop, always from the same start, so Back works too. */
+function stage({ show = 'today', t = sample.opensAt, plan = false, scroll } = {}) {
+  saved = structuredClone(before.saved);
+  saved.plan = {};
+  now = t;
+  stale();
+  if (plan) saved.plan = planDay(today()).plan;
+  $('add-text').value = '';
+  drawReading();
+  arrive(show);
+  paintSky(now);
+  scrollTo(0, 0);
+  if (!small() || !scroll) return;
+  // The card is at the bottom of a small screen, so the sea is scrolled to just above it.
+  if (scroll === 'band') scrollTo(0, Math.max(0, $('band').getBoundingClientRect().bottom - $('tour').getBoundingClientRect().top + 10));
+  else $(scroll).scrollIntoView({ block: scroll === 'briefing' ? 'start' : 'center' });
+}
+const small = () => innerWidth < 1100;
+
+/** The sun crosses the sky to `to`, with the briefing following. */
+function sweep(to, still) {
+  if (calm.matches) return setNow(to, { byHand: false });
+  const [from, began] = [now, performance.now()];
+  const step = (time) => {
+    if (!still()) return;
+    const k = clamp((time - began) / 2400, 0, 1);
+    const t = from + (to - from) * k * k * (3 - 2 * k);
+    if (Math.round(t / 5) * 5 !== now) setNow(t, { byHand: false });
+    paintSky(k < 1 ? t : to);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+const EXAMPLE = 'Dentist Friday 2pm';
+const LATER = 14 * 60 + 20;
+const tour = createTour({
+  begin() {
+    stopPlaying();
+    hideToast();
+    $('pop').hidePopover();
+    before = { saved, now, view, hint: $('hint').hidden, scroll: scrollY };
+    $('hint').hidden = true;
+  },
+  stops: () => [
+    { text: 'This line answers “what should I do now?” Araw reads the calendar, the inbox and the to-dos, and writes it out.', spot: 'headline', run: () => stage({ scroll: 'briefing' }) },
+    { text: `The sun is the clock. Move it to ${clock(LATER)}, and the answer changes: “${plain(briefing({ ...today(), now: LATER }).headline)}”`, spot: 'sun', run: (still) => { stage({ scroll: 'briefing' }); sweep(LATER, still); } },
+    { text: '“Plan my tasks” fits the to-dos into the free time between events, before each one is due.', spot: 'plan', run: () => { stage({ plan: true, scroll: 'plan' }); if (!small()) $('plan').scrollIntoView({ block: 'center' }); } },
+    { text: "Type it the way you'd say it. Araw finds the day and the time, and shows where it would go before you add it.", spot: 'add', place: 'corner', run: (still) => {
+      stage({ show: 'calendar', scroll: 'add' });
+      const put = (words) => { $('add-text').value = words; drawReading(); };
+      if (calm.matches) put(EXAMPLE); else typeOut(EXAMPLE, put, still, 70);
+    } },
+    { text: "Every project is a boat. The closer it is, the more recently it was worked on. A red flag means it's waiting for an answer.", run: () => stage({ show: 'projects', scroll: 'band' }) },
+    { text: "That's Araw. Everything you see works, so try anything.", last: true, run: () => stage({ scroll: 'briefing' }) },
+  ],
+  end() {
+    ({ saved, now } = before);
+    $('hint').hidden = before.hint;
+    $('add-text').value = '';
+    drawReading();
+    stale();
+    arrive('today');
+    paintSky(now);
+    scrollTo(0, 0);
+    before = null;
+  },
+});
+$('start-tour').addEventListener('click', () => tour.start());
 
 /* ---------- the four sections ---------- */
 

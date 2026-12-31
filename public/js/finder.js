@@ -5,7 +5,7 @@ import { find } from './find.js';
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
 /**
- * act: things() for all there is to find, first() for what to show before anything is typed,
+ * act: opening() when the window is about to open, things() for all there is to find, first() for what to show before anything is typed,
  * typed(query) for { before, after } made from the words themselves (`sure` when they can hardly mean a search), and note() for what can't be searched right now.
  * Each thing is { title, detail, icon, words, run }.
  */
@@ -54,6 +54,7 @@ export function createFinder(act) {
 
   function open() {
     if (box.open || document.querySelector('dialog[open]')) return;
+    act.opening();
     things = act.things();
     input.value = '';
     draw();

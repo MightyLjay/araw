@@ -31,6 +31,7 @@ There are four sections, shown one at a time: **Today**, **Calendar**, **Inbox**
 - **Projects as boats.** Each project is a vinta, a sailboat from the southern Philippines with a striped sail. The closer the boat, the more recently you worked on it. The sail goes up as the steps get done, and a red flag means the project has a question for you.
 - **A tracker for every project.** Click a boat to see how many steps are done, what comes next, the questions that are open and the latest change. Add steps of your own, tick them off, or give any step a time on the calendar.
 - **Opens without a connection.** After one visit the page works offline, and it can be installed as an app from the browser's menu.
+- **A tour that uses the real page.** Press **Show me around**: the sun moves, the to-dos get planned and the box types by itself. Afterwards everything is as you left it.
 - **Search, with Ctrl+K.** Finds any event, email, to-do or project. Type "6pm" and it tells you what your day looks like then, and moves the sun there.
 - **Play the day.** Runs from morning to night in under 30 seconds.
 - **A 3D sea and sky.** Waves, sun, moon, cloud and rain are drawn live on the graphics chip. The sun you drag is the light on the water, and the cloud hangs over the hours it will rain.
@@ -119,6 +120,7 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/dates.js` | Days, weeks and months |
 | `public/js/planner.js` | Finds free time and fits tasks into it |
 | `public/js/parse.js` | Reads what you type into quick add |
+| `public/js/tour.js` | The tour, where the page shows itself |
 | `public/js/finder.js` | The search window |
 | `public/js/find.js`, `public/js/things.js` | What it searches, and what fits best |
 | `public/js/reading.js` | Shows what quick add understood while you type |

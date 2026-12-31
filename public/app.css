@@ -98,7 +98,7 @@ button { cursor: pointer; background: none; border: 0; user-select: none; -webki
 .bar-actions { display: flex; gap: 10px; }
 .find { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; } .find svg { width: 22px; margin: 0 -3px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 .find kbd { padding: 1px 7px; border-radius: 6px; background: rgb(255 255 255 / .16); font: 600 .875rem/1.4 var(--body); }
-@media (max-width: 1099.98px) { .find { padding-inline: 10px; } .find :is(span, kbd) { display: none; } }
+@media (max-width: 1099.98px) { .find { padding-inline: 10px; } .find kbd { display: none; } .find span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 @media (hover: none) { .find kbd { display: none; } }
 @media (min-width: 900px) { .if-small { display: none; } } @media (max-width: 899.98px) { .if-wide { display: none; } }
 @media (min-width: 760.02px) and (max-width: 899.98px) { .bar { gap: 8px; } .sections { margin-left: 0; gap: 0; } .sections a { padding-inline: 8px; } .bar .ghost { padding-inline: 9px; } }
@@ -140,14 +140,15 @@ body[data-view]:not([data-ready]) :is(.briefing, .band, main) { visibility: hidd
 /* For someone who has never seen Araw. It uses the empty side of the sky, or one line above the briefing where there is no room. */
 .intro { padding: clamp(20px, 3.4vh, 40px) var(--pad) 0; line-height: 1.45; }
 .intro p { display: inline; } .intro .full { display: none; }
-.intro a { margin-left: .4em; color: inherit; font-weight: 600; text-underline-offset: 3px; }
+.intro :is(a, button) { margin-left: .4em; color: inherit; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; } .intro a { display: none; }
 .intro + .briefing { padding-top: 10px; }
 body:not([data-view='today']) .intro { display: none; }
 @media (min-width: 1100px) {
   .intro { position: absolute; z-index: 1; right: var(--pad); width: 290px; padding: clamp(20px, 3.4vh, 40px) 0 0; }
   .intro p { display: block; } .intro .full { display: inline; }
-  .intro a { display: inline-flex; align-items: center; min-height: 44px; margin: 14px 0 0; padding: 8px 18px; border: 2px solid rgb(255 255 255 / .55); border-radius: 10px; text-decoration: none; }
-  .intro a:hover { border-color: #fff; }
+  .intro :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; margin: 14px 0 0; }
+  .intro button { margin-right: 18px; padding: 8px 18px; border: 2px solid rgb(255 255 255 / .55); border-radius: 10px; text-decoration: none; }
+  .intro button:hover { border-color: #fff; }
   .intro + .briefing { padding-top: clamp(20px, 3.4vh, 40px); }
   body[data-view='today'] .sky:has(.intro:not([hidden])) .briefing { max-width: min(860px + 2 * var(--pad), 100% - 290px - 40px); } /* a long headline stops before the note */
 }
@@ -481,6 +482,14 @@ dialog::backdrop { background: rgb(8 14 44 / .6); }
 .sign-add { background: linear-gradient(var(--action) 0 0) center / 14px 2.5px no-repeat, linear-gradient(var(--action) 0 0) center / 2.5px 14px no-repeat; }
 #finder .find-none:not(:empty) { margin: 0; padding: 18px 22px 10px; } #finder .find-note { margin: 0; } #finder .find-note:not(:empty) { padding: 10px 22px 14px; border-top: 1px solid var(--line); }
 dialog p { margin-top: 10px; } dialog h3 { margin-top: 20px; font: 600 1.25rem/1.2 var(--display); display: flex; align-items: center; gap: 10px; }
+/* The tour's card, and the ring around what it talks about. */
+.tour { position: fixed; z-index: 5; inset: auto 12px calc(82px + env(safe-area-inset-bottom)); max-width: 460px; margin-inline: auto; padding: 16px 18px 12px; border-radius: 14px; background: var(--ground); color: var(--ink); box-shadow: 0 0 0 1px rgb(255 255 255 / .16), 0 14px 44px rgb(8 14 44 / .5); line-height: 1.45; }
+.tour[hidden] { display: none; }
+.tour-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; } .tour-actions .meta { margin-right: auto; } .tour-actions .text { display: inline-flex; align-items: center; } .tour-actions [hidden] { display: none; }
+.toured { outline: 3px solid var(--sun); outline-offset: 8px; border-radius: 4px; } .headline.toured { width: fit-content; } .sun.toured { border-radius: 50%; }
+.touring .intro { visibility: hidden; }
+@media (min-width: 760.02px) { .tour { bottom: 20px; } }
+@media (min-width: 1100px) { .tour { inset: 88px var(--pad) auto auto; width: 350px; margin: 0; } .tour[data-place="corner"] { inset: auto auto 24px var(--pad); } }
 .tag { padding: 3px 9px; border-radius: 6px; background: var(--sun); color: #12204a; font: 600 .9375rem/1.3 var(--body); }
 .status { font-weight: 600; }
 .online-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin-top: 12px; }
@@ -498,7 +507,7 @@ dialog p { margin-top: 10px; } dialog h3 { margin-top: 20px; font: 600 1.25rem/1
 /* ---------- Windows' high contrast ---------- */
 /* Backgrounds and shadows are gone there, so what they showed gets a line, and what is chosen gets the system's own colour. */
 @media (forced-colors: active) {
-  .solid, .event, .block, .chip, .slot-hint, .kinds span, .swatch, .pop, .toast, .count, .asking { border: 1px solid; }
+  .solid, .event, .block, .chip, .slot-hint, .kinds span, .swatch, .pop, .toast, .tour, .count, .asking { border: 1px solid; }
   .sections a:not([aria-current]) > span, .tabs button:not([aria-pressed="true"]), .pick:not([aria-pressed="true"]) { border-color: Canvas; }
   .views [aria-pressed="true"], .project-row[aria-pressed="true"], #found [aria-selected="true"], .kinds input:checked + span, .today b { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .project-row[aria-pressed="true"] *, #found [aria-selected="true"] * { color: inherit; } .sign-event { border: 1px solid; }
