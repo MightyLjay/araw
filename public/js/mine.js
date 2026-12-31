@@ -257,14 +257,16 @@ export function createMine(onChange, account) {
 
     async setCity(name) {
       const place = await findCity(name);
-      if (!place) return false;
+      if (place) await this.useCity(place);
+      return Boolean(place);
+    },
+    async useCity(place) {
       city = place;
       sure = true;
       weather = null;
       weatherState = 'loading';
       store.setSetting('city', place);
       await readWeather();
-      return true;
     },
     async connect() {
       if (google.served() && status === 'failed') return this.refresh(true);

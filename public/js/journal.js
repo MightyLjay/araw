@@ -39,13 +39,15 @@ function twoDays(was, mine, theirs) {
   });
 }
 
+/** A short mark of a text, the same on every device. */
+const markOf = (text) => [...text].reduce((sum, c) => Math.imul(sum ^ c.codePointAt(0), 16777619) >>> 0, 2166136261).toString(36);
 /** What two devices wrote about the same day. The words of both stay: `also` holds the other version. */
 function twoEntries(was, mine, theirs, newest) {
   const also = Object.values(eachOf(byId(was.also), byId(mine.also), byId(theirs.also)));
   const text = either(was.text ?? '', mine.text ?? '', theirs.text ?? '', (a, b) => {
     if (a.includes(b.trim())) return a; // one is just the longer one
     if (b.includes(a.trim())) return b;
-    if (!also.some((x) => x.text === b)) also.push({ id: `${newest.theirs.at}-${b.length}`, text: b, at: newest.theirs.at });
+    if (!also.some((x) => x.text === b)) also.push({ id: `${newest.theirs.at}-${markOf(b)}`, text: b, at: newest.theirs.at });
     return a;
   });
   return clean({ ...theirs, ...mine, text, also, mood: either(was.mood, mine.mood, theirs.mood, newest.pick), habits: eachOf(was.habits, mine.habits, theirs.habits, newest.pick) });
@@ -93,16 +95,23 @@ export async function openJournal({ shelf, table = TABLE, hear = () => {}, now =
   }
   const get = (key) => { const item = items.get(key); return !item ? given[key] : item.gone ? undefined : item.value; };
 
-  /** Changes one page, or deletes it with undefined. Resolves to whether it was saved. */
-  function put(key, value) {
+  /** A page with something else in it, as [key, item], or null if that changes nothing. */
+  function changed(key, value) {
     const old = items.get(key);
-    if (same(get(key), value) && (value !== undefined || !old || old.gone)) return Promise.resolve(true);
+    if (same(get(key), value) && (value !== undefined || !old || old.gone)) return null;
     const base = old?.sent ? { seq: old.seq, was: old.gone ? undefined : old.value } : { seq: old?.seq ?? 0, was: old?.was };
-    if (value === undefined && !base.seq && !out.has(key) && !(key in given)) { const saved = store([[key, undefined]]); hear([key]); return saved; } // nobody else ever heard of it
-    const saved = store([[key, { ...(value === undefined ? { gone: true } : { value }), at: now(), sent: false, ...base }]]);
-    hear([key]);
+    if (value === undefined && !base.seq && !out.has(key) && !(key in given)) return [key, undefined]; // nobody else ever heard of it
+    return [key, { ...(value === undefined ? { gone: true } : { value }), at: now(), sent: false, ...base }];
+  }
+  /** Changes pages, given as [key, value], or deletes them with undefined. Resolves to whether all of it was saved. */
+  function putAll(pages) {
+    const changes = pages.map(([key, value]) => changed(key, value)).filter(Boolean);
+    if (!changes.length) return Promise.resolve(true);
+    const saved = store(changes);
+    hear(changes.map(([key]) => key));
     return saved;
   }
+  const put = (key, value) => putAll([[key, value]]);
 
   const waiting = () => [...items].filter(([, item]) => !item.sent);
   function batch() {
@@ -165,7 +174,7 @@ export async function openJournal({ shelf, table = TABLE, hear = () => {}, now =
   }
 
   return {
-    get, put, exchange,
+    get, put, putAll, exchange,
     get waiting() { return waiting().length; },
     /** Whether this browser has read what is online. */
     get online() { return Boolean(at.era); },

@@ -1235,6 +1235,7 @@ function deeds() {
     { title: own ? 'Back to the sample' : 'Open my day', detail: own ? undefined : "Today's date, live weather and your own tasks", icon: 'today', words: 'own mine switch', run: () => $('switch').click() },
     !own && { title: 'Start the sample over', icon: 'today', words: 'reset clear', run: () => $('reset').click() },
     own && { title: 'Settings', detail: 'City, Google and what is saved online', icon: 'today', words: 'weather sign in out account', run: () => $('open-about').click() },
+    own && { title: 'Download everything', detail: 'Your days, to-dos and events as one file', icon: 'today', words: 'backup export save copy restore import', run: () => { $('open-about').click(); $('copy-save').click(); $('copy-save').focus(); } },
     { title: 'How Araw works', icon: 'today', words: 'about code github help', run: () => { location.href = 'about'; } },
   ].filter(Boolean);
 }
@@ -1617,6 +1618,27 @@ $('open-about').addEventListener('click', () => { stopPlaying(); $('about').show
 $('close-about').addEventListener('click', () => $('about').close());
 closeBeside($('about'));
 $('switch').addEventListener('click', () => { $('about').close(); show(mode === 'mine' ? 'sample' : 'mine'); });
+/** Downloading everything, and putting it back. */
+let copies = null;
+const withCopies = async (run) => {
+  try {
+    copies ??= (await import('./copies.js')).createCopies({
+      book: async () => (await openDiary('mine')).book, state: () => saved, adopted: (state) => store.adopted(state, date), today: () => date,
+      city: () => store.setting('city'),
+      latest: async () => { if (account.state !== 'in') return ''; await account.sync(); return account.trouble; },
+      take(next, city) {
+        if (city && !store.setting('city')) mine.useCity(city);
+        return change((s) => Object.assign(s, next));
+      },
+    });
+    await run(copies);
+  } catch (error) { console.warn(error); $('copy-status').textContent = "That didn't work. Check your connection and try again."; }
+};
+$('copy-save').addEventListener('click', () => { diary?.writeDown(); withCopies((c) => c.download()); });
+$('copy-open').addEventListener('click', () => $('copy-file').click());
+$('copy-file').addEventListener('change', () => { const [file] = $('copy-file').files; $('copy-file').value = ''; withCopies((c) => c.choose(file)); });
+$('copy-restore').addEventListener('click', () => withCopies((c) => c.restore()));
+$('copy-cancel').addEventListener('click', () => withCopies((c) => c.cancel()));
 $('google-button').addEventListener('click', () => (mine.status === 'on' && !mine.served ? mine.disconnect() : mine.connect()));
 $('sign-out').addEventListener('click', async () => {
   let cleared;

@@ -140,6 +140,8 @@ export function load(mode, date) {
   const state = mended(read(KEYS[mode]));
   return mode === 'mine' ? newDay(state, date) : rebase(state, date);
 }
+/** A day from somewhere else, such as a file, as it stands today. */
+export const adopted = (state, date) => newDay(mended(state), date);
 /** Resolves to whether it was saved. */
 export const save = (mode, state) => write(KEYS[mode], state);
 /** A broken day doesn't count, or what is missing from it would look deleted and disappear online too. */

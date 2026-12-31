@@ -1,5 +1,5 @@
 // The page of one day: its whole sky from dawn to night, what happened in it, and room to write.
-import { daysBetween, say } from './dates.js';
+import { daysBetween, keyOf, say } from './dates.js';
 import { $, fill, h } from './dom.js';
 import { colours, sky } from './sky.js';
 import { clamp, clock, DAY_END, DAY_START, percent, shortDuration, SPAN } from './time.js';
@@ -17,6 +17,7 @@ function howFar(date, today) {
   if (Math.abs(away) < 2) return ['Yesterday', 'Today', 'Tomorrow'][away + 1];
   return away < 0 ? `${-away} days ago` : `In ${away} days`;
 }
+const otherFrom = (at) => { const d = new Date(at); return `Another version of this page${at ? `, from ${say(keyOf(d), { month: 'long', day: 'numeric' })} at ${clock(d.getHours() * 60 + d.getMinutes())}` : ''}`; };
 const askFor = (date, today) => { const away = daysBetween(today, date); return away === 0 ? 'Write about today' : `Write ${away > 0 ? 'for' : 'about'} ${Math.abs(away) < 7 ? say(date, { weekday: 'long' }) : say(date, { month: 'long', day: 'numeric' })}`; };
 
 /** What happened in a day as rows, in the order it happened. `over` is the minute up to which the day has gone. */
@@ -131,7 +132,7 @@ export function createDayPage(act) {
 
   /** What another device wrote on the same page at the same time. */
   const drawOthers = () => fill(others, began?.also ?? [], () => (began?.also ?? []).map((x) => h('div', { class: 'other' },
-    h('p', { class: 'meta' }, `Written on another device at the same time${x.at ? `, ${clock(new Date(x.at).getHours() * 60 + new Date(x.at).getMinutes())}` : ''}`),
+    h('p', { class: 'meta' }, otherFrom(x.at)),
     h('blockquote', {}, x.text),
     h('div', { class: 'other-actions' },
       h('button', { type: 'button', class: 'outline', 'data-key': `join-${x.id}`, onclick: () => settle(x, true) }, 'Add it to this page'),

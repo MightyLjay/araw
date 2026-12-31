@@ -21,6 +21,7 @@ What Araw does, how to connect it to your own accounts, and what each file is fo
 - **An ending.** Once the sun is down, everything you did becomes a star, joined into one constellation. What's left over gets a time tomorrow, if you want.
 - **Play the day.** Runs from morning to night in under 30 seconds.
 - **A page for every day.** Press any date and the whole day opens as one wide sky, from dawn to night, with its weather, its events on the shore, and a star for everything you finished at the time you ticked it. Under it is room to write. Days you wrote about get a turned-down corner in the calendar.
+- **Everything in one file.** Your days, to-dos and events download as a page that any browser can open. Araw can put it all back from the same file, and keeps what is there already.
 - **A 3D sea and sky.** Waves, sun, moon, cloud and rain are drawn live on the graphics chip. The sun you drag is the light on the water, and the cloud hangs over the hours it will rain.
 
 In the sample, changes are saved in your browser and go nowhere else.
@@ -122,6 +123,7 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/journal.js` | Every day so far, and how two devices' versions of a page are put together |
 | `public/js/record.js` | What is remembered of a day, and filling in the days before |
 | `public/js/diary.js` | Writes down each day while it goes on |
+| `public/js/backup.js`, `public/js/copies.js` | Everything as one file you can read, and the buttons to download it and put it back |
 | `public/js/daypage.js`, `public/journal.css` | The page of one day: its sky, what happened, and room to write |
 | `public/js/memories.js` | Mika's journal, for the sample |
 | `public/js/toast.js` | The message at the bottom, with its Undo |
