@@ -39,6 +39,8 @@ function goBack() {
 
 /** Undo is far down the page, so Ctrl+Z does the same while the message is there. In a text field it undoes your typing. */
 export function listen() {
+  // The keyboard stays where it is. On a phone the message is at the top while you type, and it would move away under your finger.
+  $('toast').addEventListener('mousedown', (e) => e.preventDefault());
   $('toast').addEventListener('focusin', (e) => { if (e.relatedTarget && !$('toast').contains(e.relatedTarget)) from = e.relatedTarget; });
   addEventListener('keydown', (e) => {
     if (!undo || e.key?.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;

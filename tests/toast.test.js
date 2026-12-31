@@ -41,6 +41,13 @@ test('the message goes away by itself, but not while you are on its Undo', (t) =
   assert.equal(box.shown, false);
 });
 
+test('pressing Undo leaves the keyboard where you type, so the message stays under your finger', (t) => {
+  const { box } = page(t);
+  let stopped = false;
+  box.on.mousedown({ preventDefault: () => { stopped = true; } });
+  assert.equal(stopped, true);
+});
+
 test('Undo gives the keyboard back', (t) => {
   const { box, thing } = page(t);
   const before = thing('button');
