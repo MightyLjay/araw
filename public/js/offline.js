@@ -1,12 +1,25 @@
 // Lets Araw open without a connection, once it has been opened with one. sw.js does the work.
+
+/** What a page fetches only when you ask for it: the journal, its lock and its copies. */
+export const LATER = ['journal.css', ...['backup', 'copies', 'daypage', 'diary', 'habits', 'journal', 'lock', 'lookback', 'memories', 'photos', 'recall', 'record', 'safe']
+  .map((name) => `js/${name}.js`)];
+
 export async function keepForLater() {
   // On your own computer the page is always there, and an old copy would only get in the way.
   if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+  const first = !navigator.serviceWorker.controller; // asked now, because sw.js takes over the page as soon as it starts
   try {
     await navigator.serviceWorker.register('sw.js');
-    if (navigator.serviceWorker.controller) return; // everything already passes through it
-    const files = performance.getEntriesByType('resource').map((entry) => entry.name)
-      .filter((name) => new URL(name).origin === location.origin && !/^\/(api|local)\//.test(new URL(name).pathname));
-    await (await caches.open('araw')).addAll([...new Set(['./', 'about', 'about.css'].map((name) => new URL(name, location).href).concat(files))]);
+    const kept = await caches.open('araw');
+    if (first) { // from the next visit on, everything passes through it
+      const files = performance.getEntriesByType('resource').map((entry) => entry.name)
+        .filter((name) => new URL(name).origin === location.origin && !/^\/(api|local)\//.test(new URL(name).pathname));
+      await kept.addAll([...new Set(['./', 'about', 'about.css'].map((name) => new URL(name, location).href).concat(files))]);
+    }
+    // On every visit, so these are never older than the page itself. What didn't change isn't sent again.
+    if (navigator.connection?.saveData) return;
+    if (document.readyState !== 'complete') await new Promise((done) => addEventListener('load', done, { once: true }));
+    await new Promise((done) => setTimeout(done, 1500)); // after the page has what it needs
+    await kept.addAll(LATER.map((name) => new URL(name, location).href));
   } catch { /* the page still works, it just needs a connection to open */ }
 }

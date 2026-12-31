@@ -4,7 +4,7 @@ The live site is what is on `main`.
 
 ## Doing
 
-Araw is a journal too now: it remembers every day, and any date opens as a page to write on. All of it is built, on the `journal` branch and on this computer only. Nothing from it is live, and it waits for the first question below.
+Araw is a journal too now: it remembers every day, and any date opens as a page to write on. All of it is live since December 31, 2026.
 
 - [x] Make a GitHub key that can only read, and paste it in
 - [x] Put it live and check it there with the real projects
@@ -20,6 +20,7 @@ Araw is a journal too now: it remembers every day, and any date opens as a page 
 - [x] One photo a day, made smaller before it is saved
 - [x] An optional lock with a passphrase only you know
 - [x] A made-up journal in the sample, README and guide, every test, a full code review, and old data opened in the new version
+- [x] Put the improvements and the journal live, with the two new tables in the live database, and check it there signed in and signed out
 
 ## Done
 
@@ -43,7 +44,8 @@ Araw is a journal too now: it remembers every day, and any date opens as a page 
 - [x] What a code review found in the journal's pages: 14 bugs, in changing photos, in Undo and in restoring while you type
 - [x] What a code review found in saving and the lock: 13 bugs. Five could lose words or photos when two devices wrote at once or the lock changed
 - [x] Thousands of made-up orders in which two or three devices write, lock, open, go offline and save. They found more bugs that no review had, such as two devices correcting the same page forever, all fixed. 20 of those orders are now part of the tests
-- [x] Every test again for the journal: 269 automatic tests, two devices on Cloudflare's local engine, desktop and phone size, accessibility, ten years of locked pages, and data from the live version opened in this one
+- [x] The journal opens without a connection after one visit, also if you never opened it before. Found while checking the live site
+- [x] Every test again for the journal: 272 automatic tests, two devices on Cloudflare's local engine, desktop and phone size, accessibility, ten years of locked pages, and data from the live version opened in this one
 
 ## To improve
 
@@ -56,7 +58,6 @@ Araw is a journal too now: it remembers every day, and any date opens as a page 
 
 ## Questions for you
 
-- [ ] Put the `improvements` branch live, and later the `journal` branch. The journal also needs two changes to the live database first: a table for the pages and one for the photos.
 - [ ] You said "keep track of everything". Money, health and fitness are left out for now. Do you want any of them?
 - [ ] Sign in on a real phone. Left out for now.
 - [ ] Try it in Safari and Firefox, and install it on a real phone. Only Chrome's engine was tested here.

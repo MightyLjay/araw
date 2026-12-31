@@ -14,7 +14,7 @@ What Araw does, how to connect it to your own accounts, and what each file is fo
 - **Inbox tabs.** Emails that need an answer come first, then Primary, Updates, Promotions and Social. Make a task from an email, and ticking it off marks the email as answered.
 - **Projects as boats.** Each project is a vinta, a sailboat from the southern Philippines with a striped sail. The closer the boat, the more recently you worked on it. The sail goes up as the steps get done, and a red flag means the project has a question for you.
 - **A tracker for every project.** Click a boat to see how many steps are done, what comes next, the questions that are open and the latest change. Add steps of your own, tick them off, or give any step a time on the calendar.
-- **Opens without a connection.** After one visit the page works offline, and it can be installed as an app from the browser's menu.
+- **Opens without a connection.** After one visit the page and your journal work offline, and it can be installed as an app from the browser's menu.
 - **A tour that uses the real page.** Press **Show me around**: the sun moves, the to-dos get planned and the box types by itself. Afterwards everything is as you left it.
 - **Search, with Ctrl+K.** Finds any event, email, to-do or project. Type "6pm" and it tells you what your day looks like then, and moves the sun there.
 - **A timer you can see.** Press **Focus**, pick a to-do, and the sun crosses the whole sky in exactly the time it takes. When it sets, time is up. **Fast forward** shows it in seconds.

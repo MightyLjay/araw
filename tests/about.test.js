@@ -53,7 +53,7 @@ test('the examples of quick add are what it really understands', () => {
   }
 });
 
-test('the first visit stays under 200 KB, fonts included', () => {
+test('the page opens with less than 200 KB, fonts included', () => {
   const files = [...home.matchAll(/(?:href|src)="((?:js|fonts)\/[^"]+|app\.css)"/g)].map((m) => m[1]);
   assert.ok(files.length > 25);
   const sent = [...new Set(files)].reduce((sum, name) => sum + (name.endsWith('woff2') ? read(`public/${name}`).length : gzipSync(read(`public/${name}`)).length), gzipSync(home).length);

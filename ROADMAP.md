@@ -27,7 +27,7 @@ Out of 10, given as strictly as a stranger would. A 9 means I would show it to a
 | 11 | 9 | 9 | 8.5 | 8 | 9 | 9 |
 | 12 | 9 | 9 | 8.5 | 9 | 9 | 9 |
 
-Reliability stays at 8.5. There are 150 tests, but they have never run on GitHub, and Araw was never opened in Safari, in Firefox or on a real phone. All of that is under "Needs my OK".
+Reliability stays at 8.5. The 272 tests run on GitHub with every push now, but Araw was never opened in Safari, in Firefox or on a real phone. That is under "Needs my OK".
 
 Why, in round 1:
 
@@ -64,7 +64,6 @@ Rounds 4, 8 and 12 added nothing new. They fixed, tidied and polished.
 
 ## Needs my OK
 
-- Putting any of this online: pushing to GitHub and deploying. The tests start running on GitHub, and the badge in the README turns green, with the first push.
 - Trying it on a real phone, which needs you.
 - Your name and a link to your portfolio on the page. The page links to the code only.
 - Downloading the free test versions of Firefox and Safari's engine, to try Araw in them.
