@@ -2,11 +2,13 @@
 import { daysBetween, keyOf, say } from './dates.js';
 import { $, fill, h } from './dom.js';
 import { createHabits, createMoods } from './habits.js';
+import { createUnlock } from './lock.js';
 import { frame, NotAPhoto, shrink } from './photos.js';
 import { colours, sky, wholeSky } from './sky.js';
 import { clamp, clock, DAY_END, DAY_START, percent, shortDuration, SPAN } from './time.js';
 
 const PAUSE = 500; // saves this long after the last letter
+const LOCKED_PAUSE = 150; // sooner with a lock, as nothing can be encrypted any more once the page is closing
 const MOST = 60000; // characters on a page
 const NO_PHOTO = "This browser has no room left for the photo. It's here until you close the page.";
 const NOT_HERE = "This photo isn't on this device yet. It shows up once you're online.";
@@ -35,13 +37,14 @@ export function rowsOf({ done = {}, plan = {}, events = [] }, over) {
 /**
  * act: today(), now() for the minute the day has got to, record(date), light(date), entry(date), write(date, next, began),
  * go(by) to turn the page, where() for where it was saved, before(date) for the pages of the same date earlier, and
- * open(date) for one of those, photos() for where the photos are (photos.js), habits() and putHabit(id, habit), and said(message, undo).
+ * open(date) for one of those, photos() for where the photos are (photos.js), safe() for the lock (safe.js), forgot() for a lost passphrase, habits() and putHabit(id, habit), and said(message, undo).
  */
 export function createDayPage(act) {
   let date = null;
   let began; // the page as it was when this box last had the same words
   let timer = 0;
   let light = null;
+  let shut = false; // whether this page needs the passphrase first
 
   const canvas = h('canvas', { width: 160, height: 60, 'aria-hidden': 'true' });
   const scene = h('div', { class: 'day-scene', 'aria-hidden': 'true' });
@@ -74,6 +77,7 @@ export function createDayPage(act) {
   };
   const habits = createHabits(forHabits, { whole: true });
   const todays = createHabits(forHabits); // the same boxes, on Today
+  const unlock = createUnlock({ name: 'day', safe: act.safe, forgot: act.forgot, opened: () => { if (date) self.write(); } });
   const listHead = h('h3', {});
   const list = h('ul', { class: 'day-list happened' });
   const then = h('div', { class: 'then' });
@@ -83,7 +87,7 @@ export function createDayPage(act) {
     h('div', { class: 'day-hours', 'aria-hidden': 'true' }, h('div', { class: 'track' }, h('div', { class: 'hours' }, Array.from({ length: SPAN / 60 + 1 }, (_, i) => DAY_START + i * 60)
       .map((t) => h('span', { class: (t / 60) % 3 ? '' : 'major', style: `left:${percent(t)}%` }, (t / 60) % 3 ? String((t / 60) % 12 || 12) : clock(t).replace(':00', '')))))),
     h('div', { class: 'day-body' },
-      h('section', { class: 'writing', 'aria-labelledby': 'write-title' }, head, moods.el, picture, box, others, h('div', { class: 'write-foot' }, pick, status), file, habits.el),
+      h('section', { class: 'writing', 'aria-labelledby': 'write-title' }, head, unlock.el, moods.el, picture, box, others, h('div', { class: 'write-foot' }, pick, status), file, habits.el),
       h('section', { class: 'happenings' }, listHead, list, then)),
   );
 
@@ -127,7 +131,7 @@ export function createDayPage(act) {
   const tell = (text, bad = false) => { status.textContent = text; status.classList.toggle('error', bad); };
   function typed() {
     clearTimeout(timer);
-    timer = setTimeout(save, PAUSE);
+    timer = setTimeout(save, act.safe().on ? LOCKED_PAUSE : PAUSE);
     tell(box.value.length >= MOST ? 'This page is full. Go on in the next day, or in a shorter version.' : '');
   }
   /** Saves what is in the box, if it changed. */
@@ -192,14 +196,14 @@ export function createDayPage(act) {
   const altOf = (day) => `Your photo of ${say(day, { month: 'long', day: 'numeric' })}`;
   function drawPhoto(ahead) {
     const photo = began?.photo;
-    pick.hidden = Boolean(photo) || ahead;
+    pick.hidden = Boolean(photo) || ahead || shut;
     fill(picture, [date, photo], () => (photo ? [frame(act.photos(), photo, { alt: altOf(date), missing: NOT_HERE }), h('div', { class: 'picture-actions' },
       h('button', { type: 'button', class: 'text quiet', 'data-key': 'photo-change', onclick: () => file.click() }, 'Change photo'),
       h('button', { type: 'button', class: 'text quiet', 'data-key': 'photo-remove', onclick: removePhoto }, 'Remove photo'))] : []));
   }
   // A picture can also be pasted, or dropped anywhere on the page.
   const pictureIn = (data) => [...data?.files ?? []].find((x) => x.type.startsWith('image/'));
-  const welcome = (e) => date <= act.today() && [...e.dataTransfer?.types ?? []].includes('Files');
+  const welcome = (e) => date <= act.today() && !shut && [...e.dataTransfer?.types ?? []].includes('Files');
   box.addEventListener('paste', (e) => { const one = pictureIn(e.clipboardData); if (one && date <= act.today()) { e.preventDefault(); addPhoto(one); } });
   $('day').addEventListener('dragover', (e) => { if (welcome(e)) e.preventDefault(); });
   $('day').addEventListener('drop', (e) => { if (!welcome(e)) return; e.preventDefault(); const one = pictureIn(e.dataTransfer); if (one) addPhoto(one); else tell("That isn't a picture.", true); });
@@ -234,7 +238,12 @@ export function createDayPage(act) {
     fill(title, [date], () => [say(date, { weekday: 'long', month: 'long', day: 'numeric', ...(date.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }) })]);
     about.textContent = `${[howFar(date, today), high != null && `high of ${high}°`, ...light.rains.map((r) => `rain from ${clock(r.start)} to ${clock(r.end)}`)].filter(Boolean).join(', ')}.`;
     toToday.hidden = date === today;
-    head.textContent = askFor(date, today);
+    if (act.safe().shutOn(date) && timer) save(); // it closed while you typed, and what you typed waits there
+    shut = act.safe().shutOn(date);
+    for (const el of [box, status]) el.hidden = shut;
+    unlock.el.hidden = !shut;
+    if (shut) unlock.draw();
+    head.textContent = shut ? 'This page is locked' : askFor(date, today);
     box.placeholder = date > today ? 'Something to remember for that day' : 'What happened, and how was it?';
     listHead.textContent = date > today ? 'On the calendar' : date === today ? 'Today' : 'That day';
     const signature = [date, today, rows, light];
@@ -252,15 +261,16 @@ export function createDayPage(act) {
     if (!sun.hidden) { const { altitude, moon } = sky(now, light); sun.classList.toggle('moon', moon); sun.style.cssText = `left:${percent(now)}%;top:${90 - altitude * 78}%`; }
     // New words from another device. What is being typed here is saved first, so it is never lost.
     if (!timer) { began = act.entry(date); if ((began?.text ?? '') !== box.value) put(began?.text ?? ''); }
-    moods.el.hidden = date > today;
+    moods.el.hidden = date > today || shut;
     moods.draw(began?.mood);
     habits.draw(date, began?.habits);
+    if (shut) habits.el.hidden = true;
     drawPhoto(date > today);
     drawOthers();
   }
   const shine = (id, on) => scene.querySelector(`[data-star="${CSS.escape(id)}"]`)?.classList.toggle('lit', on);
 
-  return {
+  const self = {
     draw, save,
     /** Turns to a day. */
     show(next) {
@@ -277,9 +287,10 @@ export function createDayPage(act) {
     /** Another day of the same sort of page, or none. */
     close() { save(); date = null; },
     /** Today's habits to tick, for a place on another page. */
-    habitsIn(place) { if (todays.el.parentNode !== place) place.append(todays.el); todays.draw(act.today(), act.entry(act.today())?.habits); return !todays.el.hidden; },
-    write() { box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); },
+    habitsIn(place) { if (todays.el.parentNode !== place) place.append(todays.el); todays.draw(act.today(), act.entry(act.today())?.habits); return !todays.el.hidden && !act.safe().shutOn(act.today()); },
+    write() { if (shut) return unlock.focus(); box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); },
     /** Where it was saved can change later, once it went online. */
     told() { if (status.textContent && !timer && !status.classList.contains('error')) tell(act.where()); },
   };
+  return self;
 }

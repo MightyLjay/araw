@@ -24,6 +24,7 @@ What Araw does, how to connect it to your own accounts, and what each file is fo
 - **Mood and habits.** How a day was is one of five sorts of weather, and up to five small habits get a star when you tick them.
 - **Look back.** A week or a month is drawn as one sky, coloured by how each day was, and told in a few sentences: what you wrote, what you finished, your habits, and where the time went.
 - **One photo a day.** Choose, paste or drop a picture. It is made small in the browser, loses the place and camera written in it, and is encrypted on the server.
+- **An optional lock.** With a passphrase only you know, your journal is encrypted in the browser before it is saved. Nobody can reset it.
 - **Any day again.** The search finds every page by its words, and everything you finished or went to. Typing “Dec 24”, “last Friday” or “a year ago” opens that day. Each page shows what you wrote on the same date before.
 - **Everything in one file.** Your days, to-dos and events download as a page that any browser can open. Araw can put it all back from the same file, and keeps what is there already.
 - **A 3D sea and sky.** Waves, sun, moon, cloud and rain are drawn live on the graphics chip. The sun you drag is the light on the water, and the cloud hangs over the hours it will rain.
@@ -69,6 +70,7 @@ With its small server, Araw keeps you signed in and shows the same to-dos on you
 - **Who can get in:** one Google account, the owner's. Your sign-in is a cookie that scripts can't read, and other sites can't use it.
 - **Every day so far.** One record for each day: the to-dos you finished, your plan, what was on the calendar and the weather. The daily clean-up that removes finished to-dos never touches these records. If two devices have a different record of the same day, the two are put together.
 - **What can be read on the server:** the records are encrypted with AES-256-GCM before they reach the database, each one tied to its own day. Someone with only the database sees which days have a page and nothing else. Someone with both the database and the server's key could read them.
+- **With the lock on**, not even the server can read what you write. Each page and photo is encrypted in the browser with AES-256-GCM and a random key. Your passphrase opens that key through PBKDF2 with 600,000 rounds, so guessing is slow, and neither of the two is ever sent. Still readable for the server: which days have a page or a photo, what was done and on the calendar that day, and the names of your habits. A lock like this protects what is stored. It can't protect against someone who changes Araw's own code.
 - **What it doesn't save:** your emails, and anything from your calendar besides the name, time and place of the events on days that have begun. If you turn an email into a to-do, its sender or subject becomes the to-do's title.
 - **Sign out** clears your day from that browser. **Delete what is saved online** removes everything, signs out every device and gives the key back to Google.
 
@@ -129,6 +131,8 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/diary.js` | Writes down each day while it goes on |
 | `public/js/backup.js`, `public/js/copies.js` | Everything as one file you can read, and the buttons to download it and put it back |
 | `public/js/habits.js` | How a day was, as its weather, and up to five small daily habits |
+| `public/js/safe.js` | The optional lock on your journal: everything is encrypted with a key that only your passphrase opens |
+| `public/js/lock.js` | What you see of it: the passphrase form and its part of the settings |
 | `public/js/photos.js` | The photo of a day: made small, kept here, and sent online |
 | `public/js/lookback.js` | A week or a month as one sky, told in a few sentences |
 | `public/js/recall.js` | Finding a day again: by date, by its words, and on the same date later |

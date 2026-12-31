@@ -3,6 +3,7 @@ import { daysBetween, shift } from './dates.js';
 import { h } from './dom.js';
 import { clean, merged, openJournal, same } from './journal.js';
 import { openPhotos } from './photos.js';
+import { createSafe, SHUT } from './safe.js';
 import { daysIn, onThisDay, searchDays } from './recall.js';
 import { eventsOn, fillIn, recordOf, weatherOf } from './record.js';
 
@@ -40,15 +41,20 @@ export async function createDiary(act) {
   if (!own && shelf) await moveSample(shelf, act.today()).catch(() => {});
   const sample = own ? null : await import('./memories.js');
   const given = sample?.memories(act.today()) ?? {};
-  const book = await openJournal({ shelf, given, ...(!own && { table: 'sample' }), hear: (keys) => act.changed(keys) });
+  let safe = null;
+  const book = await openJournal({ shelf, given, ...(!own && { table: 'sample' }), hear(keys) {
+    safe?.heard(keys);
+    if (!keys.length || keys.some((key) => !safe?.isQuiet(key))) act.changed(keys);
+  } });
   const photos = await openPhotos({ shelf, book, ...(own ? { signedIn: act.signedIn } : { table: 'sample-photos', given: sample.pictures }) });
   photos.tidy();
+  safe = createSafe({ book, photos, changed: act.changed, wrote: act.wrote }); // from here on, what you wrote is read and saved through it
   let timer;
   let seen = ''; // the day as this browser last saw it
   let filled = '';
   let asked = false;
 
-  const save = (key, value) => { const saved = book.put(key, value); act.wrote(); return saved; };
+  const save = (key, value) => { const saved = safe.put(key, value); saved.then(act.wrote); act.wrote(); return saved; };
 
   /** Writes down today, when something in it changed here. What another device changed is left alone. */
   function writeDown() {
@@ -67,9 +73,9 @@ export async function createDiary(act) {
     for (const [date, day] of Object.entries(fillIn({ ...past, today: act.today(), days: (d) => book.get(`day/${d}`) }))) save(`day/${date}`, day);
   }
 
-  const entry = (date) => book.get(`entry/${date}`);
+  const entry = (date) => safe.get(`entry/${date}`);
   return {
-    book, photos, writeDown, eventsOn, weatherOf, entry,
+    book, photos, safe, writeDown, eventsOn, weatherOf, entry,
     /** Something in today changed. */
     remember() { clearTimeout(timer); timer = setTimeout(writeDown, SOON); },
     /** Everything known about a day: { done, plan, events, weather }, with `events` missing if nobody knows. */
@@ -81,21 +87,22 @@ export async function createDiary(act) {
       return { ...known, events: known.settled ? known.events ?? [] : events ?? known.events, weather: known.weather ?? weatherOf(light) };
     },
     /** The days a search fits, see recall.js. */
-    search: (query) => searchDays(query, { entries: book.all('entry'), records: book.all('day'), today: act.today() }),
+    search: (query) => searchDays(query, { entries: safe.all('entry'), records: book.all('day'), today: act.today() }),
     daysIn: (query) => daysIn(query, act.today()),
     /** What you wrote on the same date before. */
-    before: (date) => onThisDay(date, book.all('entry').map(([day]) => day), entry),
+    before: (date) => onThisDay(date, safe.all('entry').map(([day]) => day), entry),
     /** Whether something was written on a day, or how it was. A habit alone doesn't count. */
-    written: (date) => { const page = entry(date); return Boolean(page && Object.keys(page).some((part) => part !== 'habits')); },
+    written: safe.written,
     habits: () => book.all('habit'),
     putHabit: (id, habit) => save(`habit/${id}`, habit),
-    habitUsed: (id) => book.all('entry').some(([, page]) => page.habits?.[id]),
+    habitUsed: (id) => safe.shut || safe.all('entry').some(([, page]) => page.habits?.[id]),
     /**
      * Saves a page. `began` is the page as it was when you began to change it. If another device changed it
      * since, both changes are kept. Resolves to whether it was saved.
      */
     write(date, next, began) {
       const now = entry(date);
+      if (now === SHUT) return save(`entry/${date}`, next); // it waits there until the lock is opened
       const value = same(now, began) ? next : merged(`entry/${date}`, began, { value: next, at: Date.now() }, now ? { value: now, at: 0 } : { gone: true, at: 0 });
       const tidy = clean(value ?? {});
       if (own && !asked) { asked = true; navigator.storage?.persist?.().catch(() => {}); } // so the browser doesn't clear it to make room

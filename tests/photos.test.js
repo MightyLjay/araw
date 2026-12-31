@@ -43,7 +43,7 @@ async function world(t) {
       },
       async add(text, date = TODAY) { const { photo } = await self.photos.add({ bytes: picture(text), w: 4, h: 3 }); await self.set(photo, date); return photo.id; },
       set: (photo, date = TODAY) => { const { photo: _, ...page } = self.book.get(`entry/${date}`) ?? {}; const next = { ...page, ...(photo && { photo }) }; return self.book.put(`entry/${date}`, Object.keys(next).length ? next : undefined); },
-      see: async (date = TODAY) => { const { photo } = self.book.get(`entry/${date}`) ?? {}; return photo && read(await self.photos.bytesOf(photo.id)); },
+      see: async (date = TODAY) => { const { photo } = self.book.get(`entry/${date}`) ?? {}; return photo && read(await self.photos.open(photo)); },
     };
     await self.open();
     return self;
@@ -185,5 +185,5 @@ test('when this browser has no room, the photo is there until the page is closed
   laptop.db.full = true;
   const { safe, photo } = await laptop.photos.add({ bytes: picture('big'), w: 4, h: 3 });
   assert.equal(safe, false);
-  assert.equal(read(await laptop.photos.bytesOf(photo.id)), 'big');
+  assert.equal(read(await laptop.photos.open(photo)), 'big');
 });

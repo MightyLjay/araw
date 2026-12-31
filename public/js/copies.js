@@ -3,11 +3,12 @@ import { asFile, changesFrom, joined, readFile, Unreadable } from './backup.js';
 import { say } from './dates.js';
 import { $ } from './dom.js';
 import { MOODS } from './habits.js';
-import { named, typeOf } from './photos.js';
+import { photosOf, typeOf } from './photos.js';
 
 const many = (n, one, more = `${one}s`) => `${n.toLocaleString('en')} ${n === 1 ? one : more}`;
 const list = (parts) => new Intl.ListFormat('en').format(parts);
 const TOGETHER = 4; // photos to get at the same time
+const SHUT = 'Your journal is locked. Open it with your passphrase first.';
 
 /** A picture as a piece of a page. It is kept outside the page's own memory, as there can be thousands. */
 const written = (bytes) => new Promise((done, fail) => {
@@ -34,7 +35,7 @@ export function saveFile(parts, name, type) {
 }
 
 /**
- * act: book() is your journal, photos() its photos, state() your to-dos and events, today() the date, city() the one you picked,
+ * act: book() is your journal as you can read it (safe.js), photos() its photos, state() your to-dos and events, today() the date, city() the one you picked,
  * latest() gets what your other devices did and resolves to why that failed, if it did, and
  * take(state, city) puts to-dos and events from a file in place, and resolves to whether they were saved.
  */
@@ -43,11 +44,17 @@ export function createCopies(act) {
   const status = (text) => { $('copy-status').textContent = text; };
   const ask = (open) => { $('copy-ask').hidden = !open; $('copy-buttons').hidden = open; };
 
+  /** Runs something with every photo of a page. */
+  const eachPhoto = (page, run) => ({ ...page, ...(page.photo && { photo: run(page.photo) }), ...(page.also && { also: page.also.map((x) => (x.photo ? { ...x, photo: run(x.photo) } : x)) }) });
+  const nameOf = (photo) => photo.first ?? photo.id; // the same with and without a lock
+
   /** What putting the file back would change, with everything as it is now. */
   async function plan() {
     const [book, album] = await Promise.all([act.book(), act.photos()]);
-    const photos = [...found.photos].filter(([id]) => !album.has(id));
-    const journal = changesFrom(found, book.get);
+    const here = new Map(book.all('entry').flatMap(([, page]) => photosOf(page)).map((photo) => [nameOf(photo), photo]));
+    const photos = [...found.photos].filter(([id]) => !here.has(id) && !album.has(id));
+    const pages = found.pages.map(([key, page]) => [key, key.startsWith('entry/') ? eachPhoto(page, (photo) => here.get(photo.id) ?? photo) : page]);
+    const journal = changesFrom({ ...found, pages }, book.get);
     const before = [...book.all('day'), ...found.pages.filter(([key]) => key.startsWith('day/')).map(([key, day]) => [key.slice(4), day])].filter(([date]) => date < act.today());
     const finished = new Set(before.flatMap(([, day]) => Object.keys(day.done ?? {})));
     const now = act.state();
@@ -59,20 +66,22 @@ export function createCopies(act) {
     async download() {
       status('Getting everything together…');
       const [book, album, trouble] = await Promise.all([act.book(), act.photos(), act.latest()]);
-      const pages = ['day', 'entry', 'habit'].flatMap((kind) => book.all(kind).map(([id, value]) => [`${kind}/${id}`, value]));
+      if (book.shut) return status(SHUT);
+      const all = book.all('entry').flatMap(([, page]) => photosOf(page));
+      const pages = ['day', 'entry', 'habit'].flatMap((kind) => book.all(kind).map(([id, value]) => [`${kind}/${id}`, kind === 'entry' ? eachPhoto(value, (photo) => ({ id: nameOf(photo), w: photo.w, h: photo.h })) : value]));
       const today = act.today();
       const names = Object.fromEntries(book.all('habit').map(([id, habit]) => [id, habit.name]));
       const about = ({ mood, habits = {} }) => [mood && `Mood: ${MOODS[mood - 1].name.toLowerCase()}`, Object.keys(habits).length && `Habits: ${list(Object.keys(habits).map((id) => names[id] ?? 'one that is gone'))}`].filter(Boolean);
-      const ids = [...named(book.all('entry'))];
+      const ids = [...new Map(all.map((photo) => [nameOf(photo), photo]))];
       const photos = new Map();
       for (let i = 0; i < ids.length; i += TOGETHER) {
         if (i) status(`Getting photo ${(i + 1).toLocaleString('en')} of ${ids.length.toLocaleString('en')}…`);
-        await Promise.all(ids.slice(i, i + TOGETHER).map(async (id) => { const bytes = await album.bytesOf(id); if (bytes) photos.set(id, await written(bytes)); }));
+        await Promise.all(ids.slice(i, i + TOGETHER).map(async ([id, photo]) => { const bytes = await album.open(photo).catch(() => null); if (bytes) photos.set(id, await written(bytes)); }));
       }
       const missing = ids.length - photos.size;
       saveFile(asFile({ pages, state: act.state(), city: act.city(), today, about, photos }), `araw-${today}.html`, 'text/html');
       const days = new Set(pages.filter(([key]) => !key.startsWith('habit/')).map(([key]) => key.split('/')[1])).size;
-      status(`Downloaded ${many(days, 'day')}${photos.size ? ` and ${many(photos.size, 'photo')}` : ''} as araw-${today}.html. Open it in any browser to read it.${missing ? ` ${many(missing, 'photo')} couldn't be found, so ${missing === 1 ? "it isn't" : "they aren't"} in the file.` : ''}${trouble ? ` It has what is in this browser. ${trouble}` : ''}`);
+      status(`Downloaded ${many(days, 'day')}${photos.size ? ` and ${many(photos.size, 'photo')}` : ''} as araw-${today}.html. Open it in any browser to read it.${missing ? ` ${many(missing, 'photo')} couldn't be found, so ${missing === 1 ? "it isn't" : "they aren't"} in the file.` : ''}${book.on ? ' The file is not locked, so keep it where only you can reach it.' : ''}${book.closed ? ` ${many(book.closed, 'page')} ${book.closed === 1 ? 'is' : 'are'} still locked and not in it.` : ''}${trouble ? ` It has what is in this browser. ${trouble}` : ''}`);
     },
 
     /** Reads a file and says what is in it. Nothing changes yet. */
@@ -80,6 +89,7 @@ export function createCopies(act) {
       found = null;
       ask(false);
       if (!file) return;
+      if ((await act.book()).shut) return status(SHUT);
       status('Reading the file…');
       try {
         found = await readFile(textOf(file));
@@ -97,6 +107,7 @@ export function createCopies(act) {
     },
 
     async restore() {
+      if ((await act.book()).shut) { ask(false); return status(SHUT); }
       const { book, album, photos, journal, next } = await plan(); // something may have changed since you chose the file
       ask(false);
       let safe = true;
@@ -105,6 +116,7 @@ export function createCopies(act) {
         safe = await album.put(id, await picture.arrayBuffer()) && safe;
       }
       safe = await book.putAll(journal.pages) && safe;
+      await book.relock();
       const saved = await act.take(next, found.city);
       found = null;
       $('copy-open').focus();

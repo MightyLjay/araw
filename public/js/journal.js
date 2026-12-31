@@ -57,6 +57,13 @@ function twoEntries(was, mine, theirs, newest) {
   return clean({ ...theirs, ...mine, text, also, photo, mood: either(was.mood, mine.mood, theirs.mood, newest.pick), habits: eachOf(was.habits, mine.habits, theirs.habits, newest.pick) });
 }
 
+/** Pages that can't be read here. Both versions are kept until someone opens the lock (safe.js). */
+function twoLocked(was, newest, { others = [], ...page }, at) {
+  const both = (from) => ({ ...newest, ...((newest.mark || page.mark) && { mark: true }), others: [...newest.others ?? [], ...others, { at, page, ...(from && { was: from }) }] });
+  const next = both(was);
+  return JSON.stringify(next).length > LONGEST * 1.5 ? both() : next;
+}
+
 /** `mine` and `theirs` both started from `was`. Each is an item, or a deleted one. */
 export function merged(key, was, mine, theirs) {
   const [a, b] = [mine, theirs].map((x) => (x.gone ? undefined : x.value));
@@ -65,7 +72,9 @@ export function merged(key, was, mine, theirs) {
   // Emptying a page never takes away what another device wrote on it since.
   if (a === undefined || b === undefined) return either(was, a, b, (x, y) => x ?? y);
   if (kind === 'day') return either(was, a, b, (x, y) => twoDays(was ?? {}, x, y));
-  if (kind === 'entry' && !a.locked && !b.locked) return either(was, a, b, (x, y) => twoEntries(was ?? {}, x, y, { theirs, pick }));
+  if (kind === 'lock') return either(was, a, b, (x, y) => ({ ...pick(x, y), keys: eachOf(was?.keys, x.keys, y.keys, pick) })); // a page may need either key
+  if (kind === 'entry' && [a, b].some((page) => page.locked || page.others)) return either(was, a, b, (x, y) => (mine.at >= theirs.at ? twoLocked(was, x, y, theirs.at) : twoLocked(was, y, x, mine.at)));
+  if (kind === 'entry') return either(was, a, b, (x, y) => twoEntries(was ?? {}, x, y, { theirs, pick }));
   return either(was, a, b, pick);
 }
 
@@ -87,6 +96,7 @@ export async function openJournal({ shelf, table = TABLE, hear = () => {}, now =
   const PLACE = table === TABLE ? READ : 'none'; // the sample never goes online
   const out = new Map(); // what was sent of a page, newest last, until an answer comes in
   let flush = () => {}; // saves what is still being typed
+  let settle = async () => {}; // waits for what is still being saved
   const lists = new Map(); // what all() gave, until something changes
   shelf?.listen((from, keys) => { if (from === table) { lists.clear(); hear(keys); } });
 
@@ -119,7 +129,8 @@ export async function openJournal({ shelf, table = TABLE, hear = () => {}, now =
   }
   const put = (key, value) => putAll([[key, value]]);
 
-  const waiting = () => [...items].filter(([, item]) => !item.sent);
+  // The lock goes first, so that no page is ever online without the key to it.
+  const waiting = () => [...items].filter(([, item]) => !item.sent).sort(([a], [b]) => (b === 'lock') - (a === 'lock'));
   function batch() {
     let room = MOST.text;
     const list = [];
@@ -190,6 +201,8 @@ export async function openJournal({ shelf, table = TABLE, hear = () => {}, now =
     tooLong: () => waiting().filter(([, i]) => !i.gone && JSON.stringify(i.value).length > LONGEST * 2).map(([key]) => key),
     /** save(): called before pages change, so what is being typed counts as well. */
     onFlush(save) { flush = save; },
+    /** wait(): called before everything here is forgotten. */
+    onClear(wait) { settle = wait; },
     /** Every [key, value] of one kind, such as "entry", by date. */
     all(kind) {
       if (!lists.has(kind)) lists.set(kind, [...new Set([...items.keys(), ...Object.keys(given)])].filter((key) => key.startsWith(`${kind}/`) && get(key) !== undefined).map((key) => [key.slice(kind.length + 1), get(key)]).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
@@ -197,6 +210,7 @@ export async function openJournal({ shelf, table = TABLE, hear = () => {}, now =
     },
     /** Forgets everything in this browser. */
     async clear() {
+      await settle();
       if (!shelf) { items.clear(); lists.clear(); return hear([]); }
       await shelf.clear(table);
       lists.clear();

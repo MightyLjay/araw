@@ -1,4 +1,5 @@
-// The photos of the journal. A page only names its photo: { id, w, h }. The picture itself is kept apart, under
+// The photos of the journal. A page only names its photo: { id, w, h }. A locked one (safe.js) also has the `key` it
+// is locked with and the `first` name it had, or gets once it is opened, so it is known as the same photo. The picture itself is kept apart, under
 // a name that is never used again, so it never changes. What a page names and isn't online yet is sent, and
 // what no page has named for a day is deleted. Nothing else has to be remembered.
 import { Refused } from './account.js';
@@ -20,8 +21,12 @@ export function typeOf(bytes) {
   const b = new Uint8Array(bytes, 0, Math.min(12, bytes.byteLength));
   return b[0] === 0xff ? 'image/jpeg' : b[0] === 0x89 ? 'image/png' : 'image/webp';
 }
-/** The ids of every photo that pages name. */
-export const named = (entries) => new Set(entries.flatMap(([, page]) => [page.photo, ...(page.also ?? []).map((x) => x.photo)]).filter(Boolean).map((photo) => photo.id));
+/** The photos of a page that can be read. */
+export const photosOf = (page) => [page.photo, ...(page.also ?? []).map((x) => x.photo)].filter(Boolean);
+/** The ids of the photos that a page names, also while it is locked. */
+export const idsIn = (page) => [...new Set([...photosOf(page).map((photo) => photo.id), ...(page.names ?? []), ...(page.others ?? []).flatMap((x) => idsIn(x.page))])];
+/** The same for many pages, as [date, page]. */
+export const named = (entries) => new Set(entries.flatMap(([, page]) => idsIn(page)));
 
 export class NotAPhoto extends Error {}
 /**
@@ -77,11 +82,13 @@ export async function openPhotos({ shelf, book, table = 'photos', signedIn = () 
   let held = new Set(shelf ? await shelf.keys(table).catch(() => []) : []);
   const loose = new Map(); // what isn't on the shelf, or not yet
   const addresses = new Map(); // id -> the address a picture can be shown from
+  let safe = null; // locks and opens pictures, see safe.js
   shelf?.listen((from) => { if (from === table) shelf.keys(table).then((ids) => { held = new Set(ids); }, () => {}); }); // another tab added or deleted one
   let online = null; // { era, read, ids }
   try { const kept = JSON.parse(shelf?.table('kept')?.get(READ) ?? 'null'); online = kept && { ...kept, ids: new Set(kept.ids) }; } catch { /* read again */ }
   const note = (next) => { online = next; return shelf?.put('kept', [[READ, next ? JSON.stringify({ ...next, ids: [...next.ids] }) : undefined]]).catch(() => {}); };
 
+  const gone = new Set(); // replaced by a locked or an opened copy, and to delete online once the pages are there
   let pages = null;
   let names = new Set();
   const wanted = () => { const now = book.all('entry'); if (now !== pages) { pages = now; names = named(now); } return names; };
@@ -104,26 +111,43 @@ export async function openPhotos({ shelf, book, table = 'photos', signedIn = () 
     if (found) put(id, found);
     return found;
   }
+  /** The picture that a page names, without its lock, or null when it can't be had or opened now. */
+  async function open({ id, key }) {
+    const bytes = await bytesOf(id);
+    return bytes && key ? safe?.open(key, `photo/${id}`, bytes) ?? null : bytes;
+  }
+  async function forget(ids) {
+    for (const id of ids) { loose.delete(id); held.delete(id); }
+    await shelf?.put(table, ids.map((id) => [id, undefined])).catch(() => {});
+  }
   /** What no page has named for a day is forgotten here. */
   async function tidy() {
     if (!shelf || !book.all('entry').length) return;
     const over = [];
     for (const id of held) if (!wanted().has(id) && !((await shelf.one(table, id).catch(() => null))?.at > now() - DAY)) over.push(id);
-    if (!over.length) return;
-    await shelf.put(table, over.map((id) => [id, undefined])).catch(() => {});
-    for (const id of over) held.delete(id);
+    if (over.length) await forget(over);
   }
 
   return {
-    bytesOf, put, tidy,
+    open, put, tidy,
+    guard(next) { safe = next; },
+    /** Forgets the pictures that are ready to show, because they were locked. */
+    hide() { for (const address of addresses.values()) address.then((found) => found && URL.revokeObjectURL(found)); addresses.clear(); },
     has: (id) => held.has(id) || loose.has(id) || Boolean(online?.ids.has(id)),
     /** Keeps a new picture, and resolves to what a page needs to name it, and whether it was `safe`. */
-    async add({ bytes, w, h }) { const id = random(); const safe = await put(id, bytes); return { photo: { id, w, h }, safe }; },
+    async add({ bytes, w, h, first = random() }) {
+      const sealed = await safe?.seal(first, bytes);
+      const id = sealed?.id ?? first;
+      return { safe: await put(id, sealed?.bytes ?? bytes), photo: { id, w, h, ...(sealed && { key: sealed.key, first }) } };
+    },
+    /** Deletes photos that were replaced by a locked or an opened copy, here now and online the next time. */
+    async forget(ids) { for (const id of ids) gone.add(id); await forget(ids); },
     /** Resolves to where a picture can be shown from, or null. */
-    address(id) {
+    address(photo) {
+      const { id } = photo;
       if (given[id]) return Promise.resolve(given[id]);
       if (!addresses.has(id)) {
-        addresses.set(id, bytesOf(id).then((bytes) => { if (bytes) return URL.createObjectURL(new Blob([bytes], { type: typeOf(bytes) })); addresses.delete(id); return null; }));
+        addresses.set(id, open(photo).then((bytes) => { if (bytes) return URL.createObjectURL(new Blob([bytes], { type: typeOf(bytes) })); addresses.delete(id); return null; }).catch(() => { addresses.delete(id); return null; }));
         for (const old of [...addresses.keys()].slice(0, -AT_HAND)) { addresses.get(old).then((address) => address && URL.revokeObjectURL(address)); addresses.delete(old); }
       }
       return addresses.get(id);
@@ -133,7 +157,7 @@ export async function openPhotos({ shelf, book, table = 'photos', signedIn = () 
     /** Sends what isn't online yet. Only for after the pages themselves were sent and read. */
     async exchange(era) {
       const fresh = online?.era !== era || now() - online.read > DAY;
-      if (!fresh && !this.waiting) return;
+      if (!fresh && !this.waiting && !gone.size) return;
       if (fresh) {
         const answer = await net.list();
         await note({ era: answer.era, read: now(), ids: new Set(answer.photos.map(([id]) => id)) });
@@ -149,21 +173,26 @@ export async function openPhotos({ shelf, book, table = 'photos', signedIn = () 
         online.ids.add(id);
         await note(online);
       }
+      if (!gone.size || book.waiting) return; // what is online may still name them
+      const old = [...gone].filter((id) => !wanted().has(id)); // another device may have sent them, so not only the ones known here
+      for (let i = 0; i < old.length; i += 500) { await net.drop(old.slice(i, i + 500)); for (const id of old.slice(i, i + 500)) online.ids.delete(id); }
+      gone.clear();
+      await note(online);
     },
     /** Forgets every photo in this browser. */
-    async clear() { loose.clear(); addresses.clear(); held.clear(); await note(null); await shelf?.clear(table); },
+    async clear() { loose.clear(); addresses.clear(); held.clear(); gone.clear(); await note(null); await shelf?.clear(table); },
     /** Nothing is online any more, or this browser isn't signed in. */
     leave: () => note(null),
   };
 }
 
 /** A picture that shows up as soon as it is there. `missing` is said when it isn't. */
-export function frame(photos, { id, w, h: tall }, { alt = '', missing = '' } = {}) {
-  const [width, height] = [Number(w) || 4, Number(tall) || 3];
+export function frame(photos, photo, { alt = '', missing = '' } = {}) {
+  const [width, height] = [Number(photo.w) || 4, Number(photo.h) || 3];
   const img = h('img', { alt, width, height, decoding: 'async' });
   const el = h('span', { class: 'photo', style: `--shape:${width} / ${height}` }, img);
   const gone = () => { el.classList.add('gone'); el.replaceChildren(missing); };
   img.addEventListener('error', gone);
-  photos.address(id).then((address) => { if (address) img.src = address; else gone(); }, gone);
+  photos.address(photo).then((address) => { if (address) img.src = address; else gone(); }, gone);
   return el;
 }

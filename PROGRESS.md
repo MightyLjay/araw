@@ -18,7 +18,7 @@ Araw is becoming a journal too: it remembers every day, and any date opens as a 
 - [x] Mood, and up to five small daily habits
 - [x] Look back at a week and a month
 - [x] One photo a day, made smaller before it is saved
-- [ ] An optional lock with a passphrase only you know
+- [x] An optional lock with a passphrase only you know
 - [ ] A made-up journal in the sample, README and guide, every test, a full code review, and old data opened in the new version
 
 ## Done
@@ -50,7 +50,7 @@ Araw is becoming a journal too: it remembers every day, and any date opens as a 
 
 ## Questions for you
 
-- [ ] Put the `improvements` branch live, and later the `journal` branch. The journal also needs one change to the live database.
+- [ ] Put the `improvements` branch live, and later the `journal` branch. The journal also needs two changes to the live database first: a table for the pages and one for the photos.
 - [ ] You said "keep track of everything". Money, health and fitness are left out for now. Do you want any of them?
 - [ ] Sign in on a real phone. Left out for now.
 - [ ] Try it in Safari and Firefox, and install it on a real phone. Only Chrome's engine was tested here.
@@ -66,6 +66,9 @@ Choices made for the journal, easy to change:
 - A look back is told in plain sentences from what is kept, with nothing sent to an AI service. It opens from Calendar and from the search.
 - A photo is kept at no more than 1280 pixels and 160 KB, so the free database has room for about five years of a photo every day, and longer if they are smaller. After that, new photos stay on the device that added them and Araw says so. The full-size photo stays wherever you took it from.
 - The place and camera written inside a photo are taken out.
+- The lock is off until you set it. It covers what you write, the mood, ticked habits and photos. It doesn't cover to-dos, events, what was on the calendar or the names of your habits, because Araw's server needs some of those and the rest shows without the passphrase.
+- A forgotten passphrase can't be reset by anyone. Araw says so before you set it, and suggests downloading everything first. After that, all that is left is deleting the locked pages.
+- An open journal locks itself after 10 minutes away, or when the page is closed. The other choice is to stay open on a device you trust.
 - “On this day” shows the same date in earlier years, and a month before. Today shows the one from a year ago too.
 - Restoring from a file only adds. It never deletes or replaces anything, so a to-do you deleted since the download comes back.
 - Days are kept forever. The other choice is to delete them after some years.

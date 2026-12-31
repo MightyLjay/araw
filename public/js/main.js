@@ -64,7 +64,8 @@ const account = createAccount({
     drawNotice();
     dayPage?.told();
   },
-  journal: async () => (await openDiary('mine')).book, photos: async () => (await openDiary('mine')).photos,
+  async journal() { const { book, safe } = await openDiary('mine'); dayPage?.save(); await safe.kept(); return book; },
+  photos: async () => (await openDiary('mine')).photos,
 });
 google.useServer({
   on: () => account.state !== 'none',
@@ -239,7 +240,7 @@ function openDiary(of = mode) {
     of, mode: () => mode, today: () => (of === 'mine' ? date : tuesday), shelf: store.open,
     day: dayToRemember, past: pastToFillIn, signedIn: () => account.state === 'in',
     about: (day) => ({ events: calendarHas(day) ? diary.eventsOn(all(), day) : undefined, light: source.days[day] }),
-    changed(keys) { if (mode !== of) return; if (keys.some((key) => !key.startsWith('day/')) || !keys.length) version++; if (diary) render(); },
+    changed(keys) { if (mode !== of) return; if (keys.some((key) => !key.startsWith('day/')) || !keys.length) version++; if (diary) { render(); lockSettings?.draw(); } },
     wrote() { if (of === 'mine') account.wrote(); },
     forPage: {
       today: todayKey, now: () => now, record: (day) => diary.record(day), entry: (day) => diary.entry(day), write: (...page) => diary.write(...page),
@@ -248,10 +249,10 @@ function openDiary(of = mode) {
       where: () => (mode !== 'mine' || account.state !== 'in' ? 'Saved in this browser.' : account.waiting ? 'Saved.' : 'Saved online.'),
       before: (day) => diary.before(day), open: (day) => openDay(day),
       habits: () => diary.habits(), putHabit: (id, habit) => diary.putHabit(id, habit), habitUsed: (id) => diary.habitUsed(id),
-      said: toast, photos: () => diary.photos,
+      said: toast, photos: () => diary.photos, safe: () => diary.safe, forgot: forgotten,
     },
     forBack: {
-      today: todayKey, now: () => now, first: () => FIRST, record: (day) => diary.record(day), entry: (day) => diary.entry(day), habits: () => diary.habits(), photos: () => diary.photos,
+      today: todayKey, now: () => now, first: () => FIRST, record: (day) => diary.record(day), entry: (day) => diary.entry(day), habits: () => diary.habits(), photos: () => diary.photos, safe: () => diary.safe, forgot: forgotten,
       open: (day) => openDay(day), go: (span, day) => openBack(span, day, true),
     },
   })).catch((error) => { delete diaries[of]; throw error; });
@@ -265,6 +266,19 @@ function openDiary(of = mode) {
     render();
     return opened;
   });
+}
+/** The lock on your journal, in the settings. */
+let lockSettings = null;
+async function drawLock() {
+  if (mode !== 'mine') return;
+  const [{ safe }, { createLockSettings }] = await Promise.all([openDiary('mine'), import('./lock.js')]);
+  lockSettings ??= createLockSettings($('lock'), { safe: () => safe, flush: () => dayPage?.save() });
+  lockSettings.draw();
+}
+async function forgotten() {
+  $('open-about').click();
+  await drawLock();
+  lockSettings.forgot();
 }
 /** The rest of the page works without it. */
 const noDiary = (error) => console.warn(`The journal didn't open: ${error.message}`);
@@ -585,7 +599,7 @@ const sayDay = (day) => say(day, { weekday: 'long', month: 'long', day: 'numeric
 /** The way to today's page, with the first words that are on it. */
 function drawWriteToday() {
   const text = diary?.entry(todayKey())?.text ?? '';
-  $('write-today').textContent = text ? 'Go on writing' : 'Write about today';
+  $('write-today').textContent = diary?.safe.shutOn(todayKey()) ? 'Open your journal' : text ? 'Go on writing' : 'Write about today';
   $('written-today').textContent = text;
   $('written-today').hidden = !text;
   $('today-habits').hidden = !(diary && dayPage?.habitsIn($('today-habits')));
@@ -1289,7 +1303,7 @@ createFinder({
   },
   /** The sample's journal is only fetched once someone looks for something. */
   more: () => (diary ? null : openDiary().catch(noDiary)),
-  note: (query) => (query && (diary?.search(query).all ?? 0) > 30 ? `Only the newest 30 of ${diary.search(query).all} days are shown. Add another word to find the right one.` : !usesGoogle() || mine.status === 'on' ? null : mine.status === 'loading' ? 'Still reading your calendar and inbox.' : 'Your calendar and inbox are not here to search until you connect Google.'),
+  note: (query) => (query && diary?.safe.closed ? 'What you wrote is locked, so it is not searched. Open your journal first.' : query && (diary?.search(query).all ?? 0) > 30 ? `Only the newest 30 of ${diary.search(query).all} days are shown. Add another word to find the right one.` : !usesGoogle() || mine.status === 'on' ? null : mine.status === 'loading' ? 'Still reading your calendar and inbox.' : 'Your calendar and inbox are not here to search until you connect Google.'),
 });
 
 /* ---------- the end of the day ---------- */
@@ -1571,8 +1585,17 @@ async function show(next) {
   if (mode === 'mine' || view === 'calendar') openDiary().catch(noDiary);
 }
 
+const LONG_AWAY = 10 * 60000; // then your journal locks itself
+let away = 0;
+function lockWhenAway() {
+  if (!away && document.hidden) away = Date.now();
+  if (away && Date.now() - away > LONG_AWAY) diaries.mine?.then(({ safe }) => { if (safe.on && !safe.shut) { dayPage?.save(); safe.close(); } }, () => {});
+  if (!document.hidden) away = 0;
+}
+
 function everyMinute() {
   if (document.hidden) dayPage?.save(); // a phone may never come back to this page
+  lockWhenAway();
   if (mode !== 'mine') return;
   if (document.hidden) return account.hurry();
   const changed = date !== keyOf();
@@ -1619,6 +1642,8 @@ document.addEventListener('visibilitychange', everyMinute);
 addEventListener('popstate', () => { const next = placeIn(location.hash) ?? (location.hash ? null : { view: 'today' }); if (next) arrive(next.view, next.day, next.span); });
 $('write-today').addEventListener('click', () => writeToday());
 addEventListener('pagehide', () => dayPage?.save());
+// Encrypting takes a moment, and a page that is closing doesn't get one. So if your last words are still on their way, the browser asks.
+addEventListener('beforeunload', (e) => { if (!diary?.safe.on) return; dayPage?.save(); if (diary.safe.busy) e.preventDefault(); });
 $('sections').addEventListener('click', (e) => { const link = e.target.closest('a'); if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); open(link.hash.slice(1)); });
 $('play').addEventListener('click', play);
 $('plan-day').addEventListener('click', planOrClear);
@@ -1641,7 +1666,8 @@ function takeIn() {
 addEventListener('storage', (e) => { if (e.key === store.keyFor(mode)) takeIn(); });
 store.onNews(() => { if (mode === 'mine') takeIn(); });
 drawUnsaved(); // your day may have been out of reach from the start
-$('open-about').addEventListener('click', () => { stopPlaying(); $('about').showModal(); });
+$('open-about').addEventListener('click', () => { stopPlaying(); $('about').showModal(); drawLock().catch(noDiary); });
+$('about').addEventListener('close', () => lockSettings?.rest());
 $('close-about').addEventListener('click', () => $('about').close());
 closeBeside($('about'));
 $('switch').addEventListener('click', () => { $('about').close(); show(mode === 'mine' ? 'sample' : 'mine'); });
@@ -1650,7 +1676,7 @@ let copies = null;
 const withCopies = async (run) => {
   try {
     copies ??= (await import('./copies.js')).createCopies({
-      book: async () => (await openDiary('mine')).book, photos: async () => (await openDiary('mine')).photos, state: () => saved, adopted: (state) => store.adopted(state, date), today: () => date,
+      book: async () => (await openDiary('mine')).safe, photos: async () => (await openDiary('mine')).photos, state: () => saved, adopted: (state) => store.adopted(state, date), today: () => date,
       city: () => store.setting('city'),
       latest: async () => { if (account.state !== 'in') return ''; await account.sync(); return account.trouble; },
       take(next, city) {

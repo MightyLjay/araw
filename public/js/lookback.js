@@ -2,6 +2,7 @@
 import { addMonths, daysBetween, daysFrom, monthOf, say, shift, weekStart } from './dates.js';
 import { $, fill, h } from './dom.js';
 import { habitsOn, moodIcon, MOODS } from './habits.js';
+import { createUnlock } from './lock.js';
 import { frame } from './photos.js';
 
 const KINDS = { class: 'Class', work: 'Work', personal: 'Personal', focus: 'Focus' };
@@ -86,7 +87,7 @@ export const SKIES = [
 const MIX = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
 
 /**
- * act: today(), now(), photos() for where the photos are, first() for the day weeks start on, record(date), entry(date), habits(), open(date), go(span, date),
+ * act: today(), now(), photos() for where the photos are, safe() for the lock (safe.js), forgot() for a lost passphrase, first() for the day weeks start on, record(date), entry(date), habits(), open(date), go(span, date),
  * and calendar() to go back to it.
  */
 export function createLookPage(act) {
@@ -106,12 +107,14 @@ export function createLookPage(act) {
   const told = h('p', { class: 'back-told' });
   const photos = h('div', { class: 'back-photos', role: 'group', 'aria-label': 'Photos' });
   const pages = h('section', { class: 'back-pages', 'aria-label': 'What you wrote' });
+  const unlock = createUnlock({ name: 'back', safe: act.safe, forgot: act.forgot });
+  const locked = h('section', { class: 'back-pages' }, h('h3', {}, 'What you wrote is locked'), unlock.el);
   const side = h('div', { class: 'back-side' });
   $('back').replaceChildren(
     h('header', { class: 'day-sky' }, canvas, scene,
       h('div', { class: 'day-head' }, h('div', {}, title, about), h('div', { class: 'back-turn' }, h('div', { class: 'views-ghost', role: 'group', 'aria-label': 'Look back at a week or a month' }, views), h('div', { class: 'turn' }, before, after)))),
     h('div', { class: 'day-hours back-labels', 'aria-hidden': 'true' }, labels),
-    h('div', { class: 'day-body' }, h('div', { class: 'back-main' }, told, photos, pages), side),
+    h('div', { class: 'day-body' }, h('div', { class: 'back-main' }, told, photos, pages, locked), side),
   );
 
   /** The days blend into each other, as weather does. */
@@ -155,7 +158,8 @@ export function createLookPage(act) {
     if (!date) return;
     const today = act.today();
     const days = daysOf(span, date, act.first());
-    const found = lookOver(days, { record: act.record, entry: act.entry, habits: act.habits(), today, now: act.now() });
+    const shut = days.some((day) => day <= today && act.safe().shutOn(day));
+    const found = lookOver(days, { record: act.record, entry: act.entry, habits: shut ? [] : act.habits(), today, now: act.now() });
     const [from, to] = [days[0], days.at(-1)];
     const year = from.slice(0, 4) !== today.slice(0, 4) || to.slice(0, 4) !== today.slice(0, 4);
     title.textContent = span === 'month' ? say(from, { month: 'long', year: 'numeric' })
@@ -165,7 +169,9 @@ export function createLookPage(act) {
     after.setAttribute('aria-label', `Next ${span}`);
     after.disabled = to >= today;
     views.forEach((b, i) => b.setAttribute('aria-pressed', String(['week', 'month'][i] === span)));
-    const signature = JSON.stringify([today, found]);
+    locked.hidden = !shut;
+    if (shut) unlock.draw();
+    const signature = JSON.stringify([today, found, shut]);
     if (scene.dataset.signature === signature) return;
     const held = scene.contains(document.activeElement) ? document.activeElement.dataset.key : null;
     scene.dataset.signature = signature;
@@ -173,6 +179,7 @@ export function createLookPage(act) {
     paint(found.days);
     if (held) scene.querySelector(`[data-key="${held}"]`)?.focus({ preventScroll: true });
     const said = tell(found, span);
+    told.hidden = shut && !said.length; // more is known, but not without the passphrase
     told.textContent = said.length ? said.join(' ') : from > today ? 'These days are still ahead.' : `Nothing is kept from this ${span}. Araw remembers the days from when you began to use it, and you can still write about any of them.`;
     const pictures = found.past.filter((d) => d.photo);
     photos.hidden = !pictures.length;

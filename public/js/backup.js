@@ -7,7 +7,7 @@ import { clock, DAY_START } from './time.js';
 
 const FORMAT = 'araw-everything';
 const VERSION = 1;
-const KEY = /^(?:(?:day|entry)\/\d{4}-\d\d-\d\d|habit\/[\w-]{1,60}|lock)$/;
+const KEY = /^(?:(?:day|entry)\/\d{4}-\d\d-\d\d|habit\/[\w-]{1,60})$/;
 const isMap = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
 const safe = (text) => String(text ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
