@@ -1,6 +1,7 @@
 // The page of one day: its whole sky from dawn to night, what happened in it, and room to write.
 import { daysBetween, keyOf, say } from './dates.js';
 import { $, fill, h } from './dom.js';
+import { createHabits, createMoods } from './habits.js';
 import { colours, sky, wholeSky } from './sky.js';
 import { clamp, clock, DAY_END, DAY_START, percent, shortDuration, SPAN } from './time.js';
 
@@ -31,7 +32,7 @@ export function rowsOf({ done = {}, plan = {}, events = [] }, over) {
 /**
  * act: today(), now() for the minute the day has got to, record(date), light(date), entry(date), write(date, next, began),
  * go(by) to turn the page, where() for where it was saved, before(date) for the pages of the same date earlier, and
- * open(date) for one of those.
+ * open(date) for one of those, habits() and putHabit(id, habit), and said(message, undo).
  */
 export function createDayPage(act) {
   let date = null;
@@ -54,6 +55,19 @@ export function createDayPage(act) {
   const box = h('textarea', { id: 'entry', 'aria-labelledby': 'write-title', 'aria-describedby': 'entry-status', maxlength: MOST, rows: 7, oninput: typed, onblur: save });
   const status = h('p', { class: 'meta', id: 'entry-status', role: 'status' });
   const others = h('div', { class: 'others' });
+  const moods = createMoods((mood) => { save(); keep({ ...began, mood }); draw(); });
+  const forHabits = {
+    all: act.habits, put: act.putHabit, said: act.said, today: act.today, used: act.habitUsed,
+    tick(day, id, on) {
+      if (day === date) save();
+      const now = act.entry(day);
+      const { [id]: _, ...rest } = now?.habits ?? {};
+      const next = { ...now, habits: on ? { ...rest, [id]: true } : rest };
+      if (day === date) { keep(next); draw(); } else act.write(day, next, now);
+    },
+  };
+  const habits = createHabits(forHabits, { whole: true });
+  const todays = createHabits(forHabits); // the same boxes, on Today
   const listHead = h('h3', {});
   const list = h('ul', { class: 'day-list happened' });
   const then = h('div', { class: 'then' });
@@ -63,7 +77,7 @@ export function createDayPage(act) {
     h('div', { class: 'day-hours', 'aria-hidden': 'true' }, h('div', { class: 'track' }, h('div', { class: 'hours' }, Array.from({ length: SPAN / 60 + 1 }, (_, i) => DAY_START + i * 60)
       .map((t) => h('span', { class: (t / 60) % 3 ? '' : 'major', style: `left:${percent(t)}%` }, (t / 60) % 3 ? String((t / 60) % 12 || 12) : clock(t).replace(':00', '')))))),
     h('div', { class: 'day-body' },
-      h('section', { class: 'writing', 'aria-labelledby': 'write-title' }, head, box, others, status),
+      h('section', { class: 'writing', 'aria-labelledby': 'write-title' }, head, moods.el, box, others, status, habits.el),
       h('section', { class: 'happenings' }, listHead, list, then)),
   );
 
@@ -145,7 +159,7 @@ export function createDayPage(act) {
     keep(next);
     draw();
     box.focus({ preventScroll: true });
-    if (!join) act.dropped(() => { keep({ ...began, also: [...began?.also ?? [], other] }); draw(); });
+    if (!join) act.said('Deleted the other version', () => { keep({ ...began, also: [...began?.also ?? [], other] }); draw(); });
   }
 
   /* ---------- the rest ---------- */
@@ -178,6 +192,9 @@ export function createDayPage(act) {
     if (!sun.hidden) { const { altitude, moon } = sky(now, light); sun.classList.toggle('moon', moon); sun.style.cssText = `left:${percent(now)}%;top:${90 - altitude * 78}%`; }
     // New words from another device. What is being typed here is saved first, so it is never lost.
     if (!timer) { began = act.entry(date); if ((began?.text ?? '') !== box.value) put(began?.text ?? ''); }
+    moods.el.hidden = date > today;
+    moods.draw(began?.mood);
+    habits.draw(date, began?.habits);
     drawOthers();
   }
   const shine = (id, on) => scene.querySelector(`[data-star="${CSS.escape(id)}"]`)?.classList.toggle('lit', on);
@@ -198,6 +215,8 @@ export function createDayPage(act) {
     },
     /** Another day of the same sort of page, or none. */
     close() { save(); date = null; },
+    /** Today's habits to tick, for a place on another page. */
+    habitsIn(place) { if (todays.el.parentNode !== place) place.append(todays.el); todays.draw(act.today(), act.entry(act.today())?.habits); return !todays.el.hidden; },
     write() { box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); },
     /** Where it was saved can change later, once it went online. */
     told() { if (status.textContent && !timer && !status.classList.contains('error')) tell(act.where()); },

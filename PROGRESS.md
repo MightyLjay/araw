@@ -15,7 +15,7 @@ Araw is becoming a journal too: it remembers every day, and any date opens as a 
 - [x] Day pages: tap any date for its sky, its weather, what was done as stars, and a box to write in
 - [x] Download everything as one readable file, and restore from it
 - [x] Search every day, and "On this day"
-- [ ] Mood, and up to five small daily habits
+- [x] Mood, and up to five small daily habits
 - [ ] Look back at a week and a month
 - [ ] One photo a day, made smaller before it is saved
 - [ ] An optional lock with a passphrase only you know
@@ -61,6 +61,8 @@ Choices made for the journal, easy to change:
 - A day that is over is filled in from Google once, the next time you open Araw. Changing the calendar afterwards doesn't change the record.
 - Pressing a date in the month opens the page of that day. It used to open its week. “2 more” still does.
 - If two devices change the same page at the same time, your own words stay in the box and the other version is shown under it, to add or delete.
+- Mood is five sorts of weather, from stormy to sunny. The other choices are faces, or a number from 1 to 10.
+- A habit is ticked or not, once a day. There are no streaks to lose. A new habit can also be ticked for the week before you made it.
 - “On this day” shows the same date in earlier years, and a month before. Today shows the one from a year ago too.
 - Restoring from a file only adds. It never deletes or replaces anything, so a to-do you deleted since the download comes back.
 - Days are kept forever. The other choice is to delete them after some years.

@@ -135,6 +135,7 @@ body:is([data-view='today'], [data-view='calendar']) .side { grid-template-colum
 body[data-view='today'] .drag-hint { display: none; }
 body:not([data-view='today']) .today-page { display: none; }
 .today-page { margin-top: 22px; }
+.day-wait { padding: 60px var(--pad); color: var(--muted); animation: late .01s .5s backwards; } @keyframes late { from { visibility: hidden; } }
 #long-ago:not(:empty) { margin-top: 18px; } #long-ago button { margin-left: -6px; } #long-ago p { margin-top: 2px; }
 #written-today, #long-ago p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
 #written-today { margin-bottom: 12px; padding-left: 14px; border-left: 3px solid var(--sun); }

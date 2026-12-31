@@ -242,7 +242,8 @@ function openDiary(of = mode) {
       go: (by) => openDay(by ? shift(shownDay, by) : todayKey(), true),
       where: () => (mode !== 'mine' || account.state !== 'in' ? 'Saved in this browser.' : account.waiting ? 'Saved.' : 'Saved online.'),
       before: (day) => diary.before(day), open: (day) => openDay(day),
-      dropped: (undo) => toast('Deleted the other version', undo),
+      habits: () => diary.habits(), putHabit: (id, habit) => diary.putHabit(id, habit), habitUsed: (id) => diary.habitUsed(id),
+      said: toast,
     },
   })).catch((error) => { delete diaries[of]; throw error; });
   return diaries[of].then((opened) => {
@@ -250,7 +251,7 @@ function openDiary(of = mode) {
     diary = opened;
     opened.book.onFlush(() => dayPage?.save());
     opened.remember();
-    if (of === 'mine') opened.page().catch(() => {}); // so it is there without a connection too
+    if (of === 'mine') opened.page().then((page) => { dayPage ??= page; render(); }).catch(() => {}); // for today's habits, and so it is there without a connection too
     version++;
     render();
     return opened;
@@ -575,6 +576,7 @@ function drawWriteToday() {
   $('write-today').textContent = text ? 'Go on writing' : 'Write about today';
   $('written-today').textContent = text;
   $('written-today').hidden = !text;
+  $('today-habits').hidden = !(diary && dayPage?.habitsIn($('today-habits')));
   const [then] = (diary?.before(todayKey()) ?? []).filter((x) => x.when !== 'A month before');
   fill($('long-ago'), then ?? '', () => (then ? [h('button', { type: 'button', class: 'text', 'data-key': 'long-ago', onclick: () => openDay(then.date) }, then.when === 'A year before' ? 'A year ago today' : `${then.when.split(' ')[0]} years ago today`), h('p', { class: 'meta' }, then.text)] : []));
 }

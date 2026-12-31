@@ -2,6 +2,7 @@
 import { asFile, changesFrom, joined, readFile, Unreadable } from './backup.js';
 import { say } from './dates.js';
 import { $ } from './dom.js';
+import { MOODS } from './habits.js';
 
 const many = (n, one, more = `${one}s`) => `${n.toLocaleString('en')} ${n === 1 ? one : more}`;
 const list = (parts) => new Intl.ListFormat('en').format(parts);
@@ -44,7 +45,9 @@ export function createCopies(act) {
       const [book, trouble] = await Promise.all([act.book(), act.latest()]);
       const pages = ['day', 'entry', 'habit'].flatMap((kind) => book.all(kind).map(([id, value]) => [`${kind}/${id}`, value]));
       const today = act.today();
-      saveFile(asFile({ pages, state: act.state(), city: act.city(), today }), `araw-${today}.html`, 'text/html');
+      const names = Object.fromEntries(book.all('habit').map(([id, habit]) => [id, habit.name]));
+      const about = ({ mood, habits = {} }) => [mood && `Mood: ${MOODS[mood - 1].name.toLowerCase()}`, Object.keys(habits).length && `Habits: ${list(Object.keys(habits).map((id) => names[id] ?? 'one that is gone'))}`].filter(Boolean);
+      saveFile(asFile({ pages, state: act.state(), city: act.city(), today, about }), `araw-${today}.html`, 'text/html');
       const days = new Set(pages.filter(([key]) => !key.startsWith('habit/')).map(([key]) => key.split('/')[1])).size;
       status(`Downloaded ${many(days, 'day')} as araw-${today}.html. Open it in any browser to read it.${trouble ? ` It has what is in this browser. ${trouble}` : ''}`);
     },

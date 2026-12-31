@@ -33,6 +33,23 @@ body[data-view='day'] .stars { display: none; }
 .writing { max-width: 760px; }
 #entry { display: block; width: 100%; min-height: 230px; margin-top: 14px; padding: 16px 18px; border: 2px solid var(--muted); border-radius: 12px; background: var(--field); font-size: 1.125rem; line-height: 1.65; resize: vertical; field-sizing: content; }
 #entry::placeholder { color: var(--muted); opacity: 1; }
+.moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; max-width: 460px; margin-top: 14px; }
+.mood { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 76px; padding: 8px 2px 7px; border: 2px solid transparent; border-radius: 12px; color: var(--muted); font-size: .9375rem; font-weight: 600; }
+.mood-icon { display: block; width: 38px; height: 38px; } .mood-icon svg { display: block; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.mood-icon .cloud { fill: #a9bbdc; } .mood-icon .cloud.dark { fill: #6a7da8; } .mood-icon .sunny { fill: var(--sun); } .mood-icon .bolt { fill: var(--sun); } .mood-icon .drops { stroke: #4d8fe0; stroke-width: 2.4; } .mood-icon .rays { stroke: #eeb01b; stroke-width: 2.6; }
+.mood[aria-pressed='true'] { border-color: var(--action); background: var(--field); color: var(--ink); }
+@media (hover: hover) { .mood:hover { background: var(--field); color: var(--ink); } }
+
+.writing .habits { margin-top: 26px; }
+.habit-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.habit-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.habit { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 16px 8px 12px; border: 2px solid color-mix(in srgb, var(--muted) 60%, var(--ground)); border-radius: 12px; font-weight: 600; line-height: 1.25; cursor: pointer; overflow-wrap: anywhere; }
+.habit input { appearance: none; flex: none; width: 22px; height: 22px; margin: 0; background: color-mix(in srgb, var(--muted) 70%, var(--ground)); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); cursor: pointer; transition: background .15s, scale .15s; }
+.habit:has(:checked) { border-color: #e6a700; background: var(--field); } .habit input:checked { background: #e6a700; scale: 1.15; }
+.habit:has(:focus-visible) { outline: 3px solid var(--action); outline-offset: 2px; } .habit input:focus-visible { outline: none; }
+.habit-edit { margin-top: 6px; } .habit-edit { max-width: 460px; } .habit-edit li { display: flex; align-items: center; gap: 12px; margin: 0; padding: 5px 0; }
+.habit-add { max-width: 420px; margin-top: 12px; } .habits > .meta { margin-top: 6px; }
+#today-habits { margin-top: 18px; } #today-habits .habit-chips { margin-top: 0; }
 #entry-status { min-height: 1.5em; margin-top: 8px; }
 .other { margin-top: 14px; padding: 14px 18px 10px; border-radius: 12px; background: var(--flash); }
 .other .meta { color: inherit; }
@@ -63,4 +80,4 @@ body[data-view='day'] .stars { display: none; }
   #entry { min-height: 200px; }
 }
 @media (max-width: 400px) { .day-head h2 { font-size: 1.625rem; } }
-@media (forced-colors: active) { .did-star, .stand { forced-color-adjust: none; } }
+@media (forced-colors: active) { .habit input { forced-color-adjust: none; background: GrayText; } .habit input:checked { background: Highlight; } .mood[aria-pressed='true'] { border-color: Highlight; } .did-star, .stand, .mood-icon { forced-color-adjust: none; } }

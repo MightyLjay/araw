@@ -78,7 +78,7 @@ test('the rows of a day are in the order it went', () => {
 
 test("the sample's journal is about the days in the sample's calendar", () => {
   const all = memories(TODAY);
-  const days = Object.keys(all).map((key) => key.split('/')[1]);
+  const days = Object.keys(all).filter((key) => !key.startsWith('habit/')).map((key) => key.split('/')[1]);
   assert.ok(days.every((date) => date < TODAY));
   assert.ok(Object.values(all).filter((page) => page.text).length > 15);
   for (const [key, page] of Object.entries(all)) {
@@ -98,7 +98,9 @@ test('what a visitor writes in the sample moves along with its week, and startin
   assert.match(diary.entry(monday).text, /heap/);
   await diary.write(monday, { text: 'I was here' }, diary.entry(monday));
   await diary.write(shift(TODAY, -2), {}, diary.entry(shift(TODAY, -2)));
+  await diary.putHabit('mine', { name: 'Sing', made: monday });
   const later = await open(t, { of: 'sample', db, today: shift(TODAY, 14) });
+  assert.deepEqual(later.diary.habits().map(([, x]) => [x.name, x.made]).find(([name]) => name === 'Sing'), ['Sing', shift(monday, 14)]);
   assert.equal(later.diary.entry(shift(monday, 14)).text, 'I was here');
   assert.equal(later.diary.entry(shift(TODAY, 12)), undefined, 'an emptied page stays empty');
   assert.ok(!later.diary.book.all('entry').some(([date]) => date === shift(TODAY, 12)));

@@ -184,7 +184,7 @@
           <button type="button" class="text" id="save-plan" hidden>Put the plan on my calendar</button>
           <ul id="tasks"></ul>
           <p class="meta drag-hint">Drag a task onto the calendar to give it a time.</p>
-          <div class="today-page"><p id="written-today" hidden></p><button type="button" class="outline" id="write-today">Write about today</button><div id="long-ago"></div></div>
+          <div class="today-page"><p id="written-today" hidden></p><button type="button" class="outline" id="write-today">Write about today</button><div id="today-habits" hidden></div><div id="long-ago"></div></div>
         </section>
 
         <section class="inbox" aria-labelledby="inbox-title">
@@ -198,7 +198,7 @@
       </div>
     </div>
 
-    <section class="day-page" id="day" aria-labelledby="day-title" tabindex="-1"></section>
+    <section class="day-page" id="day" aria-labelledby="day-title" tabindex="-1"><p class="day-wait">Opening that day…</p></section>
 
     <div class="projects">
       <section class="project-list" aria-labelledby="projects-title">

@@ -20,7 +20,7 @@ async function moveSample(shelf, today) {
   if (kept.get(SAMPLE_DAY) === today) return;
   if (by) {
     const old = [...await shelf.use('sample')];
-    const moved = old.map(([key, item]) => [key.replace(/\d{4}-\d\d-\d\d$/, (date) => shift(date, by)), item]);
+    const moved = old.map(([key, item]) => [key.replace(/\d{4}-\d\d-\d\d$/, (date) => shift(date, by)), key.startsWith('habit/') && item.value ? { ...item, value: { ...item.value, made: shift(item.value.made, by), ...(item.value.ended && { ended: shift(item.value.ended, by) }) } } : item]);
     await shelf.put('sample', [...old.map(([key]) => [key, undefined]), ...moved]);
   }
   await shelf.put('kept', [[SAMPLE_DAY, today]]);
@@ -79,8 +79,11 @@ export async function createDiary(act) {
     daysIn: (query) => daysIn(query, act.today()),
     /** What you wrote on the same date before. */
     before: (date) => onThisDay(date, book.all('entry').map(([day]) => day), entry),
-    /** Whether something was written on a day. */
-    written: (date) => Boolean(entry(date)),
+    /** Whether something was written on a day, or how it was. A habit alone doesn't count. */
+    written: (date) => { const page = entry(date); return Boolean(page && Object.keys(page).some((part) => part !== 'habits')); },
+    habits: () => book.all('habit'),
+    putHabit: (id, habit) => save(`habit/${id}`, habit),
+    habitUsed: (id) => book.all('entry').some(([, page]) => page.habits?.[id]),
     /**
      * Saves a page. `began` is the page as it was when you began to change it. If another device changed it
      * since, both changes are kept. Resolves to whether it was saved.
