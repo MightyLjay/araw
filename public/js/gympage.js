@@ -74,6 +74,9 @@ async function open() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') account.hurry(); else account.tick(); });
 }
 
+// Pressing Back can bring this page back just as it was left, with a workout that is long finished.
+addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+
 open().catch((error) => {
   console.error(error);
   $('gym').textContent = "The gym couldn't open. Check your connection, then reload the page. What you logged is still here.";

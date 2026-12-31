@@ -32,7 +32,7 @@ export function parseBackup(text: string): Backup | { problem: string } {
     }
     const data = object(file.data)
     return {
-      savedAt: number(file.savedAt),
+      savedAt: time(file.savedAt),
       data: {
         profile: data.profile === null ? null : profile(data.profile),
         bodyLogs: list(data.bodyLogs, bodyLog),
@@ -68,6 +68,9 @@ const text = (value: unknown): string =>
 
 const number = (value: unknown): number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fail('a number')
+
+/** A moment that a date can hold. */
+const time = (value: unknown): number => (number(value) <= 8.64e15 ? number(value) : fail('a time'))
 
 const oneOf = <T extends string>(value: unknown, options: readonly T[]): T =>
   options.find((option) => option === value) ?? fail(options.join(' or '))
@@ -106,8 +109,8 @@ function measurement(row: Record<string, unknown>): Measurement {
 const workout = (row: Record<string, unknown>): Workout => ({
   id: text(row.id),
   name: text(row.name),
-  start: number(row.start),
-  end: number(row.end),
+  start: time(row.start),
+  end: time(row.end),
   exercises: list(row.exercises, (e) => ({
     name: text(e.name),
     sets: list(e.sets, (s) => ({ kg: number(s.kg), reps: number(s.reps) })),

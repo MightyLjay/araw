@@ -1596,7 +1596,7 @@ function drawSettings() {
   for (const el of document.querySelectorAll('[data-served]')) el.hidden = el.dataset.served !== String(mine.served);
   $('mine-kept').textContent = !store.works() ? "This browser won't let Araw save anything, so your tasks last until you close this page." : `Today's date, live weather and your own tasks, saved in this browser${online ? ' and online' : ''}. Unfinished tasks carry over to tomorrow.`;
   $('online').hidden = !online;
-  if (!$('erase').dataset.sure) $('online-status').textContent = !online ? '' : account.trouble ? `${account.waiting ? 'Your last changes are only in this browser for now.' : 'Looking for changes from your other devices failed.'} ${account.trouble}` : refused || `Everything is saved online${gym?.store.busy ? ', except the workout that is still going on' : ''}.`;
+  if (!$('erase').dataset.sure) $('online-status').textContent = !online ? '' : account.trouble ? `${account.waiting ? 'Your last changes are only in this browser for now.' : 'Looking for changes from your other devices failed.'} ${account.trouble}` : refused || `Everything is saved online${gym?.store.going ? ', except the workout that is still going on' : ''}.`;
   const button = $('google-button');
   button.hidden = ['missing', 'loading'].includes(mine.status) || (mine.served && mine.status === 'on' && mine.canWrite && mine.canReadMail);
   button.textContent = { on: mine.served ? (mine.canWrite ? 'Allow Gmail' : 'Allow changes') : 'Disconnect Google', off: 'Connect Google', expired: 'Sign in again', asking: 'Open it again' }[mine.status] ?? 'Try again';
@@ -1778,8 +1778,8 @@ function signedOut(message) {
   projects.refresh(0);
   toast(message);
 }
-// Pressing Back on Google's page can bring this one back just as it was left.
-addEventListener('pageshow', (e) => { if (e.persisted && mode === 'mine') mine.refresh(true); });
+// Pressing Back can bring this page back just as it was left, without what happened since on the Gym page or at Google.
+addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 $('place').addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = $('city').value.trim();

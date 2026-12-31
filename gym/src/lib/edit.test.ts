@@ -41,6 +41,7 @@ describe('editing a saved workout', () => {
     expect(save(bench(['6o', '8']))).toEqual({ problem: 'Bench press, set 1: kg must be a number' })
     expect(wrongField({ kg: '60', reps: '8.5' })).toBe('reps')
     expect(wrongField({ kg: '-5', reps: '8' })).toBe('kg')
+    expect(wrongField({ kg: '60', reps: '9'.repeat(400) })).toBe('reps')
   })
 
   it('does not save a workout without sets', () => {

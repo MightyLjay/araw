@@ -45,8 +45,12 @@ export function addSet(sets: DraftSet[]): DraftSet[] {
 
 /** Typed text to a number. iPhone keypads in many regions type "62,5", so a comma is a decimal point. */
 export function parseNumber(text: string): number {
-  return Number.parseFloat(text.trim().replace(',', '.')) || 0
+  const number = Number.parseFloat(text.trim().replace(',', '.'))
+  return number > 0 && number < 100_000 ? number : 0
 }
+
+/** What can be typed as kg or reps: digits, and a point or comma. */
+export const onlyNumber = (text: string) => text.replace(/[^\d.,]/g, '').slice(0, 7)
 
 /** The finished workout, with only ticked sets that have reps. Null when there are none. */
 export function finishDraft(draft: Draft, id: string, now: number): Workout | null {

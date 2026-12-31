@@ -2,7 +2,8 @@ import type { BodyLog, Draft, Exercise, Measurement, Profile, Routine, Workout }
 
 /** Everything that is saved. The same object until something changes. */
 export type GymData = {
-  profile: Profile | null
+  /** Only what was chosen so far. */
+  profile: Partial<Profile> | null
   bodyLogs: BodyLog[]
   measurements: Measurement[]
   workouts: Workout[]
@@ -17,7 +18,7 @@ export type GymStore = {
   readonly draft: Draft | null
   /** False when this browser keeps nothing, and it is all gone once the page closes. */
   readonly lasts: boolean
-  saveProfile(profile: Profile): Promise<boolean>
+  saveProfile(chosen: Partial<Profile>): Promise<boolean>
   saveBody(date: string, numbers: { weightKg?: number; waistCm?: number; bodyFatPct?: number }): Promise<boolean>
   saveWorkout(workout: Workout): Promise<boolean>
   saveEdited(before: Workout, edited: Workout): Promise<boolean>

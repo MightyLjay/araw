@@ -1,3 +1,4 @@
+import { onlyNumber } from '../../lib/draft'
 import type { DraftSet, WorkoutSet } from '../../types'
 import { CheckIcon } from '../../ui/icons'
 
@@ -21,7 +22,7 @@ export function SetRow({ number, set, previous, suggestion, onEdit, onToggle }: 
         value={set.kg}
         placeholder={suggestion.kg}
         aria-label={`Set ${number} weight in kg`}
-        onChange={(event) => onEdit({ kg: event.target.value })}
+        onChange={(event) => onEdit({ kg: onlyNumber(event.target.value) })}
       />
       <input
         type="text"
@@ -29,7 +30,7 @@ export function SetRow({ number, set, previous, suggestion, onEdit, onToggle }: 
         value={set.reps}
         placeholder={suggestion.reps}
         aria-label={`Set ${number} reps`}
-        onChange={(event) => onEdit({ reps: event.target.value })}
+        onChange={(event) => onEdit({ reps: onlyNumber(event.target.value) })}
       />
       <button
         type="button"

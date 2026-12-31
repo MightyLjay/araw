@@ -111,7 +111,10 @@ export async function openJournal({ shelf, table = TABLE, read = table === TABLE
   let flush = () => {}; // saves what is still being typed
   let settle = async () => {}; // waits for what is still being saved
   const lists = new Map(); // what all() gave, until something changes
-  shelf?.listen((from, keys) => { if (from === table) { lists.clear(); hear(keys); } });
+  shelf?.listen((from, keys) => {
+    if (from === table) { lists.clear(); hear(keys); }
+    if (from === 'kept' && keys.includes(PLACE)) at = place(); // another tab read on, or signed out
+  });
 
   const place = () => { try { return { after: [0, ''], seq: 0, ...JSON.parse(shelf?.table('kept').get(PLACE) ?? '{}') }; } catch { return { after: [0, ''], seq: 0 }; } };
   let at = place();
@@ -200,7 +203,7 @@ export async function openJournal({ shelf, table = TABLE, read = table === TABLE
       for (const s of sent) out.delete(s.key);
       at = { era: answer.era, after: answer.after, seq: answer.more ? -1 : answer.seq };
       // Only once the pages are safely here. Otherwise they are read again next time.
-      if (saved) await shelf.put('kept', [[PLACE, JSON.stringify(at)]]).catch(() => {});
+      if (saved && shelf) await shelf.put('kept', [[PLACE, JSON.stringify(at)]]).catch(() => {});
       if (changes.length) hear(changes.map(([key]) => key));
       if (!answer.more && !batch().length) break;
     }
@@ -209,6 +212,8 @@ export async function openJournal({ shelf, table = TABLE, read = table === TABLE
   return {
     get, put, putAll, exchange,
     get waiting() { return waiting().length; },
+    /** Once nothing is waiting: whether the storage still has something unsent, from another tab that this page didn't hear. */
+    async missed() { return shelf ? (await shelf.saved(table)).some((item) => !item.sent) : false; },
     /** Whether this browser still has what a page said before it was locked, for as long as that hasn't been sent. */
     get uncovered() { return [...items].some(([key, item]) => key.startsWith('entry/') && item.was && !item.was.locked && item.value?.locked); },
     /** Whether this browser has read what is online. */

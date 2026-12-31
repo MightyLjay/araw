@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createAccount } from '../public/js/account.js';
 import { keyOf } from '../public/js/dates.js';
+import { openGym } from '../public/js/gym.js';
 import { createMine } from '../public/js/mine.js';
+import { openShelf } from '../public/js/shelf.js';
 import * as store from '../public/js/store.js';
 import worker from '../server/worker.js';
 import { setUp } from './stand-in.js';
+import { pretendIndexedDB } from './stand-in-shelf.js';
 
 const task = (id, more) => ({ id: `own-${id}`, title: id, made: 1, minutes: 30, custom: true, ...more });
 
@@ -32,7 +35,7 @@ function world(t) {
       storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) },
       signIn: () => self.web.signIn(),
       /** Opens the page, which reads the day and asks the server for news. */
-      async open() { using = self; self.account = createAccount({ onDay() {}, onChange() {}, onCity: () => self.mine.followCity() }); self.mine = createMine(() => {}, self.account); store.save('mine', store.load('mine', keyOf())); self.account.changed(); await self.account.check(); return self; },
+      async open() { using = self; self.account = createAccount({ onDay() {}, onChange() {}, gym: async () => self.gym ?? null, onCity: () => self.mine.followCity() }); self.mine = createMine(() => {}, self.account); store.save('mine', store.load('mine', keyOf())); self.account.changed(); await self.account.check(); return self; },
       async sync() { using = self; await self.account.sync(); return self; },
       async change(update, send = true) { using = self; const day = store.load('mine', keyOf()); update(day); store.save('mine', day); self.account.changed(); if (send) await self.account.sync(); },
       day() { using = self; return store.load('mine', keyOf()); },
@@ -108,6 +111,27 @@ test('signing out keeps the day when it is not saved online any more', async (t)
   await laptop.sync();
   assert.equal(await laptop.use((a) => a.signOut()), true);
   assert.deepEqual(laptop.tasks, [], 'saved online, so it leaves this browser');
+});
+
+test('signing out waits for what another tab did in the gym, also when this page never heard of it', async (t) => {
+  const { device } = world(t);
+  const laptop = device();
+  const db = pretendIndexedDB();
+  const open = async () => openGym({ shelf: await openShelf({ indexedDB: db, Channel: null, name: 'araw-gym', tables: ['kept', 'gym', 'sample'] }) }); // no word goes between the two
+  laptop.gym = await open();
+  await laptop.signIn();
+  await laptop.open();
+  const tab = await open();
+  const workout = { id: 'workout-1', name: 'Push', start: 1, end: 2, exercises: [{ name: 'Dips', sets: [{ kg: 0, reps: 12 }] }] };
+  await tab.saveDraft({ name: 'Push', start: 1, exercises: [{ name: 'Dips', sets: [{ kg: '', reps: '12', done: false, targetReps: 10 }] }] });
+  await assert.rejects(laptop.use((a) => a.signOut()), /workout is still going on/);
+  await tab.saveWorkout(workout);
+  await tab.saveDraft(null);
+  await assert.rejects(laptop.use((a) => a.signOut()), /Another tab/);
+  assert.equal((await open()).data.workouts.length, 1, 'and nothing is cleared');
+  laptop.gym = await open(); // after a reload
+  assert.equal(await laptop.use((a) => a.signOut()), true);
+  assert.equal((await open()).data.workouts.length, 0);
 });
 
 test('a change made offline keeps the time it was made', async (t) => {

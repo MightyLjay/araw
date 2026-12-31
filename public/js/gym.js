@@ -75,20 +75,23 @@ const keyFor = (kind, id) => `${kind}/${kind !== 'exercise' && /^[\w-]{1,80}$/.t
 const isMap = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
 const isText = (x) => typeof x === 'string' && x !== '' && x.length <= 200;
 const isNumber = (x) => Number.isFinite(x) && x >= 0;
+const isTime = (x) => isNumber(x) && x <= 8.64e15; // the last moment a date can be
 const maybe = (is) => (x) => x === undefined || is(x);
 const has = (parts) => (x) => isMap(x) && Object.entries(parts).every(([part, is]) => is(x[part]));
 const listOf = (is) => (x) => Array.isArray(x) && x.every(is);
 const RIGHT = {
-  workout: has({ name: isText, start: isNumber, end: isNumber, exercises: listOf(has({ name: isText, sets: listOf(has({ kg: isNumber, reps: isNumber })) })) }),
+  workout: has({ name: isText, start: isTime, end: isTime, exercises: listOf(has({ name: isText, sets: listOf(has({ kg: isNumber, reps: isNumber })) })) }),
   routine: has({ name: isText, exercises: listOf(has({ name: isText, sets: isNumber, reps: isNumber })) }),
   exercise: has({ name: isText, primary: listOf(isText), secondary: listOf(isText) }),
   body: (x) => has({ weightKg: maybe(isNumber), waistCm: maybe(isNumber), bodyFatPct: maybe(isNumber) })(x) && Object.keys(x).length > 0,
-  profile: has({ heightCm: isNumber, restSeconds: isNumber, bodyType: (x) => ['male', 'female'].includes(x), skinTone: (x) => ['light', 'medium', 'dark'].includes(x) }),
+  profile: (x) => has({ heightCm: maybe(isNumber), restSeconds: maybe(isNumber), bodyType: maybe((y) => ['male', 'female'].includes(y)), skinTone: maybe((y) => ['light', 'medium', 'dark'].includes(y)) })(x) && Object.keys(x).length > 0, // only what you chose
 };
 /** Whether a page from a file is what it should be, so a damaged one can't stop the gym from opening. */
 export const isSound = (page) => Array.isArray(page) && KEY.test(page[0]) && RIGHT[page[0].split('/')[0]](page[1]);
 
 /* ---------- the gym itself ---------- */
+
+const filledIn = (draft) => Boolean(draft?.exercises.some((e) => e.sets.some((set) => set.done || set.kg || set.reps)));
 
 export const openGymShelf = () => openShelf({ name: 'araw-gym', tables: ['kept', 'gym', 'sample'] });
 
@@ -108,7 +111,8 @@ export async function openGym({ shelf, given, day, hear = () => {}, wrote = () =
   const book = await openJournal({ shelf, ...(own ? { table: 'gym', read: READ } : { table: 'sample', given }), join: together, now, hear(keys) { read = null; hear(keys); } });
   shelf?.listen((table, keys) => { if (table === 'kept' && keys.includes(DRAFT)) hear([]); });
 
-  const all = (kind) => book.all(kind);
+  /** The pages of one kind. A damaged one is passed over, so it can't stop the rest from opening. */
+  const all = (kind) => book.all(kind).filter(([, value]) => RIGHT[kind](value));
   const things = (kind) => all(kind).map(([id, value]) => ({ id, ...value }));
   /** Resolves to whether it was saved in this browser. Without storage it stays until the page closes, and that is no failure. */
   async function put(pages) {
@@ -126,7 +130,7 @@ export async function openGym({ shelf, given, day, hear = () => {}, wrote = () =
       if (read) return read;
       const days = all('body');
       return (read = {
-        profile: book.get('profile') ?? null,
+        profile: RIGHT.profile(book.get('profile')) ? book.get('profile') : null,
         bodyLogs: days.filter(([, x]) => x.weightKg !== undefined).map(([date, { weightKg }]) => ({ date, weightKg })),
         measurements: days.filter(([, x]) => x.waistCm !== undefined || x.bodyFatPct !== undefined).map(([date, { weightKg, ...rest }]) => ({ date, ...rest })),
         workouts: things('workout').sort((a, b) => a.start - b.start),
@@ -134,10 +138,16 @@ export async function openGym({ shelf, given, day, hear = () => {}, wrote = () =
         exercises: all('exercise').map(([, value]) => value).sort((a, b) => a.name.localeCompare(b.name)),
       });
     },
-    saveProfile: (profile) => put([['profile', profile]]),
+    /** Only what you chose is saved, so a new device never sends what it assumed. */
+    saveProfile: (chosen) => put([['profile', { ...gym.data.profile, ...chosen }]]),
     /** Adds to what was measured on the same day, so weight, waist and body fat can be saved apart. */
     saveBody: (date, numbers) => put([[`body/${date}`, { ...book.get(`body/${date}`), ...numbers }]]),
-    saveWorkout: ({ id, ...workout }) => put([[keyFor('workout', id), workout]]),
+    /** Saves a finished workout. If it was saved before, from another tab, the sets of both stay. */
+    saveWorkout({ id, ...workout }) {
+      const key = keyFor('workout', id);
+      const here = book.get(key);
+      return put([[key, here ? together(key, undefined, { value: workout, at: 1 }, { value: here, at: 0 }) : workout]]);
+    },
     /** Saves a workout that you changed. `began` is how it was when you started, and what another device did to it since stays. */
     saveEdited({ id: _, ...began }, { id, ...workout }) {
       const key = keyFor('workout', id);
@@ -156,14 +166,16 @@ export async function openGym({ shelf, given, day, hear = () => {}, wrote = () =
       hear([]);
       try { await saving; return true; } catch { return false; }
     },
-    /** Whether a workout is going on with sets in it that are only on this device. */
-    get busy() { return Boolean(gym.draft?.exercises.some((e) => e.sets.some((set) => set.done))); },
+    /** Whether a workout is going on with something filled in, which is only on this device. */
+    get going() { return filledIn(gym.draft); },
+    /** The same, also when it was started in another tab and this one didn't hear of it. */
+    busy: async () => gym.going || filledIn(await shelf?.one('kept', DRAFT)),
 
     /** Everything as [key, value], to put in a file. */
-    pages: () => [...['workout', 'body', 'routine', 'exercise'].flatMap((kind) => all(kind).map(([id, value]) => [`${kind}/${id}`, value])), ...(book.get('profile') ? [['profile', book.get('profile')]] : [])],
+    pages: () => [...['workout', 'body', 'routine', 'exercise'].flatMap((kind) => book.all(kind).map(([id, value]) => [`${kind}/${id}`, value])), ...(book.get('profile') ? [['profile', book.get('profile')]] : [])],
     /**
-     * Adds pages from a file, as they are in pages(). Nothing here is deleted. With `wins` the file counts where both have
-     * the same thing, as in the backup of the gym app. Otherwise the two are put together. Nothing changes with `dry`.
+     * Adds pages from a file, as they are in pages(). Nothing here is deleted, and a workout that is in both keeps the sets
+     * of both. With `wins` the file counts where both have anything else, as in the backup of the gym app. Nothing changes with `dry`.
      * Resolves to { saved, workouts, days, other }, how many of each are new or different.
      */
     async add(pages, { wins = false, dry = false } = {}) {
@@ -171,7 +183,7 @@ export async function openGym({ shelf, given, day, hear = () => {}, wrote = () =
       const count = { workouts: 0, days: 0, other: 0 };
       for (const [key, value] of pages.filter(isSound)) {
         const here = book.get(key);
-        const next = here === undefined ? value : wins ? (key.startsWith('body/') ? { ...here, ...value } : value) : together(key, undefined, { value: here, at: 1 }, { value, at: 0 });
+        const next = here === undefined ? value : wins && !key.startsWith('workout/') ? (/^(body\/|profile)/.test(key) ? { ...here, ...value } : value) : together(key, undefined, { value: here, at: 1 }, { value, at: 0 });
         if (same(here, next)) continue;
         changes.push([key, next]);
         count[key.startsWith('workout/') ? 'workouts' : key.startsWith('body/') ? 'days' : 'other']++;

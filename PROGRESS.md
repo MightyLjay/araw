@@ -65,6 +65,7 @@ The journal, live since December 31, 2026:
 ## To improve
 
 - With two Araw tabs side by side, a change made in the same few milliseconds as the other tab's sync could be lost. It never happened in the tests.
+- Two sets with the same weight and reps look the same to Araw. If one phone changes such a set while the other removes one and adds another, one of the equal sets can go. All other cases were tried in a few thousand random orders without losing a set.
 - A page you delete on one device comes back if another device locks or unlocks that same page before the two have synced. Nothing is lost by it, and deleting it again works.
 - A photo you replaced before it was ever sent can leave an empty frame on the page, if another device wrote on that page too. The frame can be removed.
 - Reading Gmail's tabs takes one request per email. A page of 30 is fine, but it could be fewer.

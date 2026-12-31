@@ -37,6 +37,8 @@ describe('parseNumber', () => {
     expect(parseNumber('62.5')).toBe(62.5)
     expect(parseNumber(' 62,5 ')).toBe(62.5)
     expect(parseNumber('abc')).toBe(0)
+    expect(parseNumber('-20')).toBe(0)
+    expect(parseNumber('1e999')).toBe(0)
   })
 })
 

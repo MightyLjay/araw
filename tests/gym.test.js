@@ -231,14 +231,17 @@ test('the daily clean-up never touches the gym', async (t) => {
 
 test('the workout that is going on stays on its device, also after a reload, until it is saved', async (t) => {
   const { laptop, phone } = await pair(t);
-  const draft = { name: 'Push', start: START, exercises: [{ name: 'Dips', sets: [{ kg: '', reps: '12', done: false }] }] };
-  assert.deepEqual([laptop.gym.draft, laptop.gym.busy], [null, false]);
+  const draft = { name: 'Push', start: START, exercises: [{ name: 'Dips', sets: [{ kg: '', reps: '', done: false }] }] };
+  assert.deepEqual([laptop.gym.draft, await laptop.gym.busy()], [null, false]);
   await laptop.gym.saveDraft(draft);
-  assert.equal(laptop.gym.busy, false, 'nothing is ticked yet');
+  assert.equal(await laptop.gym.busy(), false, 'nothing is filled in yet');
+  draft.exercises[0].sets[0].reps = '12';
+  await laptop.gym.saveDraft(structuredClone(draft));
+  assert.equal(await laptop.gym.busy(), true, 'typed but not ticked yet');
   draft.exercises[0].sets[0].done = true;
   await laptop.gym.saveDraft(structuredClone(draft));
   await laptop.reload();
-  assert.deepEqual([laptop.gym.draft, laptop.gym.busy], [draft, true]);
+  assert.deepEqual([laptop.gym.draft, await laptop.gym.busy()], [draft, true]);
   await laptop.sync();
   await phone.sync();
   assert.equal(phone.gym.draft, null);
@@ -323,7 +326,66 @@ test('a file adds to the gym without deleting, and only what is sound comes in',
   assert.deepEqual(gym.data.workouts.find((w) => w.id === 'workout-1').exercises.map((e) => e.sets.length), [3, 1]);
   await gym.add(file, { wins: true });
   assert.equal(gym.data.bodyLogs[0].weightKg, 70, "and in the gym's own backup, the file does");
+  // Sets logged after the backup was made stay, also with a backup that counts.
+  await gym.saveWorkout(push('workout-1', { exercises: [{ name: 'Bench press', sets: sets([60, 8], [60, 8], [60, 5], [65, 3]) }, { name: 'Squat', sets: sets([80, 5]) }] }));
+  await gym.add(file, { wins: true });
+  assert.deepEqual(gym.data.workouts.find((w) => w.id === 'workout-1').exercises.map((e) => [e.name, e.sets.length]).sort(), [['Bench press', 4], ['Dips', 1], ['Squat', 1]]);
   assert.deepEqual(await gym.add(gym.pages()), { workouts: 0, days: 0, other: 0, saved: true });
+});
+
+test('a device that knows no height yet never sends one that it assumed', async (t) => {
+  const { laptop, phone, later } = await pair(t);
+  await phone.gym.saveProfile({ heightCm: 172 });
+  await phone.gym.saveProfile({ restSeconds: 120, bodyType: 'female', skinTone: 'dark' });
+  await phone.sync();
+  later(5000);
+  await laptop.gym.saveProfile({ restSeconds: 60 }); // before it has read what is online
+  await laptop.sync();
+  await phone.sync();
+  for (const { gym } of [laptop, phone]) assert.deepEqual(gym.data.profile, { heightCm: 172, restSeconds: 60, bodyType: 'female', skinTone: 'dark' });
+});
+
+test('a damaged page is passed over, and stays where it is', async (t) => {
+  const { laptop, phone } = await pair(t);
+  await laptop.gym.saveWorkout(push());
+  await laptop.gym.book.putAll([['workout/x', {}], ['workout/y', { ...push(), start: 1e300 }], ['routine/z', { name: 'No exercises' }], ['exercise/a', { name: 5 }], ['body/2026-12-28', { weightKg: 'heavy' }], ['profile', { heightCm: 'tall' }]]);
+  await laptop.sync();
+  await phone.sync();
+  assert.deepEqual(phone.gym.data, { profile: null, bodyLogs: [], measurements: [], workouts: [push()], routines: [], exercises: [] });
+  assert.doesNotThrow(() => [byDay(phone.gym.data), gymThings(phone.gym.data, '2026-12-28')]);
+  assert.equal(phone.gym.pages().length, 7, 'and the download has all of it');
+});
+
+test('a page that slept can finish a workout again without losing what was finished', async () => {
+  const gym = await openGym({ shelf: await shelfOn(pretendIndexedDB()) });
+  const whole = push('workout-1', { exercises: [{ name: 'Bench press', sets: sets([60, 8], [62.5, 6], [65, 4]) }] });
+  await gym.saveWorkout(whole);
+  await gym.saveWorkout(push('workout-1', { exercises: [{ name: 'Bench press', sets: sets([60, 8]) }] }));
+  assert.equal(gym.data.workouts[0].exercises[0].sets.length, 3);
+  await gym.saveWorkout(whole);
+  assert.equal(gym.data.workouts[0].exercises[0].sets.length, 3, 'and pressing it twice adds nothing');
+});
+
+test('a tab that is still open starts over once another tab has signed out', async (t) => {
+  const { laptop } = await pair(t);
+  const db = pretendIndexedDB();
+  const tabs = new Set();
+  class Channel { // as between two tabs of one browser
+    constructor(name) { this.name = name; tabs.add(this); }
+    addEventListener(_, hear) { this.hear = hear; }
+    postMessage(data) { for (const tab of tabs) if (tab !== this && tab.name === this.name) tab.hear({ data: structuredClone(data) }); }
+    close() { tabs.delete(this); }
+  }
+  const open = async () => openGym({ shelf: await openShelf({ indexedDB: db, Channel, name: 'araw-gym', tables: ['kept', 'gym', 'sample'] }) });
+  await laptop.gym.saveWorkout(push());
+  await laptop.sync();
+  const [front, gymTab] = [await open(), await open()];
+  for (const tab of [front, gymTab]) await tab.book.exchange(laptop.ask);
+  assert.deepEqual([front, gymTab].map((tab) => tab.data.workouts.length), [1, 1]);
+  await front.clear();
+  assert.equal(gymTab.data.workouts.length, 0);
+  await gymTab.book.exchange(laptop.ask); // signed in again, and this tab is the first to ask
+  assert.equal((await open()).data.workouts.length, 1, 'all of it is read again');
 });
 
 test('a day at the gym fits in one line', () => {

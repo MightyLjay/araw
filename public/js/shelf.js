@@ -83,6 +83,11 @@ export async function openShelf({ indexedDB = globalThis.indexedDB, Channel = gl
     },
     table: (name) => tables.get(name),
     put,
+    /** Everything in a table as the storage has it, also what this page never heard of. */
+    async saved(table) {
+      if (!db) await open();
+      return answer(db.transaction(table).objectStore(table).getAll());
+    },
     /** One value, straight from the storage. For big things that aren't kept at hand. */
     async one(table, key) {
       if (!db) await open();

@@ -17,7 +17,7 @@ export function BackupSheet({ onClose }: { onClose: () => void }) {
     return (
       <ConfirmDialog
         title="Restore this backup?"
-        text={`It is from ${formatLongDate(picked.savedAt)}, with ${countOf(workouts.length, 'workout')} and ${countOf(bodyLogs.length, 'weigh-in')}. Nothing here is deleted, but the backup replaces your height, settings and any weigh-in or measurement from the same day.`}
+        text={`It is from ${formatLongDate(picked.savedAt)}, with ${countOf(workouts.length, 'workout')} and ${countOf(bodyLogs.length, 'weigh-in')}. Nothing here is deleted, and a workout that is in both keeps the sets of both. The backup replaces your height, settings and any weigh-in or measurement from the same day.`}
         confirmLabel="Restore"
         onConfirm={async () => {
           if (await restoreBackup(picked)) toast('Backup restored')

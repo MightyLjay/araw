@@ -1,6 +1,7 @@
 import { store, toast } from '../host'
 import type { BodyLog, Draft, Exercise, Measurement, Profile, Routine, Workout } from '../types'
 
+/** What counts until you choose something. It is never saved. */
 export const DEFAULT_PROFILE: Profile = { heightCm: 0, restSeconds: 90, bodyType: 'male', skinTone: 'medium' }
 
 /** Waits for something to be saved and says so when it wasn't, so nothing claims to be saved when it is not. */
@@ -10,8 +11,7 @@ async function saved(saving: Promise<boolean>): Promise<boolean> {
   return false
 }
 
-export const saveProfile = (changes: Partial<Profile>) =>
-  saved(store().saveProfile({ ...DEFAULT_PROFILE, ...store().data.profile, ...changes }))
+export const saveProfile = (chosen: Partial<Profile>) => saved(store().saveProfile(chosen))
 
 /** One weigh-in per day: saving again on the same day replaces it. */
 export const saveBodyLog = ({ date, weightKg }: BodyLog) => saved(store().saveBody(date, { weightKg }))

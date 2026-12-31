@@ -23,6 +23,9 @@ async function ask(path, body) {
   return answer;
 }
 
+/** One tab at a time. */
+const alone = (run) => (navigator.locks ? navigator.locks.request('araw-sync', run) : run());
+
 export const signInPage = (view, again) => `/api/google/start?back=${view}${again ? '&ask' : ''}`;
 export const googlePass = () => ask('/api/google/pass');
 
@@ -98,8 +101,7 @@ export function createAccount({ onDay, onChange, onCity = () => {}, journal = as
     if (state !== 'in') return Promise.resolve();
     clearTimeout(timer);
     // One tab at a time, and one turn at a time in this tab.
-    const turn = () => (navigator.locks ? navigator.locks.request('araw-sync', exchange) : exchange());
-    running = (running ?? Promise.resolve()).then(turn).then(() => { trouble = ''; }, (error) => {
+    running = (running ?? Promise.resolve()).then(() => alone(exchange)).then(() => { trouble = ''; }, (error) => {
       if (error.status === 401) return set('out');
       trouble = error instanceof Refused ? error.message : "You're offline, or Araw's server can't be reached.";
     }).then(() => { last = Date.now(); onChange(); });
@@ -142,11 +144,12 @@ export function createAccount({ onDay, onChange, onCity = () => {}, journal = as
 
     /** Signs this browser out. Your day leaves it only once it is safely saved. Answers whether it did. */
     async signOut() {
-      if ((await gym().catch(() => null))?.busy) throw new Error('A workout is still going on in your gym, and it is only on this device. Finish it there first, so nothing gets lost.');
+      if (await (await gym().catch(() => null))?.busy()) throw new Error('A workout is still going on in your gym, and it is only on this device. Finish it there first, so nothing gets lost.');
       await sync();
       // Signed out from somewhere else, or everything online was deleted: this may be the only copy.
       if (state !== 'in') { await this.leave(false); return false; }
       if (trouble || this.waiting) throw new Error(`Some changes aren't saved online yet, so you're still signed in. ${trouble}`.trim());
+      if ((await Promise.all([pages, workouts?.book].map((book) => book?.missed()))).some(Boolean)) throw new Error("Another tab of Araw has changes that aren't online yet, so you're still signed in. Reload this page, then sign out.");
       await ask('/api/signout', {});
       await this.leave(true);
       return true;
@@ -164,9 +167,12 @@ export function createAccount({ onDay, onChange, onCity = () => {}, journal = as
       const book = await journal().catch(() => null);
       const album = await photos().catch(() => null);
       const training = await gym().catch(() => null);
-      await (clean ? book?.clear() : book?.leave());
-      await (clean ? album?.clear() : album?.leave());
-      await (clean ? training?.clear() : training?.leave());
+      // Not while another tab is taking in what is online, or it would write it back.
+      await alone(async () => {
+        await (clean ? book?.clear() : book?.leave());
+        await (clean ? album?.clear() : album?.leave());
+        await (clean ? training?.clear() : training?.leave());
+      });
       set('out');
     },
   };

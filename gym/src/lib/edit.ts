@@ -36,8 +36,8 @@ const isBlank = (set: EditSet) => !set.kg.trim() && !set.reps.trim()
 /** The field that stops this set from being saved. A blank kg means no added weight. */
 export function wrongField(set: EditSet): keyof EditSet | null {
   if (isBlank(set)) return null
-  if (set.kg.trim() && !/^\d+([.,]\d*)?$/.test(set.kg.trim())) return 'kg'
-  return /^0*[1-9]\d*$/.test(set.reps.trim()) ? null : 'reps'
+  if (set.kg.trim() && !/^\d{1,5}([.,]\d*)?$/.test(set.kg.trim())) return 'kg'
+  return /^0*[1-9]\d{0,4}$/.test(set.reps.trim()) ? null : 'reps'
 }
 
 /** The workout with the edits in it, or a message about what to fix first. Blank sets are left out. */
