@@ -13,9 +13,9 @@ export const same = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) ?
 /* ---------- putting two versions together ---------- */
 
 /** One value that both may have changed since `was`. If both did, `pick` decides. */
-const either = (was, mine, theirs, pick) => (same(mine, theirs) || same(mine, was) ? theirs : same(theirs, was) ? mine : pick(mine, theirs));
+export const either = (was, mine, theirs, pick) => (same(mine, theirs) || same(mine, was) ? theirs : same(theirs, was) ? mine : pick(mine, theirs));
 /** A map that both may have changed: what either added stays, and what either took away goes. */
-function eachOf(was = {}, mine = {}, theirs = {}, pick = (a) => a) {
+export function eachOf(was = {}, mine = {}, theirs = {}, pick = (a) => a) {
   const found = {};
   for (const key of Object.keys({ ...theirs, ...mine })) {
     const value = either(was[key], mine[key], theirs[key], (a, b) => (a === undefined ? b : b === undefined ? a : pick(a, b)));
@@ -101,11 +101,12 @@ export const LONGEST = 100000; // characters of one page, in JSON
  * `shelf` is where it is kept (see shelf.js), or null for a journal that lasts until the page is closed.
  * hear(keys): something changed, here or on another device. now(): the time.
  * `given` are pages that were there before you wrote anything, by key, for the sample.
+ * The gym (gym.js) is kept the same way, with its own table, its own mark for how far it has `read` and its own way to `join` two versions.
  */
-export async function openJournal({ shelf, table = TABLE, hear = () => {}, now = Date.now, given = {} }) {
+export async function openJournal({ shelf, table = TABLE, read = table === TABLE ? READ : 'none', join = merged, hear = () => {}, now = Date.now, given = {} }) {
   const items = shelf ? await shelf.use(table) : new Map();
   if (shelf) await shelf.use('kept');
-  const PLACE = table === TABLE ? READ : 'none'; // the sample never goes online
+  const PLACE = read; // the sample never goes online
   const out = new Map(); // what was sent of a page, newest last, until an answer comes in
   let flush = () => {}; // saves what is still being typed
   let settle = async () => {}; // waits for what is still being saved
@@ -175,7 +176,7 @@ export async function openJournal({ shelf, table = TABLE, hear = () => {}, now =
       const said = found.gone ? undefined : found.value;
       // What came back is what was sent before from here. The change made since then starts from that.
       const was = mySent.some((s) => same(s.value, said)) ? said : mine.was;
-      const value = merged(key, was, mine, online);
+      const value = join(key, was, mine, online);
       changes.push([key, same(value, said) ? online : { ...(value === undefined ? { gone: true } : { value }), at: Math.max(mine.at, theirs.at), sent: false, seq, was: said }]);
     }
     return changes;

@@ -135,7 +135,7 @@ async function erase(c) {
   const { owner, google: key } = await mustBeIn(c);
   // Google answers 400 when the key is no good any more, and then there is nothing left to give back.
   const back = !key || await open(c.env, owner, key).then((k) => google.revoke(c.env, c.url, k)).then((r) => r.ok || r.status === 400, () => false);
-  await c.env.DB.batch(['DELETE FROM items WHERE owner = ?', 'DELETE FROM pages WHERE owner = ?', 'DELETE FROM photos WHERE owner = ?', 'DELETE FROM sessions WHERE owner = ?', 'DELETE FROM owners WHERE id = ?'].map((sql) => c.env.DB.prepare(sql).bind(owner)));
+  await c.env.DB.batch(['DELETE FROM items WHERE owner = ?', 'DELETE FROM pages WHERE owner = ?', 'DELETE FROM photos WHERE owner = ?', 'DELETE FROM gym WHERE owner = ?', 'DELETE FROM sessions WHERE owner = ?', 'DELETE FROM owners WHERE id = ?'].map((sql) => c.env.DB.prepare(sql).bind(owner)));
   return reply({ ok: true, google: back }, 200, { 'set-cookie': cookie(SESSION, '', 0) });
 }
 
@@ -191,19 +191,19 @@ async function sync(c) {
   return reply({ seq: mine?.seq ?? 0, era: mine?.era, ...(city && { city: { ...JSON.parse(city.value), at: city.at } }), items: items.filter((item) => item !== city).map(({ key, value, at }) => (value === null ? { key, gone: true, at } : { key, value: JSON.parse(value), at })) });
 }
 
-/** The same for your journal, which is encrypted and never cleaned up. */
-async function journal(c) {
+/** The same for your journal and your gym, which are encrypted and never cleaned up. */
+const withPages = (book, name) => async (c) => {
   mustBeOurs(c.request, c.url);
   const { owner } = await mustBeIn(c);
   const body = await sentBody(c.request, MOST.pages);
-  const answer = await pages.exchange({ DB: c.env.DB, secret: c.env.VAULT_KEY, owner, now: c.now }, body).catch((error) => {
+  const answer = await pages.exchange({ DB: c.env.DB, secret: c.env.VAULT_KEY, owner, now: c.now, book }, body).catch((error) => {
     if (error.name !== 'OperationError') throw error;
-    console.error(`Journal: ${error.message}`); // locked with another VAULT_KEY, or changed by someone else
-    throw new Problem(500, "Your journal can't be opened on the server. What this device has is still here.");
+    console.error(`Your ${name}: ${error.message}`); // locked with another VAULT_KEY, or changed by someone else
+    throw new Problem(500, `Your ${name} can't be opened on the server. What this device has is still here.`);
   });
   if (!answer) throw new Problem(400, "That can't be saved.");
   return reply(answer);
-}
+};
 
 /** The photos of your journal: one route for each thing that can be done with them. */
 const withPhotos = (run) => async (c) => {
@@ -243,7 +243,7 @@ async function projects(c) {
 
 const ROUTES = {
   'GET /api/me': me, 'GET /api/google/start': start, 'GET /api/google/callback': callback,
-  'GET /api/google/pass': pass, 'GET /api/projects': projects, 'POST /api/sync': sync, 'POST /api/journal': journal,
+  'GET /api/google/pass': pass, 'GET /api/projects': projects, 'POST /api/sync': sync, 'POST /api/journal': withPages(pages.JOURNAL, 'journal'), 'POST /api/gym': withPages(pages.GYM, 'gym'),
   'GET /api/photos': withPhotos(async (c) => reply(await photos.list(c))), 'GET /api/photo': withPhotos(sendPhoto), 'PUT /api/photo': withPhotos(async (c) => reply(await photos.put(c))),
   'POST /api/photos/drop': withPhotos(async (c) => reply(await photos.drop(c, await sentBody(c.request, 30000)))),
   'POST /api/signout': signOut, 'POST /api/erase': erase,

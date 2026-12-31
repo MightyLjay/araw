@@ -6,21 +6,24 @@ const NAME = 'araw';
 const TABLES = ['kept', 'pages', 'photos', 'sample', 'sample-photos'];
 const PATIENCE = 4000; // a browser that hasn't opened it by now is stuck
 
-const connect = (indexedDB) => new Promise((done, fail) => {
+const connect = (indexedDB, name, tables) => new Promise((done, fail) => {
   const slow = setTimeout(() => fail(new Error('The storage of this browser does not answer.')), PATIENCE);
-  const ask = indexedDB.open(NAME, 1);
-  ask.onupgradeneeded = () => { for (const table of TABLES) if (!ask.result.objectStoreNames.contains(table)) ask.result.createObjectStore(table); };
+  const ask = indexedDB.open(name, 1);
+  ask.onupgradeneeded = () => { for (const table of tables) if (!ask.result.objectStoreNames.contains(table)) ask.result.createObjectStore(table); };
   ask.onsuccess = () => { clearTimeout(slow); done(ask.result); };
   ask.onerror = () => { clearTimeout(slow); fail(ask.error); };
 });
 const answer = (ask) => new Promise((done, fail) => { ask.onsuccess = () => done(ask.result); ask.onerror = () => fail(ask.error); });
 
-/** Opens the storage. Fails where a browser doesn't have it or refuses it. */
-export async function openShelf({ indexedDB = globalThis.indexedDB, Channel = globalThis.BroadcastChannel } = {}) {
+/**
+ * Opens the storage. Fails where a browser doesn't have it or refuses it. The gym has one under a name of its own,
+ * so this one never has to change its version, and an older Araw can always open it.
+ */
+export async function openShelf({ indexedDB = globalThis.indexedDB, Channel = globalThis.BroadcastChannel, name = NAME, tables: all = TABLES } = {}) {
   if (!indexedDB) throw new Error('This browser has no bigger storage.');
   let db = null;
   const open = async () => {
-    db = await connect(indexedDB);
+    db = await connect(indexedDB, name, all);
     db.onversionchange = () => { db.close(); db = null; }; // a newer Araw in another tab has to get in
     db.onclose = () => { db = null; };
   };
@@ -29,7 +32,7 @@ export async function openShelf({ indexedDB = globalThis.indexedDB, Channel = gl
   const tables = new Map(); // table -> its Map of key to value, for the ones in use
   const owed = new Map(); // what could not be saved yet: "table/key" -> [table, key]
   const listeners = new Set();
-  const channel = Channel && new Channel(NAME);
+  const channel = Channel && new Channel(name);
   channel?.addEventListener('message', ({ data: { table, changes } }) => {
     const mine = tables.get(table);
     if (mine) for (const [key, value] of changes) if (value === undefined) mine.delete(key); else mine.set(key, value);

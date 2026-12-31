@@ -28,9 +28,9 @@ export const googlePass = () => ask('/api/google/pass');
 
 /**
  * onDay(state): your day changed on another device. onCity(): perhaps the city for the weather too. onChange(): the sign-in or saving changed.
- * journal(): resolves to every day so far (journal.js), or null. photos(): the same for its photos (photos.js).
+ * journal(): resolves to every day so far (journal.js), or null. photos(): the same for its photos (photos.js), and gym() for the gym (gym.js).
  */
-export function createAccount({ onDay, onChange, onCity = () => {}, journal = async () => null, photos = async () => null }) {
+export function createAccount({ onDay, onChange, onCity = () => {}, journal = async () => null, photos = async () => null, gym = async () => null }) {
   let state = 'unknown'; // unknown, none (no server), out, in
   let trouble = ''; // why the last try didn't save
   let last = 0;
@@ -39,6 +39,7 @@ export function createAccount({ onDay, onChange, onCity = () => {}, journal = as
   let running = null;
   let pages = null; // your journal, once it has been asked for
   let pictures = null; // and its photos
+  let workouts = null; // and your gym
 
   const kept = () => ({ seq: 0, read: 0, items: {}, ...store.syncState() });
   const today = () => store.load('mine', keyOf());
@@ -84,9 +85,12 @@ export function createAccount({ onDay, onChange, onCity = () => {}, journal = as
     if (pages?.behind(answer.seq)) await pages.exchange((body) => ask('/api/journal', body));
     pictures = await photos();
     await pictures?.exchange(answer.era);
+    workouts = await gym();
+    if (workouts?.book.behind(answer.seq)) await workouts.book.exchange((body) => ask('/api/gym', body));
     const left = unsent(items);
     if (left.some(fits)) later();
     else if (pages?.tooLong().length) throw new Refused(400, `Your page for ${pages.tooLong()[0].slice(-10)} is too long to save online. The rest is saved.`);
+    else if (workouts?.book.tooLong().length) throw new Refused(400, 'Something in your gym is too long to save online. The rest is saved.');
     else if (left.length) throw new Refused(400, `“${String(left[0].value?.title ?? 'Something').slice(0, 40)}…” is too long to save online. The rest is saved.`);
   }
 
@@ -106,7 +110,7 @@ export function createAccount({ onDay, onChange, onCity = () => {}, journal = as
   return {
     get state() { return state; },
     get trouble() { return trouble; },
-    get waiting() { return unsent(catchUp().items).length + unsentCity() + (pages?.waiting ?? 0) + (pictures?.waiting ?? 0); },
+    get waiting() { return unsent(catchUp().items).length + unsentCity() + (pages?.waiting ?? 0) + (pictures?.waiting ?? 0) + (workouts?.book.waiting ?? 0); },
 
     /** Asks once whether there is a server and whether you're signed in to it. */
     check() {
@@ -138,6 +142,7 @@ export function createAccount({ onDay, onChange, onCity = () => {}, journal = as
 
     /** Signs this browser out. Your day leaves it only once it is safely saved. Answers whether it did. */
     async signOut() {
+      if ((await gym().catch(() => null))?.busy) throw new Error('A workout is still going on in your gym, and it is only on this device. Finish it there first, so nothing gets lost.');
       await sync();
       // Signed out from somewhere else, or everything online was deleted: this may be the only copy.
       if (state !== 'in') { await this.leave(false); return false; }
@@ -158,8 +163,10 @@ export function createAccount({ onDay, onChange, onCity = () => {}, journal = as
       if (clean) store.clear('mine');
       const book = await journal().catch(() => null);
       const album = await photos().catch(() => null);
+      const training = await gym().catch(() => null);
       await (clean ? book?.clear() : book?.leave());
       await (clean ? album?.clear() : album?.leave());
+      await (clean ? training?.clear() : training?.leave());
       set('out');
     },
   };
