@@ -46,7 +46,7 @@ const ROW = 52;
 /** Where a star sits: always the same for the same thing, never straight under the one before. */
 const across = (id, i) => 14 + (i % 2 ? 44 : 0) + ([...id].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 997, 7) % 34);
 
-/** act: day() for the state lookBack() reads, tomorrow() for its events, and book([{ task, date, start, end }]) */
+/** act: day() for the state lookBack() reads, tomorrow() for its events, book([{ task, date, start, end }]) and write() */
 export function createEvening(act) {
   const box = $('evening');
   let chosen = new Set();
@@ -93,6 +93,7 @@ export function createEvening(act) {
     box.close();
     act.book(slots);
   });
+  $('evening-write').addEventListener('click', () => { box.close(); act.write(); });
   $('close-evening').addEventListener('click', () => box.close());
   closeBeside(box);
   return {

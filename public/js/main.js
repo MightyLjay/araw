@@ -62,8 +62,9 @@ const account = createAccount({
     if (account.state === 'out' && mine.served && mine.status === 'on') mine.lapse(); // signed out from another device
     drawSettings();
     drawNotice();
+    dayPage?.told();
   },
-  journal: async () => (await openDiary()).book,
+  journal: async () => (await openDiary('mine')).book,
 });
 google.useServer({
   on: () => account.state !== 'none',
@@ -83,7 +84,10 @@ let now = mode === 'mine' ? clockNow() : sample.opensAt;
 let follow = mode === 'mine'; // the sun keeps up with the real clock until you move it
 let inboxTab = 'answer';
 const VIEWS = { today: 'Today', calendar: 'Calendar', inbox: 'Inbox', projects: 'Projects' };
-const viewIn = (hash) => (hash.slice(1) in VIEWS ? hash.slice(1) : null);
+/** Besides the four sections, any day has a page of its own, such as "#day-2026-12-28". */
+const dayIn = (hash) => { const [, found] = hash.match(/^#day-(\d{4}-\d\d-\d\d)$/) ?? []; return found && shift(found, 0) === found ? found : null; };
+const viewIn = (hash) => (dayIn(hash) ? 'day' : hash.slice(1) in VIEWS ? hash.slice(1) : null);
+let shownDay = dayIn(location.hash) ?? todayKey();
 let view = viewIn(location.hash) ?? 'today'; // one section at a time, so the page stays calm
 const openEmails = new Set();
 let atHand = null; // the email beside the list, on a wide screen
@@ -96,8 +100,9 @@ let everything = null;
 const all = () => (everything ??= applied(source.calendar, saved));
 const stale = () => { everything = null; version++; diary?.remember(); };
 
-let diary = null; // the journal, once it is here
-let openingDiary = null;
+let diary = null; // the journal of the open mode, once it is here
+let dayPage = null; // and its page of one day
+const diaries = {};
 let lastDay = mode === 'mine' ? store.last() : null; // the last day that was saved, before today takes its place
 
 /** A task with its deadline and its place on the calendar, as they stand today. */
@@ -205,8 +210,9 @@ function undoable() {
 /** What goes into the record of today, see record.js. */
 function dayToRemember() {
   const { tasks, done, plan } = today();
-  const steps = Object.entries(saved.projects).filter(([key, step]) => key.includes('/') && step.done && step.on === date).map(([key, step]) => ({ id: `step/${key}`, title: step.text }));
-  return { tasks, done, plan, steps, now: clockNow(), events: blind() ? undefined : diary.eventsOn(all(), date), own: diary.eventsOn(saved.events, date), weather: diary.weatherOf(light(date)) };
+  const day = todayKey();
+  const steps = Object.entries(saved.projects).filter(([key, step]) => key.includes('/') && step.done && step.on === day).map(([key, step]) => ({ id: `step/${key}`, title: step.text }));
+  return { tasks, done, plan, steps, now: mode === 'mine' ? clockNow() : now, events: blind() ? undefined : diary.eventsOn(all(), day), own: diary.eventsOn(saved.events, day), weather: diary.weatherOf(light(day)) };
 }
 /** What is still known about the days before. */
 function pastToFillIn() {
@@ -220,13 +226,57 @@ function pastToFillIn() {
     light: (day) => source.days[day],
   };
 }
-const noDiary = (error) => console.warn(`The journal didn't open: ${error.message}`); // the rest of the page works without it
+/** Whether the calendar as it is now covers a day, so an empty one really was empty. */
+const calendarHas = (day) => !usesGoogle() || (mine.hasEvents && mine.covers(day));
 /** Gets the journal. Your own day needs it from the start, and the sample only once you look for it. */
-const openDiary = () => (openingDiary ??= import('./diary.js').then(({ createDiary }) => createDiary({
-  mode: () => mode, today: todayKey, shelf: store.open,
-  day: dayToRemember, past: pastToFillIn,
-  changed: () => {}, wrote: () => { if (mode === 'mine') account.wrote(); },
-})).then((opened) => { diary = opened; diary.remember(); return opened; }, (error) => { openingDiary = null; throw error; }));
+function openDiary(of = mode) {
+  diaries[of] ??= import('./diary.js').then(({ createDiary }) => createDiary({
+    of, mode: () => mode, today: () => (of === 'mine' ? date : tuesday), shelf: store.open,
+    day: dayToRemember, past: pastToFillIn,
+    about: (day) => ({ events: calendarHas(day) ? diary.eventsOn(all(), day) : undefined, light: source.days[day] }),
+    changed(keys) { if (mode !== of) return; if (keys.some((key) => !key.startsWith('day/')) || !keys.length) version++; if (diary) render(); },
+    wrote() { if (of === 'mine') account.wrote(); },
+    forPage: {
+      today: todayKey, now: () => now, record: (day) => diary.record(day), entry: (day) => diary.entry(day), write: (...page) => diary.write(...page),
+      light: (day, weather) => ({ ...CLEAR, ...light(day), rains: [], ...source.days[day], ...weather }),
+      go: (by) => openDay(by ? shift(shownDay, by) : todayKey(), true),
+      where: () => (mode !== 'mine' || account.state !== 'in' ? 'Saved in this browser.' : account.waiting ? 'Saved.' : 'Saved online.'),
+      dropped: (undo) => toast('Deleted the other version', undo),
+    },
+  })).catch((error) => { delete diaries[of]; throw error; });
+  return diaries[of].then((opened) => {
+    if (mode !== of || diary === opened) return opened;
+    diary = opened;
+    opened.book.onFlush(() => dayPage?.save());
+    opened.remember();
+    if (of === 'mine') opened.page().catch(() => {}); // so it is there without a connection too
+    version++;
+    render();
+    return opened;
+  });
+}
+/** The rest of the page works without it. */
+const noDiary = (error) => console.warn(`The journal didn't open: ${error.message}`);
+
+/** Opens the page of a day. Turning to the next one doesn't fill up the Back button. */
+function openDay(day, turning = false) {
+  const address = `#day-${day}`;
+  if (location.hash !== address) history[turning ? 'replaceState' : 'pushState'](null, '', address);
+  arrive('day', day);
+}
+async function drawDay() {
+  const day = shownDay;
+  if (dayPage && diary) return dayPage.show(day);
+  try {
+    dayPage = await (await openDiary()).page();
+    if (view !== 'day' || day !== shownDay) return;
+    dayPage.show(day);
+    $('day').dataset.ready = '';
+  } catch (error) {
+    console.warn(error);
+    if (view === 'day') { open('calendar'); toast("That page couldn't load. Check your connection and try again."); }
+  }
+}
 
 /* ---------- sky and sun ---------- */
 
@@ -511,8 +561,17 @@ function render() {
   drawTasks(day);
   drawInbox(day);
   drawNotice();
-  calendar.draw({ blind: day.blind, mode, today: todayKey(), now, version, events: all(), slots: planned(day.tasks, saved.plan), done: saved.done, light });
+  calendar.draw({ blind: day.blind, mode, today: todayKey(), now, version, events: all(), slots: planned(day.tasks, saved.plan), done: saved.done, light, written: (d) => Boolean(diary?.written(d)) });
   if ($('add-text').value) drawReading();
+  if (view === 'day') drawDay(); else drawWriteToday();
+}
+
+/** The way to today's page, with the first words that are on it. */
+function drawWriteToday() {
+  const text = diary?.entry(todayKey())?.text ?? '';
+  $('write-today').textContent = text ? 'Go on writing' : 'Write about today';
+  $('written-today').textContent = text;
+  $('written-today').hidden = !text;
 }
 
 const hello = (b) => `${b.greeting}${source.person ? `, ${source.person}` : ''}. It's ${say(todayKey(), { weekday: 'long' })}.`;
@@ -693,6 +752,7 @@ const calendar = createCalendar({
   create: (fields) => edit(fields.start == null ? { ...fields, ...freeSpot({ minutes: 60 }, fields.date) } : fields, true),
   drop: (item, to) => schedule(item, to.start == null ? freeSpot(item, to.date) : to),
   look: (days) => { if (mode === 'mine') mine.look(days); },
+  day: (d) => openDay(d),
   busy: () => popWasOpen,
   // Holding something over Calendar opens it, so it can be dropped on a day.
   pass: (x, y) => { if (view !== 'calendar' && document.elementFromPoint(x, y)?.closest('#sections a[href="#calendar"]')) open('calendar'); },
@@ -1165,6 +1225,7 @@ function deeds() {
     own && !follow && { title: 'Back to now', icon: 'today', words: 'time clock', run: () => { travel(now); backToNow(); } },
     { title: 'Play the day', detail: 'From morning to night in 30 seconds', icon: 'today', words: 'watch animation demo', run: () => { travel(own ? DAY_START : now); play(); } },
     !own && { title: 'Show me around', detail: 'A short tour. The page shows itself', icon: 'today', words: 'tour help start guide', run: () => tour.start() },
+    { title: 'Write about today', detail: 'Opens the page of today', icon: 'calendar', words: 'journal diary entry note day', run: writeToday },
     { title: 'New event', icon: 'calendar', words: 'add create calendar', run: () => $('new-event').click() },
     ...Object.keys(VIEWS).filter((name) => name !== view).map((name) => ({ title: VIEWS[name], detail: 'Go to this section', icon: SECTION_ICONS[name], words: 'go open section', run: () => open(name) })),
     { title: isOver(today()) ? 'Look back at today' : 'Today so far', detail: 'What you did, and what is left over', icon: 'today', words: 'evening review done end day stars', run: () => evening.open() },
@@ -1206,7 +1267,14 @@ createFinder({
 
 /* ---------- the end of the day ---------- */
 
+/** Goes to today's page, with the keyboard in it. */
+async function writeToday() {
+  openDay(todayKey());
+  await openDiary().then((opened) => opened.page()).catch(() => {}); // told by drawDay()
+  if (view === 'day') dayPage?.write();
+}
 const evening = createEvening({
+  write: writeToday,
   day() {
     const day = today();
     return { ...day, today: todayKey(), over: isOver(day), next: day.tomorrow };
@@ -1367,9 +1435,13 @@ function open(next) {
   if (next !== view) history.pushState(null, '', `#${next}`);
   arrive(next);
 }
-function arrive(next) {
+function arrive(next, day = shownDay) {
   focus?.close();
-  if (next === view) return render();
+  const turned = next === 'day' && day !== shownDay;
+  if (next !== 'day' && view === 'day') dayPage?.close();
+  shownDay = day;
+  if (next === view && !turned) return render();
+  if (next === view) return void (render(), holdDay());
   view = next;
   if (view !== 'today') stopPlaying();
   document.body.dataset.view = view;
@@ -1380,17 +1452,21 @@ function arrive(next) {
   paintSky(now);
   holdHeight();
   if (view === 'projects') projects.refresh(20000);
+  if (view === 'calendar') openDiary().catch(noDiary); // for the marks on the days you wrote about
+  if (view === 'day') holdDay();
 }
+/** Your Google calendar may not have been read that far yet. */
+const holdDay = () => { if (mode === 'mine') mine.look([shownDay]); };
 
 function drawSections(day) {
   document.body.dataset.view = focus?.on ? 'today' : view;
-  document.title = focus?.on ? focus.title : view === 'today' ? 'Araw: your whole day on one page' : `${VIEWS[view]} | Araw`;
+  document.title = focus?.on ? focus.title : view === 'today' ? 'Araw: your whole day on one page' : `${VIEWS[view] ?? say(shownDay, { weekday: 'long', month: 'long', day: 'numeric' })} | Araw`;
   if (!size) measure();
   if (view === 'projects') projects.draw({ width: size.width, sea: size.sea });
   const counts = { inbox: [waiting(day.emails, day.answered, day.now).length, 'to answer'], projects: [projects.waiting, 'waiting for you'] };
   for (const link of $('sections').children) {
     const name = link.hash.slice(1);
-    if (name === view) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+    if (name === view) link.setAttribute('aria-current', 'page'); else if (view === 'day' && name === 'calendar') link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current');
     const [count, what] = counts[name] ?? [0];
     const badge = link.lastElementChild;
     badge.hidden = !count;
@@ -1444,7 +1520,10 @@ async function show(next) {
   stopPlaying();
   hideToast();
   renaming = null;
+  dayPage?.close();
+  diary = null;
   mode = next;
+  if (view === 'day') { shownDay = todayKey(); history.replaceState(null, '', `#day-${shownDay}`); }
   store.setSetting('mode', mode);
   saved = store.load(mode, todayKey());
   source = mode === 'mine' ? mine.source() : sampleDay;
@@ -1460,10 +1539,12 @@ async function show(next) {
   render();
   paintSky(now);
   holdHeight();
-  if (mode === 'mine') { mine.refresh(); projects.refresh(); openDiary().catch(noDiary); }
+  if (mode === 'mine') { mine.refresh(); projects.refresh(); }
+  if (mode === 'mine' || view === 'calendar') openDiary().catch(noDiary);
 }
 
 function everyMinute() {
+  if (document.hidden) dayPage?.save(); // a phone may never come back to this page
   if (mode !== 'mine') return;
   if (document.hidden) return account.hurry();
   const changed = date !== keyOf();
@@ -1494,7 +1575,9 @@ if (!focus.on) sunrise();
 document.querySelector('.first-details').remove();
 document.body.dataset.ready = ''; // everything has its place now, so nothing jumps
 keepForLater();
-if (mode === 'mine') { mine.refresh(); projects.refresh(); openDiary().catch(noDiary); }
+if (mode === 'mine') { mine.refresh(); projects.refresh(); }
+if (mode === 'mine' || view === 'calendar') openDiary().catch(noDiary);
+if (view === 'day') holdDay();
 if (cameBack) {
   account.check().then(() => toast(cameBack === 'done' && account.state === 'in' ? "You're signed in, and your day is saved online" : {
     cancelled: 'Google sign-in was cancelled.', expired: 'That took too long. Try signing in again.',
@@ -1505,7 +1588,9 @@ if (cameBack) {
 setInterval(everyMinute, 15000);
 document.addEventListener('visibilitychange', everyMinute);
 
-addEventListener('popstate', () => { const next = viewIn(location.hash) ?? (location.hash ? null : 'today'); if (next) arrive(next); });
+addEventListener('popstate', () => { const next = viewIn(location.hash) ?? (location.hash ? null : 'today'); if (next) arrive(next, dayIn(location.hash) ?? undefined); });
+$('write-today').addEventListener('click', () => writeToday());
+addEventListener('pagehide', () => dayPage?.save());
 $('sections').addEventListener('click', (e) => { const link = e.target.closest('a'); if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); open(link.hash.slice(1)); });
 $('play').addEventListener('click', play);
 $('plan-day').addEventListener('click', planOrClear);
@@ -1585,6 +1670,7 @@ $('reset').addEventListener('click', () => {
   $('about').close();
   setNow(sample.opensAt);
   holdHeight();
+  openDiary('sample').then((opened) => opened.startOver()).catch(noDiary);
   toast('Started the sample over');
 });
 const fit = () => { measure(); if (view === 'projects') render(); paintSky(now); holdHeight(); };

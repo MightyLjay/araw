@@ -184,6 +184,7 @@
           <button type="button" class="text" id="save-plan" hidden>Put the plan on my calendar</button>
           <ul id="tasks"></ul>
           <p class="meta drag-hint">Drag a task onto the calendar to give it a time.</p>
+          <div class="today-page"><p id="written-today" hidden></p><button type="button" class="outline" id="write-today">Write about today</button></div>
         </section>
 
         <section class="inbox" aria-labelledby="inbox-title">
@@ -196,6 +197,8 @@
         </section>
       </div>
     </div>
+
+    <section class="day-page" id="day" aria-labelledby="day-title" tabindex="-1"></section>
 
     <div class="projects">
       <section class="project-list" aria-labelledby="projects-title">
@@ -291,6 +294,7 @@
         <svg width="100" aria-hidden="true"><polyline id="evening-line"/></svg>
         <ol id="evening-stars"></ol>
       </div>
+      <button type="button" class="ghost" id="evening-write">Write about today</button>
     </div>
     <div class="leftover">
       <h3 id="evening-head"></h3>

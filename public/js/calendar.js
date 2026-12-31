@@ -32,7 +32,7 @@ function paint(light, from, direction = '180deg') {
 }
 
 /**
- * act: open(event, element), create(fields), move(event, fields), drop(item, fields), look(days), busy(),
+ * act: open(event, element), create(fields), move(event, fields), drop(item, fields), look(days), day(date), busy(),
  * pass(x, y) while something is carried
  */
 export function createCalendar(act) {
@@ -127,10 +127,10 @@ export function createCalendar(act) {
 
     const names = h('div', { class: 'week-names' }, h('span'), days.map((d) => {
       const { high } = state.light(d);
-      return h('div', { class: `day-name${d === state.today ? ' today' : d < state.today ? ' past' : ''}` },
-        h('span', { class: 'day-short' }, say(d, { weekday: 'short' })),
+      return h('button', { type: 'button', class: `day-name${d === state.today ? ' today' : d < state.today ? ' past' : ''}${state.written(d) ? ' written' : ''}`, title: 'Open this day', 'data-key': `name-${d}`, onclick: () => act.day(d) },
+        h('span', { class: 'day-short' }, say(d, { weekday: 'short' })), ' ',
         h('b', {}, Number(d.slice(8))),
-        high != null && h('span', { class: 'high', 'aria-label': `High of ${high} degrees` }, `${high}°`));
+        high != null && h('span', { class: 'high' }, `${high}°`), h('span', { class: 'sr' }, `, open ${say(d, { month: 'long', day: 'numeric' })}${state.written(d) ? ', written about' : ''}`));
     }));
     const banner = whole.some((list) => list.length) && h('div', { class: 'week-whole' }, h('span', { class: 'gutter-note' }, 'All day'), days.map((d, i) => h('div', {}, whole[i].map((e) => h('button', {
       type: 'button', class: `chip ${looks(e, d)}`, 'data-key': `whole-${e.id}-${d}`, 'aria-label': label(e, d), onclick: open(e),
@@ -163,9 +163,9 @@ export function createCalendar(act) {
       h('ol', { class: 'month' }, days.map((d) => {
         const list = [...allDayOn(state.events, d), ...onDay(state.events, d)];
         const cut = list.length > MOST ? list.slice(0, MOST - 1) : list;
-        return h('li', { class: `cell${d === state.today ? ' today' : d < state.today ? ' past' : ''}${monthOf(d) !== monthOf(cursor) ? ' other' : ''}`, 'data-date': d },
+        return h('li', { class: `cell${d === state.today ? ' today' : d < state.today ? ' past' : ''}${monthOf(d) !== monthOf(cursor) ? ' other' : ''}${state.written(d) ? ' written' : ''}`, 'data-date': d },
           h('button', { type: 'button', class: 'cell-add', tabindex: -1, 'aria-label': `Add an event on ${say(d, { month: 'long', day: 'numeric' })}`, onclick: () => act.busy() || act.create({ date: d }) }, h('span', {}, 'Add')),
-          h('button', { type: 'button', class: 'number', title: 'Open this week', 'data-key': `number-${d}`, 'aria-label': `Open the week of ${say(d, { month: 'long', day: 'numeric' })}`, onclick: () => go(d, 'week') }, h('b', {}, Number(d.slice(8)))),
+          h('button', { type: 'button', class: 'number', title: 'Open this day', 'data-key': `number-${d}`, 'aria-label': `Open ${say(d, { weekday: 'long', month: 'long', day: 'numeric' })}${state.written(d) ? ', written about' : ''}`, onclick: () => act.day(d) }, h('b', {}, Number(d.slice(8)))),
           strip(d),
           cut.map((e) => h('button', { type: 'button', class: `line ${looks(e, d)}`, 'data-key': `line-${e.id}-${d}`, 'data-id': e.id, 'aria-label': label(e, d), onclick: open(e) },
             h('i', { class: 'swatch' }), h('span', {}, e.title))),
@@ -183,10 +183,11 @@ export function createCalendar(act) {
       h('div', { class: `days ${view}` },
         days.slice(0, 7).map((d) => h('span', { class: 'day-short', 'aria-hidden': 'true' }, say(d, { weekday: 'narrow' }))),
         days.map((d) => h('button', {
-          type: 'button', class: `pick${d === state.today ? ' today' : ''}${view === 'month' && monthOf(d) !== monthOf(cursor) ? ' other' : ''}`, 'data-key': `pick-${d}`, 'aria-pressed': String(d === cursor),
-          'aria-label': `${say(d, { weekday: 'long', month: 'long', day: 'numeric' })}, ${onDay(state.events, d).length + allDayOn(state.events, d).length} events`, onclick: () => go(d),
+          type: 'button', class: `pick${d === state.today ? ' today' : ''}${view === 'month' && monthOf(d) !== monthOf(cursor) ? ' other' : ''}${state.written(d) ? ' written' : ''}`, 'data-key': `pick-${d}`, 'aria-pressed': String(d === cursor),
+          'aria-label': `${say(d, { weekday: 'long', month: 'long', day: 'numeric' })}, ${onDay(state.events, d).length + allDayOn(state.events, d).length} events${state.written(d) ? ', written about' : ''}`, onclick: () => go(d),
         }, h('b', {}, Number(d.slice(8))), strip(d)))),
-      h('h3', { class: 'picked' }, cursor === state.today ? `Today, ${dayName(cursor)}` : say(cursor, { weekday: 'long', month: 'long', day: 'numeric' })),
+      h('div', { class: 'picked-day' }, h('h3', { class: 'picked' }, cursor === state.today ? `Today, ${dayName(cursor)}` : say(cursor, { weekday: 'long', month: 'long', day: 'numeric' })),
+        h('button', { type: 'button', class: 'outline', 'data-key': 'open-day', onclick: () => act.day(cursor) }, state.written(cursor) ? 'Read this day' : 'Open this day')),
       about && h('p', { class: 'meta' }, about),
       h('ul', { class: 'day-list' }, !list.length && !drafts.length ? h('li', { class: 'empty' }, 'Nothing on the calendar.') : [
         ...list.map((e) => h('li', {}, h('button', { type: 'button', class: `day-row ${looks(e, cursor)}`, 'data-key': `row-${e.id}`, onclick: open(e) },

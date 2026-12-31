@@ -1,0 +1,199 @@
+// The page of one day: its whole sky from dawn to night, what happened in it, and room to write.
+import { daysBetween, say } from './dates.js';
+import { $, fill, h } from './dom.js';
+import { colours, sky } from './sky.js';
+import { clamp, clock, DAY_END, DAY_START, percent, shortDuration, SPAN } from './time.js';
+
+const PAUSE = 500; // saves this long after the last letter
+const MOST = 60000; // characters on a page
+const NO_ROOM = "This browser has no room left, so that isn't saved. Your words are still here.";
+
+/** Always the same number from 0 to 1 for the same thing. */
+const chance = (id) => ([...String(id)].reduce((sum, c) => Math.imul(sum ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261) % 1009) / 1009;
+
+/** "Yesterday", "In 3 days" */
+function howFar(date, today) {
+  const away = daysBetween(today, date);
+  if (Math.abs(away) < 2) return ['Yesterday', 'Today', 'Tomorrow'][away + 1];
+  return away < 0 ? `${-away} days ago` : `In ${away} days`;
+}
+const askFor = (date, today) => { const away = daysBetween(today, date); return away === 0 ? 'Write about today' : `Write ${away > 0 ? 'for' : 'about'} ${Math.abs(away) < 7 ? say(date, { weekday: 'long' }) : say(date, { month: 'long', day: 'numeric' })}`; };
+
+/** What happened in a day as rows, in the order it happened. `over` is the minute up to which the day has gone. */
+export function rowsOf({ done = {}, plan = {}, events = [] }, over) {
+  const finished = Object.entries(done).map(([id, d]) => ({ id, kind: 'did', title: d.title, at: d.at, minutes: d.minutes ?? 30, about: d.step ? 'Project step, done' : 'Done' }));
+  const planned = Object.entries(plan).filter(([id]) => !done[id]).map(([id, p]) => ({ id, kind: 'meant', title: p.title, at: p.start, minutes: p.minutes ?? 30, about: p.start < over ? 'Planned, not done' : 'Planned' }));
+  const booked = events.map((e) => ({ id: e.id, kind: e.kind ?? 'personal', event: true, title: e.title, at: e.allDay ? -1 : e.start, end: e.end, about: [e.place, !e.allDay && `until ${clock(e.end)}`].filter(Boolean).join(', ') }));
+  return [...booked, ...finished, ...planned].sort((a, b) => (a.at ?? 1440) - (b.at ?? 1440) || Boolean(b.event) - Boolean(a.event));
+}
+
+/**
+ * act: today(), now() for the minute the day has got to, record(date), light(date), entry(date), write(date, next, began),
+ * go(date) to turn the page, where() for where it was saved, and month(date) to go back to the calendar.
+ */
+export function createDayPage(act) {
+  let date = null;
+  let began; // the page as it was when this box last had the same words
+  let timer = 0;
+  let light = null;
+
+  const canvas = h('canvas', { width: 160, height: 60, 'aria-hidden': 'true' });
+  const scene = h('div', { class: 'day-scene', 'aria-hidden': 'true' });
+  const sun = h('div', { class: 'here-sun' }, h('i'));
+  const title = h('h2', { id: 'day-title' });
+  const about = h('p', { class: 'day-about' });
+  const arrow = (by, name, path) => {
+    const button = h('button', { type: 'button', class: 'ghost arrow', 'aria-label': name, title: name, onclick: () => act.go(by) });
+    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+    return button;
+  };
+  const toToday = h('button', { type: 'button', class: 'ghost', onclick: () => act.go(0) }, 'Today');
+  const head = h('h3', { id: 'write-title' });
+  const box = h('textarea', { id: 'entry', 'aria-labelledby': 'write-title', 'aria-describedby': 'entry-status', maxlength: MOST, rows: 7, oninput: typed, onblur: save });
+  const status = h('p', { class: 'meta', id: 'entry-status', role: 'status' });
+  const others = h('div', { class: 'others' });
+  const listHead = h('h3', {});
+  const list = h('ul', { class: 'day-list happened' });
+  $('day').replaceChildren(
+    h('header', { class: 'day-sky' }, canvas, scene,
+      h('div', { class: 'day-head' }, h('div', {}, title, about), h('div', { class: 'turn' }, arrow(-1, 'Previous day', 'M14.5 6l-6 6 6 6'), toToday, arrow(1, 'Next day', 'M9.5 6l6 6-6 6')))),
+    h('div', { class: 'day-hours', 'aria-hidden': 'true' }, h('div', { class: 'track' }, h('div', { class: 'hours' }, Array.from({ length: SPAN / 60 + 1 }, (_, i) => DAY_START + i * 60)
+      .map((t) => h('span', { class: (t / 60) % 3 ? '' : 'major', style: `left:${percent(t)}%` }, (t / 60) % 3 ? String((t / 60) % 12 || 12) : clock(t).replace(':00', '')))))),
+    h('div', { class: 'day-body' },
+      h('section', { class: 'writing', 'aria-labelledby': 'write-title' }, head, box, others, status),
+      h('section', { class: 'happenings' }, listHead, list)),
+  );
+
+  /* ---------- the sky ---------- */
+
+  /** Every hour of that day beside each other, each with its own colours from the top of the sky to the horizon. */
+  function paint() {
+    if (!light || !scene.offsetWidth) return;
+    const edge = ($('day').offsetWidth - scene.offsetWidth) / 2 / scene.offsetWidth; // the sky goes on to the edges of the page
+    const pen = canvas.getContext('2d');
+    for (let x = 0; x < canvas.width; x++) {
+      const t = clamp(DAY_START + (((x + 0.5) / canvas.width) * (1 + 2 * edge) - edge) * SPAN, 0, 1439);
+      const shade = pen.createLinearGradient(0, 0, 0, canvas.height);
+      const [top, middle, haze, horizon] = colours(t, light).map((c) => `rgb(${c.map(Math.round).join(' ')})`);
+      for (const [stop, colour] of [[0, top], [0.42, middle], [0.78, haze], [1, horizon]]) shade.addColorStop(stop, colour);
+      pen.fillStyle = shade;
+      pen.fillRect(x, 0, 1, canvas.height);
+    }
+  }
+  new ResizeObserver(paint).observe(scene);
+
+  const wide = (from, to) => `left:${percent(from)}%;width:${percent(to) - percent(from)}%`;
+  function drawScene(rows) {
+    const stars = rows.filter((r) => r.kind === 'did').map((r) => ({ ...r, x: percent(r.at ?? DAY_END), y: 12 + chance(r.id) * 56 }));
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    line.setAttribute('viewBox', '0 0 100 100');
+    line.setAttribute('preserveAspectRatio', 'none');
+    line.innerHTML = '<polyline/>';
+    line.firstChild.setAttribute('points', stars.map((s) => `${s.x},${s.y}`).join(' '));
+    scene.replaceChildren(
+      ...light.rains.map((r) => h('div', { class: 'shower', style: wide(r.start, r.end) })),
+      h('div', { class: 'dark', style: `left:${percent(light.sunset + 45)}%` }),
+      ...rows.filter((r) => r.event && r.at >= 0 && r.end > DAY_START && r.at < DAY_END).map((r) => h('div', { class: `stand ${r.kind}`, style: wide(r.at, Math.min(r.end, 1440)) }, h('span', {}, r.title))),
+      line, sun,
+      ...stars.map((s, i) => h('i', { class: 'did-star', 'data-star': s.id, style: `left:${s.x}%;top:${s.y}%;--size:${Math.round(17 + Math.min(15, s.minutes / 9))}px;--turn:${i}` })),
+    );
+  }
+
+  /* ---------- writing ---------- */
+
+  const tell = (text, bad = false) => { status.textContent = text; status.classList.toggle('error', bad); };
+  function typed() {
+    clearTimeout(timer);
+    timer = setTimeout(save, PAUSE);
+    tell(box.value.length >= MOST ? 'This page is full. Go on in the next day, or in a shorter version.' : '');
+  }
+  /** Saves what is in the box, if it changed. */
+  function save() {
+    clearTimeout(timer);
+    timer = 0;
+    if (!date || box.value === (began?.text ?? '')) return;
+    keep({ ...began, text: box.value });
+  }
+  async function keep(next) {
+    const day = date;
+    const saving = act.write(day, next, began);
+    began = act.entry(day);
+    if ((began?.text ?? '') !== box.value) put(began?.text ?? '');
+    const ok = await saving;
+    if (day === date && !timer) tell(ok ? act.where() : NO_ROOM, !ok);
+  }
+  /** New words in the box, from another device. The caret stays where it was. */
+  function put(text) {
+    const at = [box.selectionStart, box.selectionEnd];
+    box.value = text;
+    if (document.activeElement === box) box.setSelectionRange(...at);
+  }
+
+  /** What another device wrote on the same page at the same time. */
+  const drawOthers = () => fill(others, began?.also ?? [], () => (began?.also ?? []).map((x) => h('div', { class: 'other' },
+    h('p', { class: 'meta' }, `Written on another device at the same time${x.at ? `, ${clock(new Date(x.at).getHours() * 60 + new Date(x.at).getMinutes())}` : ''}`),
+    h('blockquote', {}, x.text),
+    h('div', { class: 'other-actions' },
+      h('button', { type: 'button', class: 'outline', 'data-key': `join-${x.id}`, onclick: () => settle(x, true) }, 'Add it to this page'),
+      h('button', { type: 'button', class: 'text quiet', 'data-key': `drop-${x.id}`, onclick: () => settle(x, false) }, 'Delete this version')))));
+  function settle(other, join) {
+    save();
+    const next = { ...began, also: began.also.filter((x) => x.id !== other.id), ...(join && { text: `${began.text ?? ''}\n\n${other.text}`.trim() }) };
+    keep(next);
+    draw();
+    box.focus({ preventScroll: true });
+    if (!join) act.dropped(() => { keep({ ...began, also: [...began?.also ?? [], other] }); draw(); });
+  }
+
+  /* ---------- the rest ---------- */
+
+  function draw() {
+    if (!date) return;
+    const today = act.today();
+    const record = act.record(date);
+    light = act.light(date, record.weather);
+    const rows = rowsOf(record, date < today ? 1440 : date > today ? -1 : act.now());
+    const high = record.weather?.high;
+    fill(title, [date], () => [say(date, { weekday: 'long', month: 'long', day: 'numeric', ...(date.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }) })]);
+    about.textContent = `${[howFar(date, today), high != null && `high of ${high}°`, ...light.rains.map((r) => `rain from ${clock(r.start)} to ${clock(r.end)}`)].filter(Boolean).join(', ')}.`;
+    toToday.hidden = date === today;
+    head.textContent = askFor(date, today);
+    box.placeholder = date > today ? 'Something to remember for that day' : 'What happened, and how was it?';
+    listHead.textContent = date > today ? 'On the calendar' : date === today ? 'Today' : 'That day';
+    const signature = [date, today, rows, light];
+    fill(list, signature, () => (rows.length ? rows.map((r) => h('li', { class: `happened-row ${r.kind}`, onpointerenter: () => shine(r.id, true), onpointerleave: () => shine(r.id, false) },
+      h('i', { class: r.event ? 'swatch' : 'did-star', 'aria-hidden': 'true' }), h('span', { class: 'day-time' }, r.at === -1 ? 'All day' : r.at == null ? '' : clock(r.at)),
+      h('span', {}, h('strong', {}, r.title), h('span', { class: 'meta' }, r.about, !r.event && r.minutes && r.kind === 'meant' ? `, ${shortDuration(r.minutes)}` : ''))))
+      : [h('li', { class: 'empty' }, date > today ? 'Nothing on the calendar yet.' : date === today ? 'Nothing yet. What you finish today becomes a star in this sky.' : record.events ? 'Nothing was on the calendar, and nothing was ticked off.' : "Araw doesn't know what happened that day. You can still write about it.")]));
+    if (scene.dataset.signature !== JSON.stringify(signature)) { scene.dataset.signature = JSON.stringify(signature); drawScene(rows); paint(); }
+    // The sun stands where it is right now, on today's page only.
+    const now = act.now();
+    sun.hidden = date !== today || now < DAY_START || now > DAY_END;
+    if (!sun.hidden) { const { altitude, moon } = sky(now, light); sun.classList.toggle('moon', moon); sun.style.cssText = `left:${percent(now)}%;top:${90 - altitude * 78}%`; }
+    // New words from another device. What is being typed here is saved first, so it is never lost.
+    if (!timer) { began = act.entry(date); if ((began?.text ?? '') !== box.value) put(began?.text ?? ''); }
+    drawOthers();
+  }
+  const shine = (id, on) => scene.querySelector(`[data-star="${CSS.escape(id)}"]`)?.classList.toggle('lit', on);
+
+  return {
+    draw, save,
+    /** Turns to a day. */
+    show(next) {
+      if (next === date) return draw();
+      save();
+      date = next;
+      clearTimeout(timer);
+      timer = 0;
+      began = act.entry(date);
+      box.value = began?.text ?? '';
+      tell('');
+      draw();
+    },
+    /** Another day of the same sort of page, or none. */
+    close() { save(); date = null; },
+    write() { box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); },
+    /** Where it was saved can change later, once it went online. */
+    told() { if (status.textContent && !timer && !status.classList.contains('error')) tell(act.where()); },
+  };
+}

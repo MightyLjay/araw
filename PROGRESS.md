@@ -12,7 +12,7 @@ Araw is becoming a journal too: it remembers every day, and any date opens as a 
 - [x] Safe saving: say so when a save fails and keep what was typed, and move to the browser's bigger storage with nothing lost
 - [x] Remember every day: one record per day of what was done, planned, on the calendar, and the weather
 - [x] Encrypt the journal on the server before any of it is saved
-- [ ] Day pages: tap any date for its sky, its weather, what was done as stars, and a box to write in
+- [x] Day pages: tap any date for its sky, its weather, what was done as stars, and a box to write in
 - [ ] Download everything as one readable file, and restore from it
 - [ ] Search every day, and "On this day"
 - [ ] Mood, and up to five small daily habits
@@ -59,6 +59,8 @@ Choices made for the journal, easy to change:
 
 - The record of a day also keeps the names, times and places of that day's Google events, encrypted. Before this, nothing from your calendar was saved. The other choice is to leave events out, and then a day only shows them while Google still has them.
 - A day that is over is filled in from Google once, the next time you open Araw. Changing the calendar afterwards doesn't change the record.
+- Pressing a date in the month opens the page of that day. It used to open its week. “2 more” still does.
+- If two devices change the same page at the same time, your own words stay in the box and the other version is shown under it, to add or delete.
 - Days are kept forever. The other choice is to delete them after some years.
 - The first three things to track are writing, mood and habits.
 - It stays one app, and the real journal is only behind your sign-in. The other choice is a separate app.

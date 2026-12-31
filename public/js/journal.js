@@ -24,7 +24,8 @@ function eachOf(was = {}, mine = {}, theirs = {}, pick = (a) => a) {
   return found;
 }
 const byId = (list) => Object.fromEntries((list ?? []).map((x) => [x.id, x]));
-const clean = (value) => Object.fromEntries(Object.entries(value).filter(([, x]) => x !== undefined && !(isMap(x) && !Object.keys(x).length) && !(Array.isArray(x) && !x.length) && x !== ''));
+/** Without what is empty. */
+export const clean = (value) => Object.fromEntries(Object.entries(value).filter(([, x]) => x !== undefined && !(isMap(x) && !Object.keys(x).length) && !(Array.isArray(x) && !x.length) && x !== ''));
 
 /** What two devices remember of the same day. */
 function twoDays(was, mine, theirs) {
@@ -72,8 +73,9 @@ export const LONGEST = 100000; // characters of one page, in JSON
 /**
  * `shelf` is where it is kept (see shelf.js), or null for a journal that lasts until the page is closed.
  * hear(keys): something changed, here or on another device. now(): the time.
+ * `given` are pages that were there before you wrote anything, by key, for the sample.
  */
-export async function openJournal({ shelf, table = TABLE, hear = () => {}, now = Date.now }) {
+export async function openJournal({ shelf, table = TABLE, hear = () => {}, now = Date.now, given = {} }) {
   const items = shelf ? await shelf.use(table) : new Map();
   if (shelf) await shelf.use('kept');
   const PLACE = table === TABLE ? READ : 'none'; // the sample never goes online
@@ -89,14 +91,14 @@ export async function openJournal({ shelf, table = TABLE, hear = () => {}, now =
     if (!shelf) { for (const [key, item] of changes) if (item) items.set(key, item); else items.delete(key); return false; }
     try { await shelf.put(table, changes); return true; } catch { return false; }
   }
-  const get = (key) => { const item = items.get(key); return item && !item.gone ? item.value : undefined; };
+  const get = (key) => { const item = items.get(key); return !item ? given[key] : item.gone ? undefined : item.value; };
 
   /** Changes one page, or deletes it with undefined. Resolves to whether it was saved. */
   function put(key, value) {
     const old = items.get(key);
     if (same(get(key), value) && (value !== undefined || !old || old.gone)) return Promise.resolve(true);
     const base = old?.sent ? { seq: old.seq, was: old.gone ? undefined : old.value } : { seq: old?.seq ?? 0, was: old?.was };
-    if (value === undefined && !base.seq && !out.has(key)) { const saved = store([[key, undefined]]); hear([key]); return saved; } // nobody else ever heard of it
+    if (value === undefined && !base.seq && !out.has(key) && !(key in given)) { const saved = store([[key, undefined]]); hear([key]); return saved; } // nobody else ever heard of it
     const saved = store([[key, { ...(value === undefined ? { gone: true } : { value }), at: now(), sent: false, ...base }]]);
     hear([key]);
     return saved;
@@ -174,10 +176,10 @@ export async function openJournal({ shelf, table = TABLE, hear = () => {}, now =
     /** save(): called before pages change, so what is being typed counts as well. */
     onFlush(save) { flush = save; },
     /** Every [key, value] of one kind, such as "entry", by date. */
-    all: (kind) => [...items].filter(([key, item]) => !item.gone && key.startsWith(`${kind}/`)).map(([key, item]) => [key.slice(kind.length + 1), item.value]).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
+    all: (kind) => [...new Set([...items.keys(), ...Object.keys(given)])].filter((key) => key.startsWith(`${kind}/`) && get(key) !== undefined).map((key) => [key.slice(kind.length + 1), get(key)]).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
     /** Forgets everything in this browser. */
     async clear() {
-      if (!shelf) return items.clear();
+      if (!shelf) { items.clear(); return hear([]); }
       await shelf.clear(table);
       at = { after: [0, ''], seq: 0 };
       await shelf.put('kept', [[PLACE, undefined]]);
