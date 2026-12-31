@@ -136,6 +136,17 @@ body[data-view='today'] .drag-hint { display: none; }
 main:focus { outline: none; }
 /* Nothing is shown until it has been measured, so the page doesn't jump while it loads. */
 body[data-view]:not([data-ready]) :is(.briefing, .band, main) { visibility: hidden; }
+/* A first visit can already read the first words, which are in the page itself. The briefing is given about the height it will get. */
+body.first:not([data-ready]) :is(#briefing, .first-details) { visibility: visible; }
+body.first:not([data-ready]) #briefing { min-height: min(142px + 14.5vw, 350px); }
+body.first[data-night]:not([data-ready]) { --sky-top: rgb(15 26 76); --sky-middle: rgb(46 48 117); --sky-haze: rgb(100 69 126); --sky-horizon: rgb(152 92 128); --water: rgb(9 21 51); }
+.first-details { display: none; }
+@media (max-width: 1059.98px) { body.first:not([data-ready]) #briefing { min-height: 250px; } }
+@media (max-width: 760px) {
+  body.first:not([data-ready]) #briefing { min-height: 163px; } #briefing #summary { display: none; } .first-details { display: block; padding-top: 4px; }
+}
+@media (max-width: 426px) { body.first:not([data-ready]) #briefing { min-height: 200px; } }
+@media (max-width: 340px) { body.first:not([data-ready]) #briefing { min-height: 229px; } }
 
 /* For someone who has never seen Araw. It uses the empty side of the sky, or one line above the briefing where there is no room. */
 .intro { padding: clamp(20px, 3.4vh, 40px) var(--pad) 0; line-height: 1.45; }

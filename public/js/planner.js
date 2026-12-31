@@ -3,7 +3,7 @@ import { DAY_START } from './time.js';
 
 const BUFFER = 10; // minutes kept clear on each side of an event
 const SHORTEST = 10;
-export const PLAN_UNTIL = 23 * 60;
+const PLAN_UNTIL = 23 * 60;
 
 const roundUp = (t, step = 5) => Math.ceil(t / step) * step;
 

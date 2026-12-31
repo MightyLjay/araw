@@ -68,5 +68,5 @@ test('Ctrl+Z undoes while the message is there, but not in a text field', (t) =>
 test('every script the page needs is asked for right away', () => {
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   const files = readdirSync(new URL('../public/js/', import.meta.url)).filter((f) => f !== 'main.js');
-  assert.deepEqual(files.filter((f) => !html.includes(`<link rel="modulepreload" href="js/${f}">`)), []);
+  assert.deepEqual(files.filter((f) => !html.includes(`<link rel="modulepreload" href="js/${f}">`) && !html.includes(`<script src="js/${f}"></script>`)), []);
 });

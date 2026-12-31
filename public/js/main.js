@@ -1403,6 +1403,7 @@ drawSettings();
 render();
 focus.back();
 if (!focus.on) sunrise();
+document.querySelector('.first-details').remove();
 document.body.dataset.ready = ''; // everything has its place now, so nothing jumps
 keepForLater();
 if (mode === 'mine') { mine.refresh(); projects.refresh(); }

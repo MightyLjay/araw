@@ -103,6 +103,7 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/finder.js` | The search window |
 | `public/js/find.js`, `public/js/things.js` | What it searches, and what fits best |
 | `public/js/reading.js` | Shows what quick add understood while you type |
+| `public/js/first.js` | Lets a first visit read the first words before the rest has loaded |
 | `public/js/hold.js` | How tall the briefing has to be, so nothing under it moves |
 | `public/js/dom.js` | Makes and redraws parts of the page, without losing the keyboard's place |
 | `public/js/time.js` | Writes out times and lengths |

@@ -13,7 +13,7 @@ export const weekStart = (key, first = 1) => shift(key, -((weekday(key) - first 
 export const daysFrom = (key, count) => Array.from({ length: count }, (_, i) => shift(key, i));
 
 export const monthOf = (key) => key.slice(0, 7);
-export const monthStart = (key) => `${monthOf(key)}-01`;
+const monthStart = (key) => `${monthOf(key)}-01`;
 export function addMonths(key, count) {
   const [y, m, d] = key.split('-').map(Number);
   const last = new Date(Date.UTC(y, m - 1 + count + 1, 0)).getUTCDate();

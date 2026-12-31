@@ -4,7 +4,7 @@ The live site is what is on `main`.
 
 ## Doing
 
-Projects from GitHub, with a tracker for each one, are live. Next is trying Araw on a real phone.
+Twelve rounds of improvements are finished on the `improvements` branch: search, a tour, a focus timer, an evening look back and a new README. Next is putting them live. [ROADMAP.md](ROADMAP.md) has the scores.
 
 - [x] Make a GitHub key that can only read, and paste it in
 - [x] Put it live and check it there with the real projects
@@ -34,10 +34,10 @@ Projects from GitHub, with a tracker for each one, are live. Next is trying Araw
 - The weather city is kept per device, not synced.
 - Reading Gmail's tabs takes one request per email. A page of 30 is fine, but it could be fewer.
 - Projects are read from GitHub every three minutes, so a push doesn't show at once. GitHub takes about 3 seconds to answer.
-- The desktop inbox has room for the email you picked, beside the list.
 
 ## Questions for you
 
+- [ ] Put the `improvements` branch live.
 - [ ] Sign in on a real phone. Left out for now.
 - [ ] Try it in Safari and Firefox, and install it on a real phone. Only Chrome's engine was tested here.
 

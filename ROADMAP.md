@@ -24,6 +24,10 @@ Out of 10, given as strictly as a stranger would. A 9 means I would show it to a
 | 8 | 8.5 | 8.5 | 8.5 | 8 | 9 | 9 |
 | 9 | 9 | 8.5 | 8.5 | 8 | 9 | 9 |
 | 10 | 9 | 9 | 8.5 | 8 | 9 | 9 |
+| 11 | 9 | 9 | 8.5 | 8 | 9 | 9 |
+| 12 | 9 | 9 | 8.5 | 9 | 9 | 9 |
+
+Reliability stays at 8.5. There are 150 tests, but they have never run on GitHub, and Araw was never opened in Safari, in Firefox or on a real phone. All of that is under "Needs my OK".
 
 Why, in round 1:
 
@@ -52,14 +56,16 @@ None of the five pages offers a demo you can use without signing up. Araw opens 
 
 Ranked by how much it would impress a visitor for the work it takes.
 
-- [ ] **Run the tests on GitHub** for every push, with a badge in the README.
-- [ ] **A README that moves.** A short recording at the top, and how the hard parts work.
+- [ ] **Share a day.** A picture of the evening's constellation to save or send.
+- [ ] **A weekly look back**, with one constellation for each day.
+- [ ] **Fewer files on the first visit.** The parts for Calendar, Projects and Focus could load when they are opened.
 
-Rounds 4, 8 and 12 add nothing new. They fix, tidy and polish.
+Rounds 4, 8 and 12 added nothing new. They fixed, tidied and polished.
 
 ## Needs my OK
 
-- Putting any of this online: pushing to GitHub and deploying.
+- Putting any of this online: pushing to GitHub and deploying. The tests start running on GitHub, and the badge in the README turns green, with the first push.
+- Trying it on a real phone, which needs you.
 - Your name and a link to your portfolio on the page. The page links to the code only.
 - Downloading the free test versions of Firefox and Safari's engine, to try Araw in them.
 
@@ -75,3 +81,5 @@ Rounds 4, 8 and 12 add nothing new. They fix, tidy and polish.
 8. **Polish only.** On phones the details moved under the timeline, so the headline, the sun and the day's events fit on the first screen, even in Safari on the smallest iPhone. Earlier rounds measured the whole phone and forgot the browser's own bars. Fixed: the look back button pushed the timeline down all day (it is now the last sentence of the evening briefing), and the tour could leave the sky scrolled inside its own box.
 9. **Focus on one task.** The page empties until only the sky is left, and the sun crosses it in the time the task takes. You can pause, add ten minutes, or tick the task off, and a reload keeps your place. Visitors can fast forward to see a whole sunset in seconds.
 10. **An email beside the list.** On a wide screen the chosen email is a letter next to the inbox, and answering it brings up the next one. Every sample email now has words in it, and they agree with the sample calendar. For real mail the letter says what Araw can't see. Design goes to 9: no screen is half empty any more.
+11. **A README that moves.** A 15 second recording at the top, six things to try, and how the hard parts work. The long version moved to `docs/guide.md`, and a test checks that every link and file in both exists. The tests are set up to run on GitHub for every push. New pictures, and a new card for shared links.
+12. **Polish only.** The new features had made the first visit slower than the live site, so the sample day's first words are now in the page itself. On a slow phone over slow 4G they show after 1.5 s instead of 2.3 s. The page also no longer flashes from day to night before its sunrise, and the horizon doesn't jump. Speed goes to 9.

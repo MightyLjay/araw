@@ -7,6 +7,7 @@ import * as sample from '../public/js/data.js';
 import { briefing, plain } from '../public/js/briefing.js';
 import { dayName } from '../public/js/dates.js';
 import { parse } from '../public/js/parse.js';
+import { sky } from '../public/js/sky.js';
 import { at, clock, duration } from '../public/js/time.js';
 
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url));
@@ -24,6 +25,18 @@ test('the three briefings on the page are what Araw really says', () => {
     assert.equal(moments[i][1], plain(headline));
     assert.ok(plain(sentences[0]).startsWith(moments[i][2]), `${moments[i][2]} / ${plain(sentences[0])}`);
   }
+});
+
+test('the first words in the page are the ones Araw writes, under the sky its sunrise starts with', () => {
+  const day = { events: sample.events.map((e) => ({ ...e, ends: e.end })), tasks: sample.tasks, emails: sample.emails, done: {}, answered: {}, plan: {}, rains: sample.rains, sunset: sample.sunset, now: sample.opensAt };
+  const { greeting, headline, sentences } = briefing(day);
+  const written = (mark) => text(home.match(new RegExp(`<(\\w+) class="[^"]*"? ?${mark}[^>]*>(.*?)</\\1>`))[2]);
+  assert.equal(written('id="greeting"'), `${greeting}, ${sample.person}. It's Tuesday.`);
+  assert.equal(written('id="headline"'), plain(headline));
+  for (const copy of [written('id="summary"'), text(home.match(/first-details">(.*?)<\/p>/)[1])]) assert.equal(copy, sentences.map(plain).join(' '));
+  const css = read('public/app.css').toString().match(/body\.first\[data-night\][^{]*\{([^}]*)\}/)[1];
+  const dawn = sky(at(5, 20), sample);
+  for (const [name, colour] of [['top', dawn.top], ['middle', dawn.middle], ['haze', dawn.haze], ['horizon', dawn.horizon]]) assert.ok(css.includes(`--sky-${name}: ${colour};`), name);
 });
 
 test('the examples of quick add are what it really understands', () => {
