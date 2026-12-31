@@ -63,6 +63,7 @@ export function ActiveWorkout({ data, draft, pickFirst, onDraftChange, onEnd, on
 
   return (
     <div className="workout-log">
+      <h2 className="sr">The workout that is going on</h2>
       <div className="workout-header">
         <input
           type="text"

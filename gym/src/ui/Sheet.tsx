@@ -34,14 +34,14 @@ export function Sheet({ title, onClose, closeButton = true, children }: Props) {
       }}
     >
       <div ref={content} className="sheet-content" tabIndex={-1}>
-        <header className="sheet-header">
+        <div className="sheet-header">
           <h2 id={titleId}>{title}</h2>
           {closeButton && (
             <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
               ×
             </button>
           )}
-        </header>
+        </div>
         {children}
       </div>
     </dialog>

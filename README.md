@@ -26,6 +26,7 @@ Araw tells you what to do now, from your calendar, inbox, to-dos and projects, a
 | ![A week where every day is a column of sky, from dawn to night](docs/calendar.jpg) | ![Projects as striped sailboats, one with a red flag](docs/projects.jpg) |
 | ![One day's page: its sky from dawn to night with a star for each thing done, how it felt, and a photo](docs/day.jpg) | ![A month as one sky, coloured by how each day was, and told in a few sentences](docs/month.jpg) |
 | ![The focus timer: only the sky is left, and the sun shows 31 minutes to go](docs/focus.jpg) | ![The end of the day: each thing done is a star in one constellation](docs/look-back.jpg) |
+| ![The Gym page: a 3D body whose trained muscles glow from yellow to red](docs/gym.jpg) | ![Logging a workout, with the numbers of last time filled in and a rest timer](docs/workout.jpg) |
 
 <img src="docs/phone.jpg" width="260" alt="Araw on a phone in the morning"> <img src="docs/evening.jpg" width="260" alt="Araw on a phone at night, under a moon and stars">
 

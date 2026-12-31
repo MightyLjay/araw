@@ -4,7 +4,21 @@ The live site is what is on `main`.
 
 ## Doing
 
-Araw is a journal too now: it remembers every day, and any date opens as a page to write on. All of it is live since December 31, 2026.
+The Gym page: the gym tracker joins Araw, on the branch `gym`. It is finished and tested on this computer. It isn't live yet, and nothing was changed on the live database.
+
+- [x] Settle the plan: the React app moves in whole as a page of its own, `/gym`, and its built files are kept in the repository
+- [x] The Gym page opens inside Araw, only when asked for, with Araw's fonts, colours and buttons
+- [x] A made-up gym for the sample, with no sign-in
+- [x] Workouts, weigh-ins, measurements, routines, own exercises and the profile are saved to the account, encrypted, and shared between devices
+- [x] A line on the day page and one on Today. Look backs count workouts. Search and “Download everything” know the gym
+- [x] It works without a connection, and the 3D files are only downloaded by people who open Gym
+- [x] Every feature of the gym tried on desktop and phone size, from the list below
+- [x] A code review of saving and syncing, and data from the live version opened in this one and back again
+- [ ] Put it live: add the `gym` table to the live database, deploy, merge into `main` and push. Needs a yes
+
+What the gym tracker could do, each one tried here: the 3D body, both bodies and three skins, turning, tapping a muscle, muscle colours, growth, logging sets, routines, own exercises, the rest timer, the numbers of last time, personal bests, editing and deleting past workouts, the check-in with weight, height, waist and body fat, BMI, trends, the weekly recap with “Start a workout with these”, and the backup file. Left out: the Phases tab, which was that project's own roadmap, and the widget.
+
+The journal, live since December 31, 2026:
 
 - [x] Make a GitHub key that can only read, and paste it in
 - [x] Put it live and check it there with the real projects
@@ -58,9 +72,23 @@ Araw is a journal too now: it remembers every day, and any date opens as a page 
 
 ## Questions for you
 
-- [ ] You said "keep track of everything". Money, health and fitness are left out for now. Do you want any of them?
+- [ ] May the Gym page go live?
+- [ ] Is it fine that the lock on your journal doesn't cover the gym? Logging a set then never needs the passphrase. Workouts are still encrypted on the server, but the server could read them. The other choice is that the gym asks for the passphrase too.
+- [ ] Do you miss the gym widget? It was left out this time. A widget needs a small address of its own on the server that shows a few numbers without a sign-in, so it needs a secret link.
+- [ ] Is it fine that the record of a day keeps that day's Google events, encrypted? See the first choice below.
+- [ ] You said "keep track of everything". Money comes next, as a small step of its own. Is there anything else?
 - [ ] Sign in on a real phone. Left out for now.
 - [ ] Try it in Safari and Firefox, and install it on a real phone. Only Chrome's engine was tested here.
+
+Choices made for the gym, easy to change:
+
+- The gym stays a React app and is a page of its own, instead of being written again. The other pages stay small, and `npm test` and the deploy need no build. A test fails when the built files are older than their source.
+- The page is allowed one thing the front page isn't: to read pictures inside the 3D file (`blob:` in its security rules). The front page's rules didn't change.
+- A workout that is going on stays on its device until you press Finish. Signing out waits for it.
+- When two devices change the same workout and it isn't clear what was meant, a set stays. So a set you delete on one device comes back if the other changed the same exercise in the meantime.
+- A backup from the gym app wins over what is here for the same workout or day, as it did there. A file from Araw only adds. Neither deletes anything.
+- Today shows one line about the gym: what you did today, or else your last workout.
+- The gym's data is kept apart from the rest in the browser and on the server, so an older Araw still opens everything else.
 
 Choices made for the journal, easy to change:
 
