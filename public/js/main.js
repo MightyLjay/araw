@@ -490,7 +490,7 @@ function drawPlan({ tasks, done, plan }) {
       'aria-label': `${s.title}, planned for ${clock(s.start)}`,
       onclick: (e) => openSlot(s, e.currentTarget),
     }, h('span', {}, s.title)))
-    : [h('p', { class: 'plan-empty' }, 'Planned tasks show up here.')]));
+    : []));
 }
 
 const unplan = (id) => change((s) => { delete s.plan[id]; });
@@ -1055,9 +1055,11 @@ function refreshed() {
 function drawSettings() {
   const own = mode === 'mine';
   for (const el of document.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== mode;
-  $('open-about').textContent = own ? 'My day' : 'Sample day';
-  $('about-title').textContent = own ? 'This is your day' : 'This is a sample day';
+  $('open-about').textContent = own ? 'My day' : 'Your own day';
+  $('about-title').textContent = own ? 'This is your day' : 'Your own day';
   $('switch').textContent = own ? 'Back to the sample' : 'Open my day';
+  // The likely next step stands out: opening your day from the sample, and closing the window in your own.
+  for (const [id, main] of [['switch', !own], ['close-about', own]]) { $(id).className = main ? 'solid' : 'outline'; $(id).autofocus = main; if (main) $(id).parentNode.append($(id)); }
   if (!own) return;
   $('credit-place').textContent = { loading: 'Getting the weather for', failed: "The weather isn't loading for", ready: 'Weather for' }[mine.weatherState] + ` ${mine.city}.`;
   if (document.activeElement !== $('city')) $('city').value = mine.city;

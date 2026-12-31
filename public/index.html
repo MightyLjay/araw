@@ -65,7 +65,7 @@
       </nav>
       <div class="bar-actions">
         <button type="button" class="ghost" id="play">Play the day</button>
-        <button type="button" class="ghost" id="open-about">Sample day</button>
+        <button type="button" class="ghost" id="open-about">Your own day</button>
       </div>
     </div>
 
@@ -238,13 +238,12 @@
   </dialog>
 
   <dialog id="about" aria-labelledby="about-title">
-    <h2 id="about-title">This is a sample day</h2>
+    <h2 id="about-title">Your own day</h2>
     <div data-for="sample">
-      <p>Mika, the emails and the calendar are made up. Tick things off, add your own and plan the day: what you change is saved in this browser and goes nowhere else.</p>
-      <p>The briefing is worked out from the calendar, inbox, tasks and weather for the minute you're looking at.</p>
-      <h3>Your own day</h3>
-      <p>Open it for today's date, live weather and your own tasks. No account needed.</p>
-      <p class="etymology"><i lang="tl">Araw</i> is Tagalog for both “sun” and “day”.</p>
+      <p>Today's date, live weather and your own tasks. No account needed.</p>
+      <h3>The sample day</h3>
+      <p>Mika, the emails and the calendar are made up. What you change is saved in this browser and goes nowhere else.</p>
+      <button type="button" class="text" id="reset">Start the sample over</button>
     </div>
     <div data-for="mine" hidden>
       <p id="mine-kept">Today's date, live weather and your own tasks, saved in this browser. Unfinished tasks carry over to tomorrow.</p>
@@ -272,9 +271,8 @@
       </div>
     </div>
     <div class="dialog-actions">
-      <button type="button" class="outline" id="reset" data-for="sample">Start over</button>
-      <button type="button" class="outline" id="switch">Open my day</button>
-      <button type="button" class="solid" id="close-about" autofocus>Close</button>
+      <button type="button" class="outline" id="close-about">Close</button>
+      <button type="button" class="solid" id="switch" autofocus>Open my day</button>
     </div>
   </dialog>
 

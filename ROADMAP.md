@@ -17,6 +17,7 @@ Out of 10, given as strictly as a stranger would. A 9 means I would show it to a
 | 1 | 7 | 8 | 8 | 8 | 8 | 7 |
 | 2 | 7 | 8 | 8 | 8 | 8 | 8 |
 | 3 | 7.5 | 8 | 8 | 8 | 8 | 8 |
+| 4 | 7.5 | 8.5 | 8 | 8 | 8.5 | 8 |
 
 Why, in round 1:
 
@@ -66,3 +67,4 @@ Rounds 4, 8 and 12 add nothing new. They fix, tidy and polish.
 1. Read the whole project, used it as a first-time visitor on a laptop and a phone, measured it on a slow connection, read five competitors' websites, and wrote this roadmap.
 2. **Said what Araw is, and linked to the code.** A short note in the sky for new visitors, and a page about how it works. Its examples come from the app, and the tests fail if one of its claims stops being true. First impression goes from 7 to 8.
 3. **Quick add shows what it understood while you type.** The name, the day, the time and what it overlaps, with a dashed block on the shore and in the calendar where it would land.
+4. **Polish.** The empty row for planned tasks is gone until there is a plan. A long headline stops before the note beside it. The window behind the second button now leads with your own day, and is half as long. On a phone, the Undo message moves to the top while you type, so it isn't behind the keys.

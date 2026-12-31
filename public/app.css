@@ -143,6 +143,7 @@ body:not([data-view='today']) .intro { display: none; }
   .intro a { display: inline-flex; align-items: center; min-height: 44px; margin: 14px 0 0; padding: 8px 18px; border: 2px solid rgb(255 255 255 / .55); border-radius: 10px; text-decoration: none; }
   .intro a:hover { border-color: #fff; }
   .intro + .briefing { padding-top: clamp(20px, 3.4vh, 40px); }
+  body[data-view='today'] .sky:has(.intro:not([hidden])) .briefing { max-width: min(860px + 2 * var(--pad), 100% - 290px - 40px); } /* a long headline stops before the note */
 }
 
 .briefing { position: relative; padding: clamp(20px, 3.4vh, 40px) var(--pad) 12px; max-width: calc(860px + 2 * var(--pad)); }
@@ -252,14 +253,13 @@ a.solid { display: inline-flex; align-items: center; text-decoration: none; }
 @container (max-width: 52px) { .slot span { display: none; } }
 
 .under-horizon { padding-inline: var(--pad); border-top: 3px solid var(--ink); }
-.under-horizon .track { height: 88px; }
+.under-horizon .track { height: 40px; transition: height .3s; } .under-horizon .track:has(.slot) { height: 88px; }
 .hours span { position: absolute; top: 8px; translate: -50% 0; font-size: .9375rem; color: var(--muted); white-space: nowrap; }
 .hours span::before { content: ''; position: absolute; left: 50%; top: -8px; height: 6px; width: 2px; background: var(--ink); }
 .hours .major { color: var(--ink); font-weight: 600; }
 .hours span:first-child { translate: 0; } .hours span:first-child::before { left: 0; }
 .hours span:last-child { translate: -100% 0; } .hours span:last-child::before { left: auto; right: 0; }
 .plan { position: absolute; inset: 38px 0 0; }
-.plan-empty { color: var(--muted); padding-top: 8px; }
 .slot { position: absolute; top: 0; height: 44px; padding: 0 7px; border: 2px solid var(--action); border-radius: 0 0 8px 8px; background: var(--field); text-align: left; font-size: .875rem; line-height: 1.15; container-type: inline-size; }
 .slot.current { background: var(--action); color: var(--on-action); }
 .slot.done { border-color: var(--muted); color: var(--muted); text-decoration: line-through; }
@@ -275,7 +275,7 @@ a.solid { display: inline-flex; align-items: center; text-decoration: none; }
 .meta { display: block; color: var(--muted); font-size: .9688rem; }
 .todo:focus { outline: none; }
 
-#add { margin: 14px 0 10px; }
+#add { margin: 14px 0 10px; } #save-plan { justify-self: start; padding-left: 0; } #reset { padding-left: 0; }
 #place { margin-top: 16px; }
 .field label { display: block; color: var(--muted); margin-bottom: 6px; }
 .add-row { display: flex; gap: 8px; }
@@ -464,7 +464,6 @@ dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 24px);
 dialog::backdrop { background: rgb(8 14 44 / .6); }
 dialog p { margin-top: 10px; } dialog h3 { margin-top: 20px; font: 600 1.25rem/1.2 var(--display); display: flex; align-items: center; gap: 10px; }
 .tag { padding: 3px 9px; border-radius: 6px; background: var(--sun); color: #12204a; font: 600 .9375rem/1.3 var(--body); }
-.etymology { color: var(--muted); }
 .status { font-weight: 600; }
 .online-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin-top: 12px; }
 #google-button { margin-top: 12px; }
@@ -513,6 +512,7 @@ dialog p { margin-top: 10px; } dialog h3 { margin-top: 20px; font: 600 1.25rem/1
   .sections :focus-visible { outline-color: var(--action); outline-offset: -3px; }
   .count { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 19px; padding: 0 5px; line-height: 19px; font-size: .7813rem; }
   .toast { bottom: calc(82px + env(safe-area-inset-bottom)); }
+  body:has(.field input:focus) .toast { inset-block: 12px auto; } /* the keys cover the bottom while you type */
   body[data-view='projects'] { --arc: 96px; --sea: clamp(250px, calc(100svh - 420px), 380px); }
   .boat-label { font-size: .8438rem; padding-inline: 8px; }
   :root { --arc: 124px; --sea: 88px; --block: 36px; --size: 44px; }
@@ -530,7 +530,7 @@ dialog p { margin-top: 10px; } dialog h3 { margin-top: 20px; font: 600 1.25rem/1
   .event { padding: 0; } .event span, .slot span { display: none; }
   .slot { padding: 0; height: 30px; }
   .hours span:not(.major) { display: none; }
-  .under-horizon .track { height: 78px; }
+  .under-horizon .track:has(.slot) { height: 78px; }
   .briefing { padding-top: 24px; }
   .ghost { padding-inline: 13px; }
   .rain { height: 60px; }

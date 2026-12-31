@@ -38,7 +38,7 @@ In the sample, changes are saved in your browser and go nowhere else.
 
 ## My day
 
-Press **Sample day**, then **Open my day**. No account is needed for:
+Press **Your own day**, then **Open my day**. No account is needed for:
 
 - **The real clock.** The sun keeps up with the time. Drag it away to look ahead, then press **Back to now**.
 - **Live weather.** Sunrise, sunset and rain come from [Open-Meteo](https://open-meteo.com/), which needs no key. It starts with the city your time zone is named after, and you can pick another.
