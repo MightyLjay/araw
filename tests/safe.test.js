@@ -292,3 +292,15 @@ test('the server never gets a page before the key it is locked with', async (t) 
   await laptop.book.exchange(async (body) => { sent.push(...body.items.map((i) => i.key)); return (await laptop.web.post('/api/journal', body))[1]; });
   assert.deepEqual([sent[0], sent.length], ['lock', 28]);
 });
+
+test('a page that says it is locked, but holds nothing locked, still opens', async (t) => {
+  const { laptop } = await world(t);
+  await laptop.put({ text: 'Precious words' });
+  await laptop.safe.turnOn(PASS);
+  const raw = laptop.book.get(`entry/${MON}`);
+  await laptop.safe.close();
+  await laptop.book.put(`entry/${MON}`, { ...raw, others: [{ at: 5, page: { locked: true, photo: { id: 'aaaabbbbccccdddd2345', w: 4, h: 3 } } }] });
+  assert.equal(await laptop.safe.open(PASS), true);
+  await laptop.safe.idle();
+  assert.deepEqual([laptop.get().text, laptop.get().photo.w, laptop.safe.closed], ['Precious words', 4, 0]);
+});

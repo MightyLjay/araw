@@ -66,3 +66,9 @@ test('"On this day" looks a month and any number of years back', () => {
   assert.equal(onThisDay('2028-02-29', ['2027-02-28'], (d) => (d === '2027-02-28' ? { text: 'x' } : undefined)).length, 1, 'a leap day has the day before it in other years');
   assert.equal(onThisDay(TODAY, of('entry').map(([date]) => date), (d) => all[`entry/${d}`]).length, 2, 'the sample has some');
 });
+
+test('a day that had the same thing twice counts once', () => {
+  const gym = (id) => ({ id, title: 'Gym', start: 600, end: 660, kind: 'personal' });
+  const { found } = searchDays('gym', { entries: [], records: [['2026-12-20', { events: [gym('a'), gym('b')] }], ['2026-12-27', { events: [gym('c')] }]], today: TODAY });
+  assert.deepEqual(found.map((r) => [r.date, r.detail]), [['2026-12-27', 'Sunday, December 27, 10:00 am, and 1 day before']]);
+});

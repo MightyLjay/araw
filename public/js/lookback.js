@@ -15,6 +15,12 @@ export function daysOf(span, date, first = 1) {
   return daysFrom(start, daysBetween(start, addMonths(start, 1)));
 }
 
+/** "Last week." or "3 months ago.", for a week or month that began on `from`. */
+export function longAgo(span, from, today) {
+  const n = span === 'week' ? Math.floor(daysBetween(from, today) / 7) : (today.slice(0, 4) - from.slice(0, 4)) * 12 + (today.slice(5, 7) - from.slice(5, 7));
+  return n === 1 ? `Last ${span}.` : `${n} ${span}s ago.`;
+}
+
 const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 const hoursOf = (minutes) => { const half = Math.round(minutes / 30) / 2; return half < 1 ? `${Math.round(minutes)} minutes` : `${half} ${half === 1 ? 'hour' : 'hours'}`; };
 
@@ -28,8 +34,8 @@ export function lookOver(dates, { record, entry, habits, today, now = 1440 }) {
     const { done = {}, events = [], weather } = record(date) ?? {};
     const page = entry(date) ?? {};
     const minutes = {};
-    for (const e of events) if (!e.allDay && (date < today || e.end <= now)) minutes[e.kind in KINDS ? e.kind : 'personal'] = (minutes[e.kind in KINDS ? e.kind : 'personal'] ?? 0) + e.end - e.start;
-    return { date, mood: page.mood, photo: page.photo, text: page.text ?? '', habits: page.habits ?? {}, done: Object.values(done).sort((a, b) => (a.at ?? 1440) - (b.at ?? 1440)), minutes, rain: Boolean(weather?.rains?.length), known: Boolean(weather || events.length) };
+    for (const e of events) if (!e.allDay && (date < today || e.end <= now)) { const kind = Object.hasOwn(KINDS, e.kind) ? e.kind : 'personal'; minutes[kind] = (minutes[kind] ?? 0) + Math.min(e.end, 1440) - e.start; } // what is after midnight counts for the next day
+    return { date, mood: page.mood, photo: page.photo, text: page.text ?? '', habits: page.habits ?? {}, done: Object.values(done).sort((a, b) => (a.at ?? 1440) - (b.at ?? 1440)), minutes, rain: Boolean(weather?.rains?.some((r) => date < today || r.start <= now)), known: Boolean(weather || events.length) };
   });
   const past = days.filter((d) => !d.ahead);
   const time = {};
@@ -62,7 +68,7 @@ export function tell({ past, soFar, wrote, finished, time, habits }, span) {
   if (wrote.length) said.push(wrote.length === past.length && past.length > 1 ? 'You wrote every day.' : past.length > 1 ? `You wrote on ${wrote.length} of ${past.length} days.` : 'You wrote on one day.');
   if (finished.length) {
     const [top, next] = past.toSorted((a, b) => b.done.length - a.done.length);
-    said.push(`You finished ${many(finished.length, 'to-do')}${top.done.length > 2 && top.done.length > (next?.done.length ?? 0) ? `, ${top.done.length > finished.length / 2 ? 'most of them' : `${top.done.length} of them`} on ${name(top.date)}` : ''}.`);
+    said.push(`You finished ${many(finished.length, 'to-do')}${top.done.length > 2 && top.done.length > (next?.done.length ?? 0) ? `, ${top.done.length === finished.length ? 'all of them' : top.done.length > finished.length / 2 ? 'most of them' : `${top.done.length} of them`} on ${name(top.date)}` : ''}.`);
   }
   const all = time.reduce((sum, [, n]) => sum + n, 0);
   if (all >= 60) said.push(`Your calendar took ${hoursOf(all)}${time.length > 1 && time[0][1] > all / 2 ? `, mostly ${time[0][0] === 'personal' ? 'your own time' : time[0][0]}` : ''}.`);
@@ -93,7 +99,7 @@ const MIX = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
 export function createLookPage(act) {
   let [span, date] = ['week', null];
   const canvas = h('canvas', { height: 60, 'aria-hidden': 'true' });
-  const title = h('h2', { id: 'back-title' });
+  const title = h('h2', { id: 'back-title', tabindex: '-1' });
   const about = h('p', { class: 'day-about' });
   const arrow = (by, path) => {
     const button = h('button', { type: 'button', class: 'ghost arrow', onclick: () => act.go(span, span === 'week' ? shift(date, by * 7) : addMonths(`${monthOf(date)}-01`, by)) });
@@ -101,13 +107,13 @@ export function createLookPage(act) {
     return button;
   };
   const [before, after] = [arrow(-1, 'M14.5 6l-6 6 6 6'), arrow(1, 'M9.5 6l6 6-6 6')];
-  const views = ['week', 'month'].map((name) => h('button', { type: 'button', class: 'ghost', onclick: () => act.go(name, date) }, name[0].toUpperCase() + name.slice(1)));
+  const views = ['week', 'month'].map((name) => h('button', { type: 'button', class: 'ghost', onclick: () => act.go(name, daysOf(span, date, act.first()).includes(act.today()) ? act.today() : date) }, name[0].toUpperCase() + name.slice(1)));
   const scene = h('ol', { class: 'back-days' });
   const labels = h('div', { class: 'track' });
   const told = h('p', { class: 'back-told' });
   const photos = h('div', { class: 'back-photos', role: 'group', 'aria-label': 'Photos' });
   const pages = h('section', { class: 'back-pages', 'aria-label': 'What you wrote' });
-  const unlock = createUnlock({ name: 'back', safe: act.safe, forgot: act.forgot });
+  const unlock = createUnlock({ name: 'back', safe: act.safe, forgot: act.forgot, opened: () => title.focus({ preventScroll: true }) });
   const locked = h('section', { class: 'back-pages' }, h('h3', {}, 'What you wrote is locked'), unlock.el);
   const side = h('div', { class: 'back-side' });
   $('back').replaceChildren(
@@ -164,9 +170,10 @@ export function createLookPage(act) {
     const year = from.slice(0, 4) !== today.slice(0, 4) || to.slice(0, 4) !== today.slice(0, 4);
     title.textContent = span === 'month' ? say(from, { month: 'long', year: 'numeric' })
       : `${say(from, { month: 'long', day: 'numeric' })} to ${say(to, { ...(monthOf(from) !== monthOf(to) && { month: 'long' }), day: 'numeric' })}${year ? `, ${to.slice(0, 4)}` : ''}`;
-    about.textContent = days.includes(today) ? `This ${span}${today === to ? '' : ' so far'}.` : from > today ? 'Still to come.' : days.includes(span === 'week' ? shift(today, -7) : addMonths(today, -1)) ? `Last ${span}.` : span === 'month' ? `${Math.round(daysBetween(from, today) / 30.4)} months ago.` : `${Math.floor(daysBetween(from, today) / 7)} weeks ago.`;
+    about.textContent = days.includes(today) ? `This ${span}${today === to ? '' : ' so far'}.` : from > today ? 'Still to come.' : longAgo(span, from, today);
     before.setAttribute('aria-label', `Previous ${span}`);
     after.setAttribute('aria-label', `Next ${span}`);
+    if (to >= today && document.activeElement === after) before.focus({ preventScroll: true }); // the button is turned off
     after.disabled = to >= today;
     views.forEach((b, i) => b.setAttribute('aria-pressed', String(['week', 'month'][i] === span)));
     locked.hidden = !shut;

@@ -90,7 +90,7 @@ export function searchDays(query, { entries, records, today, most = 30 }) {
       if (!words.every((w) => whereIs(w, name) >= 0)) continue;
       const key = `${thing.kind === 'did'} ${fold(thing.title)}`;
       const before = once.get(key);
-      if (before) { if (before.date !== date) before.more++; } else once.set(key, { date, thing, more: 0 });
+      if (!before) once.set(key, { date, thing, more: 0, last: date }); else if (before.last !== date) { before.more++; before.last = date; }
     }
   }
   const found = pages.slice(0, most).map(([date, page]) => ({ date, kind: 'page', title: dayLong(date, today), detail: around(allText(page), words) }));

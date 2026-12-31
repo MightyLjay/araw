@@ -121,10 +121,11 @@ export function createLockSettings(place, act) {
     },
     forgot() {
       const n = act.safe().closed;
-      const wipe = button('outline', `Delete ${many(n, 'locked page')}`, () => {
-        if (!wipe.dataset.sure) { wipe.dataset.sure = 'yes'; wipe.textContent = 'Yes, delete them for good'; return; }
-        work('Deleting them…', async () => (await act.safe().forget() ? 'The locked pages are deleted, and the lock is off.' : 'Some of it could not be saved in this browser. Make some room on this device, then try again.'));
+      const wipe = button('outline', n ? `Delete ${many(n, 'locked page')}` : 'Take the lock away', () => {
+        if (n && !wipe.dataset.sure) { wipe.dataset.sure = 'yes'; wipe.textContent = 'Yes, delete them for good'; return; }
+        work(n ? 'Deleting them…' : 'Taking the lock away…', async () => (await act.safe().forget() ? (n ? 'The locked pages are deleted, and the lock is off.' : 'The lock is off.') : 'Some of it could not be saved in this browser. Make some room on this device, then try again.'));
       });
+      if (!n) return [h('p', {}, 'Nothing is locked yet, so nothing is lost. Take the lock away, and set a new one if you like.'), actions(wipe, button('text quiet', 'Try again', () => go(null)))];
       return [
         h('p', {}, 'Nobody can open these pages without the passphrase, so take your time. Your password manager may have saved it.'),
         h('p', {}, 'Is Araw still open and unlocked on another device? Take the lock away there. Did you download everything before? You can restore that file after this.'),
@@ -148,7 +149,7 @@ export function createLockSettings(place, act) {
     const now = step ?? (safe.shut || (!safe.on && safe.closed) ? 'shut' : safe.on ? 'open' : 'off');
     const signature = `${now}/${now === 'shut' || now === 'forgot' ? safe.closed : ''}`;
     if (!again && signature === drawn) return;
-    if ((step === 'change' && safe.shut) || (step === 'forgot' && !safe.closed) || (step === 'set' && safe.on)) { step = null; return draw(true); } // changed on another device
+    if ((step === 'change' && safe.shut) || (step === 'forgot' && !safe.closed && !safe.shut) || (step === 'set' && safe.on)) { step = null; return draw(true); } // changed on another device
     drawn = signature;
     body.replaceChildren(...views[now]());
   }

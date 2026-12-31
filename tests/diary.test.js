@@ -108,3 +108,17 @@ test('what a visitor writes in the sample moves along with its week, and startin
   assert.match(later.diary.entry(shift(monday, 14)).text, /heap/);
   assert.match(later.diary.entry(shift(TODAY, 12)).text, /sinigang/);
 });
+
+test('a change that comes in just after the lock closed waits, and joins the page', async (t) => {
+  const { diary } = await open(t);
+  const page = `entry/${TODAY}`;
+  await diary.write(TODAY, { text: 'Precious words' });
+  assert.equal(await diary.safe.turnOn('four green mangoes singing'), true);
+  await diary.safe.close();
+  const shut = diary.entry(TODAY);
+  await diary.write(TODAY, { ...shut, mood: 4 }, shut);
+  assert.equal('locked' in diary.book.get(page).others[0].page, false);
+  assert.equal(await diary.safe.open('four green mangoes singing'), true);
+  await diary.safe.idle();
+  assert.deepEqual(diary.entry(TODAY), { text: 'Precious words', mood: 4 });
+});

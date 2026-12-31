@@ -89,6 +89,36 @@ async function apart(chunks) {
   return { start, photos, found: end < 0 ? null : text.slice(0, end) };
 }
 
+/* A file can be damaged, or changed by hand. What doesn't look like a page of Araw is left out, so it can't stop a day from opening. */
+const isText = (x) => typeof x === 'string';
+const isMinute = (x) => Number.isFinite(x);
+const isDate = (x) => isText(x) && /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x)) && new Date(x).toISOString().startsWith(x);
+const maybe = (is) => (x) => x === undefined || is(x);
+const has = (parts) => (x) => isMap(x) && Object.entries(parts).every(([part, is]) => is(x[part]));
+const those = (is) => (x) => (isMap(x) ? Object.fromEntries(Object.entries(x).filter(([, one]) => is(one))) : undefined);
+const eachThat = (is) => (x) => (Array.isArray(x) ? x.filter(is) : undefined);
+const when = (is) => (x) => (is(x) ? x : undefined);
+const isPhoto = has({ id: (id) => isText(id) && /^[a-z0-9]{1,40}$/.test(id), w: isMinute, h: isMinute });
+const PARTS = {
+  day: {
+    done: those(has({ title: isText, minutes: maybe(isMinute), at: maybe(isMinute) })), plan: those(has({ title: isText, start: isMinute, minutes: maybe(isMinute) })),
+    events: eachThat((e) => has({ id: isText, title: isText, kind: maybe(isText), place: maybe(isText) })(e) && (e.allDay === true || (isMinute(e.start) && isMinute(e.end)))),
+    weather: when((x) => has({ high: isMinute, sunrise: maybe(isMinute), sunset: maybe(isMinute), rains: maybe(Array.isArray) })(x) && (x.rains ?? []).every(has({ start: isMinute, end: isMinute }))),
+    settled: when((x) => x === true),
+  },
+  entry: {
+    text: when(isText), mood: when((x) => [1, 2, 3, 4, 5].includes(x)), habits: those((x) => x === true), photo: when(isPhoto),
+    also: eachThat((x) => has({ id: isText, at: maybe(isMinute) })(x) && (isText(x.text) || isPhoto(x.photo))),
+  },
+};
+/** A page from a file with only the parts that are what they should be, or undefined when nothing is left. */
+function sound(key, page) {
+  const [kind, id] = key.split('/');
+  if (kind === 'habit') return has({ name: (x) => isText(x) && x.trim() !== '', made: isDate, ended: maybe(isDate) })(page) ? page : undefined;
+  const right = isDate(id) ? Object.fromEntries(Object.entries(PARTS[kind]).map(([part, take]) => [part, take(page[part])]).filter(([, value]) => value !== undefined)) : {};
+  return Object.keys(right).length ? right : undefined;
+}
+
 /** What a file holds: { made, today, city, state, pages, photos }. Takes its text in parts. Throws Unreadable with words to show. */
 export async function readFile(chunks) {
   const { start, photos, found } = await apart(chunks);
@@ -97,8 +127,9 @@ export async function readFile(chunks) {
   try { data = JSON.parse(found); } catch { throw new Unreadable('That file is damaged, so nothing was changed.'); }
   if (data.format !== FORMAT || !Array.isArray(data.pages)) throw new Unreadable("That isn't a file from Araw.");
   if (data.version > VERSION) throw new Unreadable('That file was made by a newer Araw. Reload this page, then try again.');
-  const pages = data.pages.filter((page) => Array.isArray(page) && KEY.test(page[0]) && isMap(page[1]));
-  return { made: Number(data.made) || 0, today: data.today, city: isMap(data.city) ? data.city : undefined, state: isMap(data.state) ? data.state : null, pages, photos };
+  const pages = data.pages.filter((page) => Array.isArray(page) && KEY.test(page[0]) && isMap(page[1])).map(([key, page]) => [key, sound(key, page)]).filter(([, page]) => page);
+  const today = isDate(data.today) ? data.today : undefined;
+  return { made: today ? Number(data.made) || 0 : 0, today, city: has({ name: isText, lat: isMinute, lon: isMinute })(data.city) ? data.city : undefined, state: isMap(data.state) ? data.state : null, pages, photos };
 }
 
 /**

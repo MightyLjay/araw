@@ -102,7 +102,7 @@ export async function createDiary(act) {
      */
     write(date, next, began) {
       const now = entry(date);
-      if (now === SHUT) return save(`entry/${date}`, next); // it waits there until the lock is opened
+      if (now === SHUT) { const { locked, ...page } = next; return save(`entry/${date}`, page); } // it waits there until the lock is opened
       const value = same(now, began) ? next : merged(`entry/${date}`, began, { value: next, at: Date.now() }, now ? { value: now, at: 0 } : { gone: true, at: 0 });
       const tidy = clean(value ?? {});
       if (own && !asked) { asked = true; navigator.storage?.persist?.().catch(() => {}); } // so the browser doesn't clear it to make room

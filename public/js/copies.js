@@ -37,7 +37,7 @@ export function saveFile(parts, name, type) {
 /**
  * act: book() is your journal as you can read it (safe.js), photos() its photos, state() your to-dos and events, today() the date, city() the one you picked,
  * latest() gets what your other devices did and resolves to why that failed, if it did, and
- * take(state, city) puts to-dos and events from a file in place, and resolves to whether they were saved.
+ * take(add, city) puts to-dos and events from a file in place, where add(now) gives them together with yours, and resolves to whether they were saved.
  */
 export function createCopies(act) {
   let found = null; // the file you chose
@@ -57,9 +57,10 @@ export function createCopies(act) {
     const journal = changesFrom({ ...found, pages }, book.get);
     const before = [...book.all('day'), ...found.pages.filter(([key]) => key.startsWith('day/')).map(([key, day]) => [key.slice(4), day])].filter(([date]) => date < act.today());
     const finished = new Set(before.flatMap(([, day]) => Object.keys(day.done ?? {})));
-    const now = act.state();
-    const next = found.state ? joined(now, act.adopted(found.state), finished) : now;
-    return { book, album, photos, journal, next, tasks: next.tasks.length - now.tasks.length, events: next.events.length - now.events.length };
+    const old = found.state && act.adopted(found.state);
+    const add = (state) => (old ? joined(state, old, finished) : state);
+    const [now, next] = [act.state(), add(act.state())];
+    return { book, album, photos, journal, add, tasks: next.tasks.length - now.tasks.length, events: next.events.length - now.events.length };
   }
 
   return {
@@ -99,8 +100,8 @@ export function createCopies(act) {
       const made = found.made ? ` from ${say(found.today, { month: 'long', day: 'numeric', year: 'numeric' })}` : '';
       if (!journal.pages.length && !news.length) { found = null; return status(`Everything in that file${made} is here already.`); }
       status([
-        news.length ? `This file${made} adds ${list(news)}.` : `This file${made} knows more about ${many(journal.fuller, 'day')} you have here.`,
-        journal.both ? `What you wrote on ${many(journal.both, 'day')} is different here, so both versions stay.` : '', 'Nothing here is deleted.',
+        news.length ? `This file${made} adds ${list(news)}.` : journal.fuller ? `This file${made} knows more about ${many(journal.fuller, 'day')} you have here.` : journal.both ? '' : `This file${made} has habits that aren't here.`,
+        journal.both ? `What you wrote on ${many(journal.both, 'day')} is different in ${news.length || journal.fuller ? 'it' : `this file${made}`}, so both versions stay.` : '', 'Nothing here is deleted.',
       ].filter(Boolean).join(' '));
       ask(true);
       $('copy-restore').focus();
@@ -108,16 +109,17 @@ export function createCopies(act) {
 
     async restore() {
       if ((await act.book()).shut) { ask(false); return status(SHUT); }
-      const { book, album, photos, journal, next } = await plan(); // something may have changed since you chose the file
+      const { book, album, photos } = await plan(); // something may have changed since you chose the file
       ask(false);
       let safe = true;
       for (const [i, [id, picture]] of photos.entries()) { // before the pages that name them
         if (i % 20 === 0) status(`Putting back photo ${i + 1} of ${photos.length}…`);
         safe = await album.put(id, await picture.arrayBuffer()) && safe;
       }
+      const { journal, add } = await plan(); // and while the photos were put back
       safe = await book.putAll(journal.pages) && safe;
       await book.relock();
-      const saved = await act.take(next, found.city);
+      const saved = await act.take(add, found.city);
       found = null;
       $('copy-open').focus();
       status(safe && saved ? 'Everything from the file is back.' : "Everything from the file is on screen, but this browser couldn't save it. Make some room on this device, then restore it again.");

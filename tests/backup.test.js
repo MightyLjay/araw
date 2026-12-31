@@ -11,6 +11,7 @@ const TODAY = '2026-12-29';
 const MADE = new Date(2026, 11, 29, 20).getTime();
 const NASTY = 'Tricky: </script><script>alert(1)</script> & "quotes" \u2028 ñ 日本 🌅\n\nNew line\\n and <!-- -->';
 const state = () => ({ date: TODAY, done: { a: true }, answered: { mail: true }, plan: { b: 600 }, tasks: [{ id: 'a', title: 'Done today', minutes: 30 }, { id: 'b', title: 'Buy <rice>', minutes: 10 }], events: [{ id: 'own-1', own: true, title: 'Trip', date: '2027-01-04', start: 600, end: 700, kind: 'personal' }], changed: {}, projects: { 'p/1': { text: 'A step', done: true, on: TODAY } } });
+const MANILA = { name: 'Manila', lat: 14.6, lon: 121 };
 const PHOTO = { id: 'aaaabbbbccccdddd2345', w: 4, h: 3 };
 const OTHER = { id: 'eeeeffffgggghhhh2345', w: 4, h: 3 };
 /** A file as a browser reads it: in pieces that end anywhere. */
@@ -26,7 +27,7 @@ test('a download, a full wipe and a restore give back exactly the same', async (
   const before = inside(book);
   const pictures = [Buffer.from('RIFF a small picture'), Buffer.alloc(30000, 'JFIF')];
   const photos = new Map([[PHOTO.id, `data:image/webp;base64,${pictures[0].toString('base64')}`], [OTHER.id, `data:image/jpeg;base64,${pictures[1].toString('base64')}`]]);
-  const file = asFile({ pages: before, state: state(), city: { name: 'Manila' }, photos, today: TODAY, made: MADE }).join('');
+  const file = asFile({ pages: before, state: state(), city: MANILA, photos, today: TODAY, made: MADE }).join('');
   await book.clear();
   assert.deepEqual(inside(book), []);
   const found = await readFile(pieces(file));
@@ -35,7 +36,7 @@ test('a download, a full wipe and a restore give back exactly the same', async (
   assert.deepEqual(byKey(inside(book)), byKey(before));
   const empty = { date: TODAY, done: {}, answered: {}, plan: {}, tasks: [], events: [], changed: {}, projects: {} };
   assert.deepEqual(joined(empty, found.state), state());
-  assert.deepEqual([found.city, both, added > 20], [{ name: 'Manila' }, 0, true]);
+  assert.deepEqual([found.city, both, added > 20], [MANILA, 0, true]);
   for (const [i, { id }] of [PHOTO, OTHER].entries()) assert.deepEqual(Buffer.from(await found.photos.get(id).arrayBuffer()), pictures[i]);
   for (const size of [1, 60000, 1e9]) assert.equal((await readFile(pieces(file.slice(-90000), size))).photos.size, 2, `read ${size} letters at a time`);
   // Once more changes nothing.
@@ -85,4 +86,20 @@ test('a wrong or damaged file says so', async () => {
   await says(file.replace('"version":1', '"version":9'), /newer Araw/);
   const odd = await readFile([file.replace('"pages":[', '"pages":[["google/key",{"x":1}],["entry/2026-12-29","text"],7,')]);
   assert.ok(odd.pages.every(([key, value]) => /^(day|entry|habit)\//.test(key) && typeof value === 'object'));
+});
+
+test('what is not right in a page of a file is left out, and the rest comes back', async () => {
+  const read = async (pages) => Object.fromEntries((await readFile(pieces(asFile({ pages: [], state: state(), today: TODAY }).join('').replace('"pages":[]', () => `"pages":${JSON.stringify(pages)}`)))).pages);
+  assert.deepEqual(await read([
+    ['habit/a', { name: 'No date' }], ['habit/b', { name: 'Read', made: TODAY }], ['habit/c', { name: 7, made: TODAY }],
+    ['entry/2026-13-45', { text: 'No such day' }], ['entry/2026-02-30', { text: 'Nor this one' }],
+    ['entry/2026-12-01', { text: 'Good words', mood: 9, habits: { a: true, b: 'x' }, photo: { id: '../x', w: 1, h: 1 }, also: [null, { id: 'x', text: 'Other words', at: 5 }] }],
+    ['entry/2026-12-02', { locked: true, others: [{ at: 1, page: {} }], names: ['aaaabbbbccccdddd2345'] }], ['entry/2026-12-03', { text: ['a'], mood: 3 }],
+    ['day/2026-12-01', { done: { x: null, y: { title: 'Real', at: 600 } }, plan: [], events: [null, { id: 'e', title: 'Class', start: 60, end: 90 }, { id: 'f', title: 'No time' }], weather: { high: 'hot' }, settled: 'yes' }],
+    ['day/2026-12-02', { events: [], settled: true }],
+  ]), {
+    'habit/b': { name: 'Read', made: TODAY },
+    'entry/2026-12-01': { text: 'Good words', habits: { a: true }, also: [{ id: 'x', text: 'Other words', at: 5 }] }, 'entry/2026-12-03': { mood: 3 },
+    'day/2026-12-01': { done: { y: { title: 'Real', at: 600 } }, events: [{ id: 'e', title: 'Class', start: 60, end: 90 }] }, 'day/2026-12-02': { events: [], settled: true },
+  });
 });

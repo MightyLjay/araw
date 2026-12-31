@@ -61,11 +61,15 @@ export function createHabits(act, { whole = false } = {}) {
     act.put(`h${Date.now().toString(36)}`, { name, made: act.today() });
     el.querySelector('[name="name"]')?.focus();
   }
-  function rename(x, text) {
-    const name = tidy(text);
-    if (name && name !== x.name) { const { id, ...habit } = x; act.put(id, { ...habit, name }); } else draw(date, ticked, true);
+  const now = (id) => act.all().find(([key]) => key === id)?.[1];
+  function rename(id, box) {
+    const [habit, name] = [now(id), tidy(box.value)];
+    if (!habit) return;
+    box.value = name || habit.name;
+    if (name && name !== habit.name) act.put(id, { ...habit, name });
   }
-  function stop({ id, ...habit }) {
+  function stop(id) {
+    const habit = now(id);
     const used = act.used(id);
     act.put(id, used ? { ...habit, ended: act.today() } : undefined); // one that was never ticked leaves nothing behind
     act.said(`Stopped “${habit.name}”${used ? '. The days you did it stay' : ''}`, () => act.put(id, habit));
@@ -73,25 +77,34 @@ export function createHabits(act, { whole = false } = {}) {
   const addRow = () => h('form', { class: 'field add-row habit-add', onsubmit: add },
     h('input', { type: 'text', name: 'name', maxlength: LONGEST, autocomplete: 'off', placeholder: 'Read 10 pages', 'aria-label': 'A new habit', 'data-key': 'habit-new', oninput: (e) => e.target.setCustomValidity('') }),
     h('button', { type: 'submit', class: 'outline' }, 'Add'));
-  const editRow = (x) => h('li', { class: 'field' }, h('input', { type: 'text', value: x.name, maxlength: LONGEST, 'aria-label': `Name of “${x.name}”`, 'data-key': `name-${x.id}`, onchange: (e) => rename(x, e.target.value), onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } }),
-    h('button', { type: 'button', class: 'text quiet', 'data-key': `stop-${x.id}`, onclick: () => stop(x) }, 'Stop', h('span', { class: 'sr' }, ` ${x.name}`)));
+  const editRow = ({ id, name }) => h('li', { class: 'field' }, h('input', { type: 'text', value: name, maxlength: LONGEST, 'data-key': `name-${id}`, onchange: (e) => rename(id, e.target), onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); refocus('habit-edit'); } } }),
+    h('button', { type: 'button', class: 'text quiet', 'data-key': `stop-${id}`, onclick: () => stop(id) }, 'Stop', h('span', { class: 'sr' })));
+  /** The names in the rows. A row stays when only its name changes, as you may be pressing the button beside it right now. */
+  function nameRows(mine) {
+    for (const { id, name } of mine) {
+      const box = el.querySelector(`[data-key="name-${id}"]`);
+      if (box !== document.activeElement) box.value = name;
+      box.setAttribute('aria-label', `Name of “${name}”`);
+      box.nextSibling.lastChild.textContent = ` ${name}`;
+    }
+  }
 
-  function draw(day, ticks = {}, again = false) {
+  function draw(day, ticks = {}) {
     if (day !== date) editing = false;
     [date, ticked] = [day, ticks];
     const list = habitsOn(act.all(), date, ticked);
     const mine = whole ? going() : [];
     const past = date < act.today();
     if (!mine.length) editing = false;
-    if (again) delete el.dataset.signature;
     el.hidden = whole ? date > act.today() : !list.length;
-    fill(el, [date, list, ticked, mine, editing], () => (!whole ? [h('div', { class: 'habit-chips' }, list.map(chip))] : [
+    fill(el, editing ? [date, mine.map((x) => x.id)] : [date, list, ticked, mine], () => (!whole ? [h('div', { class: 'habit-chips' }, list.map(chip))] : [
       h('div', { class: 'habit-head' }, h('h3', {}, 'Habits'), mine.length > 0 && h('button', { type: 'button', class: 'text', 'data-key': 'habit-edit', 'aria-expanded': String(editing), onclick: () => { editing = !editing; draw(date, ticked); refocus('habit-edit'); } }, editing ? 'Done' : 'Change')),
       !editing && list.length > 0 && h('div', { class: 'habit-chips' }, list.map(chip)),
       !mine.length && !(past && list.length) && h('p', { class: 'meta' }, `Up to ${['', 'one', 'two', 'three', 'four', 'five'][MOST_HABITS]} small things to do every day. Each one you tick is part of that day.`),
       editing && h('ul', { class: 'habit-edit' }, mine.map(editRow)),
       (editing || !mine.length) && !(past && list.length && !editing) && (mine.length < MOST_HABITS ? addRow() : h('p', { class: 'meta' }, 'Five is the most. Stop one to add another.')),
     ].filter(Boolean)));
+    if (editing) nameRows(mine);
     for (const input of el.querySelectorAll('.habit input')) input.checked = Boolean(ticked[input.dataset.key.slice(6)]);
   }
   return { el, draw };

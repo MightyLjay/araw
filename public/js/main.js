@@ -88,9 +88,9 @@ const VIEWS = { today: 'Today', calendar: 'Calendar', inbox: 'Inbox', projects: 
 /** Besides the four sections, any day has a page of its own, such as "#day-2026-12-28", and so do "#week-2026-12-28" and "#month-2026-12". */
 function placeIn(hash) {
   const [, span, found] = hash.match(/^#(?:(day|week)-(?=\d{4}-\d\d-\d\d$)|month-(?=\d{4}-\d\d$))([\d-]+)$/) ?? [];
-  if (!found) return hash.slice(1) in VIEWS ? { view: hash.slice(1) } : null;
+  if (!found) return Object.hasOwn(VIEWS, hash.slice(1)) ? { view: hash.slice(1) } : null;
   const day = span ? found : `${found}-01`;
-  return shift(day, 0) !== day ? null : { view: span === 'day' ? 'day' : 'back', day, span: span ?? 'month' };
+  return shift(day, 0) !== day || day > '9900' ? null : { view: span === 'day' ? 'day' : 'back', day, span: span ?? 'month' };
 }
 const addressOf = (span, day) => `#${span}-${span === 'month' ? day.slice(0, 7) : day}`;
 let { view, day: shownDay = todayKey(), span: shownSpan = 'day' } = placeIn(location.hash) ?? { view: 'today' }; // one section at a time, so the page stays calm
@@ -170,6 +170,7 @@ function keep() {
 
 /** Resolves to whether it was saved. A browser that never saves anything is no reason to refuse a change. */
 function change(update) {
+  if (mode === 'mine' && date !== keyOf()) newDate(); // just after midnight this belongs to the new day
   hideToast(); // its Undo would also throw away this newer change
   update(saved);
   keep();
@@ -218,7 +219,7 @@ function dayToRemember() {
   const { tasks, done, plan } = today();
   const day = todayKey();
   const steps = Object.entries(saved.projects).filter(([key, step]) => key.includes('/') && step.done && step.on === day).map(([key, step]) => ({ id: `step/${key}`, title: step.text }));
-  return { tasks, done, plan, steps, now: mode === 'mine' ? clockNow() : now, events: blind() ? undefined : diary.eventsOn(all(), day), own: diary.eventsOn(saved.events, day), weather: diary.weatherOf(light(day)) };
+  return { tasks, done, plan, steps, now: mode !== 'mine' ? now : date === keyOf() ? clockNow() : 1439, events: blind() ? undefined : diary.eventsOn(all(), day), own: diary.eventsOn(saved.events, day), weather: diary.weatherOf(light(day)) };
 }
 /** What is still known about the days before. */
 function pastToFillIn() {
@@ -249,7 +250,7 @@ function openDiary(of = mode) {
       where: () => (mode !== 'mine' || account.state !== 'in' ? 'Saved in this browser.' : account.waiting ? 'Saved.' : 'Saved online.'),
       before: (day) => diary.before(day), open: (day) => openDay(day),
       habits: () => diary.habits(), putHabit: (id, habit) => diary.putHabit(id, habit), habitUsed: (id) => diary.habitUsed(id),
-      said: toast, photos: () => diary.photos, safe: () => diary.safe, forgot: forgotten,
+      said: toast, diary: () => diary, photos: () => diary.photos, safe: () => diary.safe, forgot: forgotten,
     },
     forBack: {
       today: todayKey, now: () => now, first: () => FIRST, record: (day) => diary.record(day), entry: (day) => diary.entry(day), habits: () => diary.habits(), photos: () => diary.photos, safe: () => diary.safe, forgot: forgotten,
@@ -1594,20 +1595,23 @@ function lockWhenAway() {
   if (!document.hidden) away = 0;
 }
 
+/** Your own day goes on to the next one. */
+function newDate() {
+  diary?.writeDown(); // the day that just ended
+  date = keyOf();
+  saved = store.load(mode, date);
+  keep();
+  source = mine.source();
+  stale();
+}
+
 function everyMinute() {
   if (document.hidden) dayPage?.save(); // a phone may never come back to this page
   lockWhenAway();
   if (mode !== 'mine') return;
   if (document.hidden) return account.hurry();
   const changed = date !== keyOf();
-  if (changed) {
-    diary?.writeDown(); // the day that just ended
-    date = keyOf();
-    saved = store.load(mode, date);
-    keep();
-    source = mine.source();
-    stale();
-  }
+  if (changed) newDate();
   account.tick();
   mine.refresh(changed);
   projects.refresh();
@@ -1674,19 +1678,23 @@ closeBeside($('about'));
 $('switch').addEventListener('click', () => { $('about').close(); show(mode === 'mine' ? 'sample' : 'mine'); });
 /** Downloading everything, and putting it back. */
 let copies = null;
+let copying = 0;
 const withCopies = async (run) => {
+  const stay = (more) => { copying += more; for (const id of ['switch', 'sign-out']) $(id).disabled = copying > 0; }; // it is about your own journal until it is done
+  stay(1);
   try {
     copies ??= (await import('./copies.js')).createCopies({
       book: async () => (await openDiary('mine')).safe, photos: async () => (await openDiary('mine')).photos, state: () => saved, adopted: (state) => store.adopted(state, date), today: () => date,
       city: () => store.setting('city'),
       latest: async () => { if (account.state !== 'in') return ''; await account.sync(); return account.trouble; },
-      take(next, city) {
+      take(add, city) {
         if (city && !store.setting('city')) mine.useCity(city);
-        return change((s) => Object.assign(s, next));
+        return change((s) => Object.assign(s, add(s)));
       },
     });
     await run(copies);
   } catch (error) { console.warn(error); $('copy-status').textContent = "That didn't work. Check your connection and try again."; }
+  stay(-1);
 };
 $('copy-save').addEventListener('click', () => { diary?.writeDown(); withCopies((c) => c.download()); });
 $('copy-open').addEventListener('click', () => $('copy-file').click());

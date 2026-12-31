@@ -57,18 +57,19 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
   /** The id of the key that pages have to be locked with, if they have to. */
   const using = () => { const l = lock(); return l?.on ? l.use : null; };
   const shut = () => Boolean(using()) && !opened.has(using());
-  const covered = (raw) => Boolean(raw?.locked || raw?.others);
+  const isLocked = (raw) => typeof raw?.locked === 'string';
+  const covered = (raw) => isLocked(raw) || Boolean(raw?.others);
 
   /* ---------- one page ---------- */
 
   /** Every version in a kept page by itself. */
   const versions = ({ others = [], ...page }) => [page, ...others.flatMap((x) => versions(x.page))];
-  const canRead = (raw) => versions(raw).every((x) => !x.locked || opened.has(x.locked.split('.')[0]));
+  const canRead = (raw) => versions(raw).every((x) => !isLocked(x) || opened.has(x.locked.split('.')[0]));
 
   /** What a kept page says, or null when the key for it isn't open. */
   async function read(key, { locked, others = [], names, mark, ...plain }) {
     let page = plain;
-    if (locked) {
+    if (isLocked({ locked })) {
       const [id, sealed] = locked.split('.');
       if (!opened.has(id)) return null;
       page = JSON.parse(new TextDecoder().decode(await decrypt(opened.get(id), key, from64(sealed))));
@@ -91,7 +92,7 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
   }
 
   /** The versions in a kept page that never were locked. */
-  const readable = (raw) => versions(raw).filter((x) => !x.locked).map(({ names, mark, ...page }) => page).filter((page) => Object.keys(page).length);
+  const readable = (raw) => versions(raw).filter((x) => !isLocked(x)).map(({ locked, names, mark, ...page }) => page).filter((page) => Object.keys(page).length);
 
   function get(key) {
     if (!key.startsWith('entry/')) return book.get(key);
@@ -177,7 +178,7 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
   /** One of the versions that already is what a page should be. Every device picks the same one, or they would lock it for each other forever. */
   async function ready(key, raw, page, id) {
     const found = [];
-    for (const x of versions(raw)) if (x.locked?.startsWith(`${id}.`) && same(await read(key, x), page)) found.push(x);
+    for (const x of versions(raw)) if (isLocked(x) && x.locked.startsWith(`${id}.`) && same(await read(key, x), page)) found.push(x);
     return found.sort((a, b) => (a.locked < b.locked ? -1 : 1))[0];
   }
   /** Locks every page that should be, opens every one that shouldn't, and puts versions together. */
@@ -191,7 +192,7 @@ export function createSafe({ book, photos, changed = () => {}, wrote = () => {},
       if (!raw || page === SHUT || pending.has(key)) continue;
       const [next, gone] = await withPhotos(page);
       const id = using();
-      const right = !raw.others && (id ? raw.locked?.startsWith(`${id}.`) : !raw.locked);
+      const right = !raw.others && (id ? isLocked(raw) && raw.locked.startsWith(`${id}.`) : !raw.locked);
       if (right && !gone.length) continue;
       const there = raw.others && !gone.length && id ? await ready(key, raw, page, id) : null;
       if (book.get(key) !== raw || pending.has(key) || shut() || leaving) continue; // it changed just now, and gets its own turn

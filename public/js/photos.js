@@ -83,7 +83,7 @@ export async function openPhotos({ shelf, book, table = 'photos', signedIn = () 
   const loose = new Map(); // what isn't on the shelf, or not yet
   const addresses = new Map(); // id -> the address a picture can be shown from
   let safe = null; // locks and opens pictures, see safe.js
-  shelf?.listen((from) => { if (from === table) shelf.keys(table).then((ids) => { held = new Set(ids); }, () => {}); }); // another tab added or deleted one
+  shelf?.listen((from) => { if (from === table) shelf.keys(table).then((ids) => { held = new Set(ids); lookAgain(); }, () => {}); }); // another tab added or deleted one
   let online = null; // { era, read, ids }
   try { const kept = JSON.parse(shelf?.table('kept')?.get(READ) ?? 'null'); online = kept && { ...kept, ids: new Set(kept.ids) }; } catch { /* read again */ }
   const note = (next) => { online = next; return shelf?.put('kept', [[READ, next ? JSON.stringify({ ...next, ids: [...next.ids] }) : undefined]]).catch(() => {}); };
@@ -156,6 +156,7 @@ export async function openPhotos({ shelf, book, table = 'photos', signedIn = () 
     get waiting() { return [...wanted()].filter((id) => (held.has(id) || loose.has(id)) && !online?.ids.has(id)).length; },
     /** Sends what isn't online yet. Only for after the pages themselves were sent and read. */
     async exchange(era) {
+      lookAgain();
       const fresh = online?.era !== era || now() - online.read > DAY;
       if (!fresh && !this.waiting && !gone.size) return;
       if (fresh) {
@@ -192,7 +193,11 @@ export function frame(photos, photo, { alt = '', missing = '' } = {}) {
   const img = h('img', { alt, width, height, decoding: 'async' });
   const el = h('span', { class: 'photo', style: `--shape:${width} / ${height}` }, img);
   const gone = () => { el.classList.add('gone'); el.replaceChildren(missing); };
+  const load = () => photos.address(photo).then((address) => { if (!address) return gone(); el.classList.remove('gone'); el.replaceChildren(img); img.src = address; }, gone);
   img.addEventListener('error', gone);
-  photos.address(photo).then((address) => { if (address) img.src = address; else gone(); }, gone);
+  el.addEventListener('again', load);
+  load();
   return el;
 }
+/** Photos that weren't here yet may be by now: another tab saved one, or this browser is online again. */
+function lookAgain() { for (const el of globalThis.document?.querySelectorAll?.('.photo.gone') ?? []) el.dispatchEvent(new Event('again')); }

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { shift } from '../public/js/dates.js';
-import { daysOf, lookOver, SKIES, tell } from '../public/js/lookback.js';
+import { daysOf, longAgo, lookOver, SKIES, tell } from '../public/js/lookback.js';
 import { memories } from '../public/js/memories.js';
 
 const TODAY = '2026-12-29'; // a Tuesday
@@ -29,6 +29,19 @@ test('the sample weeks are told as they were', () => {
   assert.equal(tell(sample('week', '2027-01-11'), 'week').length, 0, 'nothing is said about days to come');
 });
 
+test('a night that goes on after midnight counts once, and rain only once it came', () => {
+  const night = { '2026-12-22': { day: { events: [{ id: 'n', title: 'Night shift', kind: 'work', start: 1320, end: 1560 }] } }, '2026-12-23': { day: { events: [{ id: 'n', title: 'Night shift', kind: 'work', start: 0, end: 120 }] } } };
+  assert.deepEqual(over(night).time, [['work', 240]]);
+  const rain = (now) => lookOver([TODAY], { record: () => ({ weather: { high: 30, rains: [{ start: 960, end: 1140 }] } }), entry: () => undefined, habits: [], today: TODAY, now }).past[0].rain;
+  assert.deepEqual([rain(460), rain(1000)], [false, true]);
+});
+
+test('how long ago a week or a month was', () => {
+  const months = ['2026-11-01', '2026-10-01', '2026-02-01', '2025-12-01', '2025-01-01'].map((from) => longAgo('month', from, '2026-12-31'));
+  assert.deepEqual(months, ['Last month.', '2 months ago.', '10 months ago.', '12 months ago.', '23 months ago.']);
+  assert.deepEqual(['2026-12-21', '2026-12-14'].map((from) => longAgo('week', from, TODAY)), ['Last week.', '2 weeks ago.']);
+});
+
 test('the sentences only say what is true', () => {
   const day = (mood, more = {}) => ({ entry: { mood, ...more } });
   const say = (pages, more) => tell(over(pages, more), 'week').join(' ');
@@ -41,6 +54,7 @@ test('the sentences only say what is true', () => {
   assert.match(say(Object.fromEntries(daysOf('week', '2026-12-21').map((d) => [d, day(undefined, { text: 'x' })]))), /You wrote every day\./);
   const done = (n) => ({ day: { done: Object.fromEntries(Array.from({ length: n }, (_, i) => [i, { title: `t${i}`, at: 600 }])) } });
   assert.match(say({ '2026-12-22': done(1) }), /You finished 1 to-do\./);
+  assert.match(say({ '2026-12-22': done(3) }), /You finished 3 to-dos, all of them on Tuesday\./);
   assert.match(say({ '2026-12-22': done(4), '2026-12-23': done(1) }), /You finished 5 to-dos, most of them on Tuesday\./);
   assert.match(say({ '2026-12-22': done(3), '2026-12-23': done(2), '2026-12-24': done(2) }), /You finished 7 to-dos, 3 of them on Tuesday\./);
   assert.match(say({ '2026-12-22': done(3), '2026-12-23': done(3) }), /You finished 6 to-dos\./);
