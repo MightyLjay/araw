@@ -64,7 +64,7 @@ Choices made for the journal, easy to change:
 - Mood is five sorts of weather, from stormy to sunny. The other choices are faces, or a number from 1 to 10.
 - A habit is ticked or not, once a day. There are no streaks to lose. A new habit can also be ticked for the week before you made it.
 - A look back is told in plain sentences from what is kept, with nothing sent to an AI service. It opens from Calendar and from the search.
-- A photo is kept at no more than 1280 pixels and 160 KB, so the free database has room for seven years or more of a photo every day. The full-size photo stays wherever you took it from. Araw stops at 380 MB of photos, so your to-dos always have room.
+- A photo is kept at no more than 1280 pixels and 160 KB, so the free database has room for about five years of a photo every day, and longer if they are smaller. After that, new photos stay on the device that added them and Araw says so. The full-size photo stays wherever you took it from.
 - The place and camera written inside a photo are taken out.
 - “On this day” shows the same date in earlier years, and a month before. Today shows the one from a year ago too.
 - Restoring from a file only adds. It never deletes or replaces anything, so a to-do you deleted since the download comes back.

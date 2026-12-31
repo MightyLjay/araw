@@ -104,7 +104,7 @@ test('the server refuses what is no photo, and stops before the free space is fu
   assert.deepEqual(await put('a'.repeat(20), 'second'), [200, undefined]);
   assert.equal(read(await (await laptop.web.send(`/api/photo?id=${'a'.repeat(20)}`, { headers: ours })).arrayBuffer()), '', 'a photo never changes');
   assert.equal(rows('SELECT size FROM photos')[0].size, 5);
-  env.DB.raw.prepare('UPDATE photos SET size = 380000000').run();
+  env.DB.raw.prepare('UPDATE photos SET size = 280000000').run();
   assert.match((await put('b'.repeat(20), 'x')).join(' '), /507 .*full/);
   assert.equal((await laptop.web.send('/api/photos/drop', { method: 'POST', body: '{"ids":["x"]}', headers: ours })).status, 400);
 });

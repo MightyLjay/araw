@@ -5,7 +5,7 @@ import { sealBytes, unsealBytes } from './vault.js';
 const ID = /^[a-z0-9]{12,40}$/;
 const MOST = {
   photo: 300000, // bytes. The browser aims for less than half of this
-  all: 380e6, // the free database holds 500 MB, and the rest of your day needs room too
+  all: 280e6, // written as text they take a third more: 375 of the 500 MB that the free database holds
 };
 const placeOf = (owner, id) => `${owner}/photo/${id}`;
 
