@@ -53,7 +53,7 @@ export function createFinder(act) {
   }
 
   function open() {
-    if (box.open || document.querySelector('dialog[open]')) return;
+    if (box.open || document.querySelector('dialog[open], .focusing')) return;
     act.opening();
     things = act.things();
     input.value = '';

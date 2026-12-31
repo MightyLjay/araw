@@ -42,6 +42,7 @@
   <link rel="modulepreload" href="js/things.js">
   <link rel="modulepreload" href="js/tour.js">
   <link rel="modulepreload" href="js/evening.js">
+  <link rel="modulepreload" href="js/focus.js">
   <link rel="modulepreload" href="js/planner.js">
   <link rel="modulepreload" href="js/projects.js">
   <link rel="modulepreload" href="js/progress.js">
@@ -111,6 +112,26 @@
     </div>
   </header>
 
+  <section class="briefing" id="focus" role="main" aria-labelledby="focus-title">
+    <p class="greeting" id="focus-kicker"></p>
+    <h1 class="headline" id="focus-title" tabindex="-1" aria-live="polite"></h1>
+    <p class="summary" id="focus-note"></p>
+    <span class="sr" role="timer" id="focus-left"></span>
+    <div class="focus-pick" id="focus-pick">
+      <label>Task <select id="focus-task"></select></label>
+      <label>Time <select id="focus-minutes"></select></label>
+    </div>
+    <div class="focus-actions">
+      <button type="button" class="solid" id="focus-start">Start</button>
+      <button type="button" class="ghost" id="focus-pause">Pause</button>
+      <button type="button" class="solid" id="focus-on">Go on</button>
+      <button type="button" class="solid" id="focus-done"></button>
+      <button type="button" class="ghost" id="focus-more">10 more minutes</button>
+      <button type="button" class="ghost" id="focus-fast">Fast forward</button>
+      <button type="button" class="ghost" id="focus-leave"></button>
+    </div>
+  </section>
+
   <main id="main" tabindex="-1">
     <div class="under-horizon">
       <div class="track">
@@ -142,7 +163,10 @@
         <section class="todo" id="todo" aria-labelledby="todo-title" tabindex="-1">
           <div class="section-head">
             <h2 id="todo-title">To do</h2>
-            <button type="button" class="solid" id="plan-day">Plan my tasks</button>
+            <div class="todo-actions">
+              <button type="button" class="outline" id="open-focus">Focus</button>
+              <button type="button" class="solid" id="plan-day">Plan my tasks</button>
+            </div>
           </div>
           <form id="add" class="field" autocomplete="off">
             <label for="add-text">Add a task, with a day or time if it has one</label>

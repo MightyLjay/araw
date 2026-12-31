@@ -22,6 +22,7 @@ Out of 10, given as strictly as a stranger would. A 9 means I would show it to a
 | 6 | 8 | 8.5 | 8 | 8 | 8.5 | 9 |
 | 7 | 8.5 | 8.5 | 8 | 8 | 8.5 | 9 |
 | 8 | 8.5 | 8.5 | 8.5 | 8 | 9 | 9 |
+| 9 | 9 | 8.5 | 8.5 | 8 | 9 | 9 |
 
 Why, in round 1:
 
@@ -50,7 +51,6 @@ None of the five pages offers a demo you can use without signing up. Araw opens 
 
 Ranked by how much it would impress a visitor for the work it takes.
 
-- [ ] **Focus on one task.** The sun crosses the whole sky in the time the task takes.
 - [ ] **Read an email beside the list** on wide screens, so the inbox isn't half empty.
 - [ ] **Run the tests on GitHub** for every push, with a badge in the README.
 - [ ] **A README that moves.** A short recording at the top, and how the hard parts work.
@@ -73,3 +73,4 @@ Rounds 4, 8 and 12 add nothing new. They fix, tidy and polish.
 6. **A short tour.** Five stops where the page shows itself: the sun moves, the briefing changes, the to-dos get planned, the box types by itself and the boats sail in. It leaves everything as it was. First impression goes to 9: a stranger now learns what this is without reading a word of the README.
 7. **An ending for the day.** After sunset, everything done becomes a star in one constellation. Each to-do that is left gets a time tomorrow, around what is already on the calendar. "Play the day" now ends there too.
 8. **Polish only.** On phones the details moved under the timeline, so the headline, the sun and the day's events fit on the first screen, even in Safari on the smallest iPhone. Earlier rounds measured the whole phone and forgot the browser's own bars. Fixed: the look back button pushed the timeline down all day (it is now the last sentence of the evening briefing), and the tour could leave the sky scrolled inside its own box.
+9. **Focus on one task.** The page empties until only the sky is left, and the sun crosses it in the time the task takes. You can pause, add ten minutes, or tick the task off, and a reload keeps your place. Visitors can fast forward to see a whole sunset in seconds.

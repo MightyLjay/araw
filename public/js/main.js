@@ -5,8 +5,9 @@ import { daysBetween, keyOf, nearName, say, shift, weekStart } from './dates.js'
 import { $, closeBeside, fill, h, plainNote } from './dom.js';
 import { createEditor } from './editor.js';
 import { createEvening } from './evening.js';
+import { createFocus } from './focus.js';
 import { allDayOn, applied, onDay } from './events.js';
-import { findSlot, overlapping, planDay, planned } from './planner.js';
+import { byUrgency, findSlot, overlapping, planDay, planned } from './planner.js';
 import { asTask, parse } from './parse.js';
 import { reading } from './reading.js';
 import { timeIn } from './find.js';
@@ -181,10 +182,15 @@ $('sky').classList.toggle('flat', !scene);
 
 const across = (t) => size.left + (percent(t) / 100) * size.track;
 
-function paintSky(t) {
+let focus = null; // made further down, and in charge of the sky while it is on
+const CLEAR = { sunrise: sample.sunrise, sunset: sample.sunset, rains: [] };
+
+/** Paints the sky at a minute of the day. With `crossing`, 0 to 1, the sun goes from edge to edge instead of along the hours. */
+function paintSky(t, crossing = null) {
+  if (focus?.on && crossing == null) return void focus.paint();
   if (!size) measure();
-  const s = sky(t, source);
-  const x = percent(t);
+  const s = sky(t, crossing == null ? source : CLEAR);
+  const x = crossing == null ? percent(t) : 4 + crossing * 92;
   // Height of the sun's centre above the horizon. It sinks fully out of sight at sunset.
   const high = s.altitude * (size.arc - size.radius - 14);
   const up = high - s.sunk * (size.radius + 8);
@@ -204,7 +210,7 @@ function paintSky(t) {
   $('sun-time').textContent = clock(t);
   document.querySelector('meta[name="theme-color"]').content = s.top;
 
-  const cloud = cloudAt(source.rains, t);
+  const cloud = crossing == null ? cloudAt(source.rains, t) : null;
   const rain = cloud?.rain;
   $('rain').style.cssText = rain ? `left:${percent(rain.start)}%;width:${percent(rain.end) - percent(rain.start)}%;opacity:${cloud.opacity}` : 'display:none';
   const half = rain ? clamp((across(rain.end) - across(rain.start)) * 0.51, 26, size.arc * 0.62) : 60;
@@ -214,7 +220,7 @@ function paintSky(t) {
     boats: view === 'projects' ? projects.boats : [],
     ...size, ...s.paint, day: s.day, wet: s.wet,
     light: s.moon ? [0.80, 0.86, 1] : [1, 0.86 - 0.26 * low, 0.58 - 0.26 * low],
-    sun: { x: across(t), up, radius: size.radius, moon: s.moon, low, glint: (s.moon ? 0.5 : 1) * (1 - 0.75 * s.sunk) * (1 - 0.65 * s.wet) },
+    sun: { x: size.left + (x / 100) * size.track, up, radius: size.radius, moon: s.moon, low, glint: (s.moon ? 0.5 : 1) * (1 - 0.75 * s.sunk) * (1 - 0.65 * s.wet) },
     cloud: {
       // Over a long spell of rain the cloud drifts along with the sun.
       x: !rain ? 0 : half * 2 >= across(rain.end) - across(rain.start) ? (across(rain.start) + across(rain.end)) / 2 : clamp(across(t), across(rain.start) + half, across(rain.end) - half),
@@ -372,6 +378,7 @@ function openEvent(e, anchor) {
 }
 
 const openSlot = (s, anchor) => openPop(anchor, s.title, `${clock(s.start)} to ${clock(s.end)}`, [saved.done[s.id] ? 'Done' : 'Planned, not on your calendar yet.'], [
+  !saved.done[s.id] && { label: 'Focus', run: () => focus.open(s.id) },
   !saved.done[s.id] && { label: 'Put on calendar', run: () => schedule(s, { date: todayKey(), start: s.start, end: s.end }) },
   { label: 'Take off the plan', run: () => unplan(s.id) },
 ]);
@@ -480,7 +487,7 @@ placeSummary();
  * underneath stays still while the sun is being dragged.
  */
 function holdHeight() {
-  if (view !== 'today') return; // opening Today comes back here
+  if (view !== 'today' || focus?.on) return; // opening Today comes back here
   const day = today();
   const times = [now];
   for (let t = DAY_START; t <= DAY_END; t += 5) times.push(t);
@@ -568,6 +575,7 @@ function drawTasks(day) {
   button.className = button.dataset.mode === 'clear' ? 'outline' : 'solid';
   button.textContent = button.dataset.mode === 'clear' ? 'Clear the plan' : 'Plan my tasks';
   $('save-plan').hidden = !drafts;
+  $('open-focus').hidden = !open;
 }
 
 const EXAMPLES = ['Call Lola Friday 7pm', 'Essay due Monday 5pm', 'Gym tomorrow 6am', 'Buy load 10 min'];
@@ -1042,6 +1050,7 @@ function deeds() {
     { title: 'New event', icon: 'calendar', words: 'add create calendar', run: () => $('new-event').click() },
     ...Object.keys(VIEWS).filter((name) => name !== view).map((name) => ({ title: VIEWS[name], detail: 'Go to this section', icon: SECTION_ICONS[name], words: 'go open section', run: () => open(name) })),
     { title: isOver(today()) ? 'Look back at today' : 'Today so far', detail: 'What you did, and what is left over', icon: 'today', words: 'evening review done end day stars', run: () => evening.open() },
+    today().tasks.some((t) => !saved.done[t.id]) && { title: 'Focus on one task', detail: 'The sun crosses the sky while you work', icon: 'today', words: 'timer pomodoro start work', run: () => { toList(); focus.open(); } },
     sunset && { title: 'Sunset', detail: `Move the sun to ${clock(sunset)}`, icon: 'today', words: 'evening time', run: () => travel(sunset) },
     sunrise && { title: 'Sunrise', detail: `Move the sun to ${clock(sunrise)}`, icon: 'today', words: 'morning time', run: () => travel(sunrise) },
     { title: own ? 'Back to the sample' : 'Open my day', detail: own ? undefined : "Today's date, live weather and your own tasks", icon: 'today', words: 'own mine switch', run: () => $('switch').click() },
@@ -1099,6 +1108,48 @@ const evening = createEvening({
     });
   },
 });
+
+/* ---------- one task at a time ---------- */
+
+let left = 0; // how far down the page you were
+focus = createFocus({
+  mode: () => mode,
+  now: () => (mode === 'mine' ? clockNow() : now),
+  tasks() {
+    const { tasks, done } = today();
+    const current = (t) => saved.plan[t.id] <= now && now < saved.plan[t.id] + t.minutes;
+    return tasks.filter((t) => !done[t.id]).sort((a, b) => current(b) - current(a) || byUrgency(a, b));
+  },
+  enter() {
+    stopPlaying();
+    hideToast();
+    $('pop').hidePopover();
+    left = scrollY;
+    document.body.dataset.view = 'today'; // the section with the sea in it
+    scrollTo(0, 0);
+    measure();
+  },
+  leave() {
+    document.body.dataset.view = view;
+    measure();
+    paintSky(now);
+    render();
+    holdHeight();
+    scrollTo(0, left);
+    ($('open-focus').hidden ? $('todo') : $('open-focus')).focus({ preventScroll: true });
+  },
+  // It starts with the sun just out of the sea, and ends with it under. Then the stars come out.
+  paint: (crossed, night) => paintSky(CLEAR.sunrise + 30 + crossed * (CLEAR.sunset - CLEAR.sunrise - 30) + night * 80, crossed),
+  still: () => calm.matches,
+  done(id) {
+    const task = today().tasks.find((t) => t.id === id);
+    if (!task) return;
+    const undo = undoable();
+    tick(task, true);
+    toast(`Ticked off “${task.title}”`, undo);
+  },
+});
+$('open-focus').addEventListener('click', () => focus.open());
 
 /* ---------- the tour ---------- */
 
@@ -1199,6 +1250,7 @@ function open(next) {
   arrive(next);
 }
 function arrive(next) {
+  focus?.close();
   if (next === view) return render();
   view = next;
   if (view !== 'today') stopPlaying();
@@ -1213,8 +1265,8 @@ function arrive(next) {
 }
 
 function drawSections(day) {
-  document.body.dataset.view = view;
-  document.title = view === 'today' ? 'Araw: your whole day on one page' : `${VIEWS[view]} | Araw`;
+  document.body.dataset.view = focus?.on ? 'today' : view;
+  document.title = focus?.on ? focus.title : view === 'today' ? 'Araw: your whole day on one page' : `${VIEWS[view]} | Araw`;
   if (!size) measure();
   if (view === 'projects') projects.draw({ width: size.width, sea: size.sea });
   const counts = { inbox: [waiting(day.emails, day.answered, day.now).length, 'to answer'], projects: [projects.waiting, 'waiting for you'] };
@@ -1316,7 +1368,8 @@ setUpSun();
 drawHours();
 drawSettings();
 render();
-sunrise();
+focus.back();
+if (!focus.on) sunrise();
 document.body.dataset.ready = ''; // everything has its place now, so nothing jumps
 keepForLater();
 if (mode === 'mine') { mine.refresh(); projects.refresh(); }
