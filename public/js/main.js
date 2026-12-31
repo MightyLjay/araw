@@ -52,6 +52,7 @@ let was = ''; // the account's state before the last change
 const account = createAccount({
   // Another device changed your day. An Undo from before that would take its change away again.
   onDay(day) { if (mode !== 'mine') return; hideToast(); saved = day; stale(); render(); holdHeight(); },
+  onCity: () => mine.followCity(),
   onChange() {
     if (was === 'in' && account.state === 'out') projects.leave(); // also when this happened on another device
     was = account.state;
@@ -1685,7 +1686,7 @@ const withCopies = async (run) => {
   try {
     copies ??= (await import('./copies.js')).createCopies({
       book: async () => (await openDiary('mine')).safe, photos: async () => (await openDiary('mine')).photos, state: () => saved, adopted: (state) => store.adopted(state, date), today: () => date,
-      city: () => store.setting('city'),
+      city() { const { name, lat, lon } = store.setting('city') ?? {}; return name && { name, lat, lon }; },
       latest: async () => { if (account.state !== 'in') return ''; await account.sync(); return account.trouble; },
       take(add, city) {
         if (city && !store.setting('city')) mine.useCity(city);

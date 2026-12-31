@@ -36,7 +36,7 @@ In the sample, changes are saved in your browser and go nowhere else.
 Press **Your own day**, then **Open my day**. No account is needed for:
 
 - **The real clock.** The sun keeps up with the time. Drag it away to look ahead, then press **Back to now**.
-- **Live weather.** Sunrise, sunset and rain come from [Open-Meteo](https://open-meteo.com/), which needs no key. It starts with the city your time zone is named after, and you can pick another.
+- **Live weather.** Sunrise, sunset and rain come from [Open-Meteo](https://open-meteo.com/), which needs no key. It starts with the city your time zone is named after, and you can pick another. If you're signed in, your other devices use it too.
 - **Your own tasks.** Unfinished ones carry over to the next day.
 
 ### Projects
@@ -64,7 +64,7 @@ Connecting Google fills the calendar with your main Google Calendar, and changes
 
 With its small server, Araw keeps you signed in and shows the same to-dos on your phone and laptop.
 
-- **What it saves:** to-dos, steps you add to projects, which emails you've answered, and events on their way to Google. It works offline and catches up later.
+- **What it saves:** to-dos, steps you add to projects, which emails you've answered, the city for the weather, and events on their way to Google. It works offline and catches up later.
 - **Two devices at once:** your day is saved as small items, so changes to different things are both kept. If both changed the same thing, the newest change wins, even when one clock is wrong or one of them was offline. A day that ends is never taken for a deletion.
 - **The key to Google** is encrypted with AES-256-GCM before it is stored. The browser only gets passes that last an hour.
 - **Who can get in:** one Google account, the owner's. Your sign-in is a cookie that scripts can't read, and other sites can't use it.

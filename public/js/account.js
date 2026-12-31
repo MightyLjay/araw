@@ -3,6 +3,7 @@
 import { keyOf } from './dates.js';
 import * as store from './store.js';
 import { again, batch, fits, note, sameDay, take, together, unsent } from './sync.js';
+import { isPlace, samePlace } from './weather.js';
 
 const SOON = 700; // waits this long after a change, so quick ones go together
 const AGAIN = 30000; // how often to look for changes from your other devices
@@ -26,10 +27,10 @@ export const signInPage = (view, again) => `/api/google/start?back=${view}${agai
 export const googlePass = () => ask('/api/google/pass');
 
 /**
- * onDay(state): your day changed on another device. onChange(): the sign-in or saving changed.
+ * onDay(state): your day changed on another device. onCity(): perhaps the city for the weather too. onChange(): the sign-in or saving changed.
  * journal(): resolves to every day so far (journal.js), or null. photos(): the same for its photos (photos.js).
  */
-export function createAccount({ onDay, onChange, journal = async () => null, photos = async () => null }) {
+export function createAccount({ onDay, onChange, onCity = () => {}, journal = async () => null, photos = async () => null }) {
   let state = 'unknown'; // unknown, none (no server), out, in
   let trouble = ''; // why the last try didn't save
   let last = 0;
@@ -51,12 +52,25 @@ export function createAccount({ onDay, onChange, journal = async () => null, pho
     return mine;
   }
 
+  /** The city you picked for the weather goes along with your day. The newest pick counts, on every device. */
+  const picked = () => { const city = store.setting('city'); return isPlace(city) ? { ...city, at: city.at ?? 0 } : null; }; // one from before it went online only fills an empty place
+  const unsentCity = () => { const city = picked(); return city && !city.sent ? 1 : 0; };
+  function takeCity(sent, online) {
+    const here = picked();
+    if (here && !here.sent && here.at !== sent?.at) return; // picked while the answer was on its way
+    if (!isPlace(online)) { if (here?.sent) store.setSetting('city', { ...here, sent: false }); return; } // everything online was deleted
+    if (!here?.sent || here.at !== online.at || !samePlace(here, online)) store.setSetting('city', { ...online, sent: true });
+    onCity(); // also when another tab took it in
+  }
+
   async function exchange() {
     const mine = catchUp();
+    const city = picked();
     const whole = !mine.seq || Date.now() - mine.read > LONG;
     const sent = batch(unsent(mine.items));
     store.setSyncState(mine);
-    const answer = await ask('/api/sync', { since: whole ? 0 : mine.seq, items: sent, now: Date.now() });
+    const answer = await ask('/api/sync', { since: whole ? 0 : mine.seq, items: sent, now: Date.now(), ...(city && !city.sent && { city: { name: city.name, lat: city.lat, lon: city.lon, at: city.at } }) });
+    takeCity(city, answer.city);
     const after = catchUp(); // you may have changed something while it was on its way
     if (mine.era && mine.era !== answer.era) { // everything online was deleted since, so start over from what is here
       store.setSyncState({ ...after, era: answer.era, seq: 0, items: again(after.items) });
@@ -92,7 +106,7 @@ export function createAccount({ onDay, onChange, journal = async () => null, pho
   return {
     get state() { return state; },
     get trouble() { return trouble; },
-    get waiting() { return unsent(catchUp().items).length + (pages?.waiting ?? 0) + (pictures?.waiting ?? 0); },
+    get waiting() { return unsent(catchUp().items).length + unsentCity() + (pages?.waiting ?? 0) + (pictures?.waiting ?? 0); },
 
     /** Asks once whether there is a server and whether you're signed in to it. */
     check() {

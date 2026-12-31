@@ -3,6 +3,7 @@
 // All that is kept of an email is the title of a to-do you made from it, and that you answered it.
 // All that is kept of your calendar is in the record of each day (pages.js), and that is encrypted.
 import { GOOGLE_CLIENT_ID } from '../public/js/config.js';
+import { isPlace } from '../public/js/weather.js';
 import { readRepos } from './github.js';
 import * as google from './google.js';
 import * as pages from './pages.js';
@@ -15,6 +16,7 @@ const SESSION = '__Host-araw';
 const TRIP = '__Host-araw-trip'; // what is remembered while you're away at Google
 const VIEWS = ['today', 'calendar', 'inbox', 'projects'];
 const KEYS = /^(task|event|done|plan|answered|changed|project)\/[^\s]{1,180}$/;
+const CITY = 'setting/city'; // the city for the weather. It travels on its own, so an Araw that doesn't know it never meets it
 const MOST = { items: 2000, value: 10000, body: 600000, pages: 900000 };
 
 class Problem extends Error {
@@ -141,13 +143,16 @@ async function erase(c) {
 
 /** What a device sent, checked. Its clock may be off, so its times are moved to this one's. */
 function readChanges(body, now) {
-  const { since, items, now: theirs } = body ?? {};
+  const { since, items, now: theirs, city } = body ?? {};
   if (!Number.isSafeInteger(since) || since < 0 || !Number.isFinite(theirs) || !Array.isArray(items) || items.length > MOST.items) throw new Problem(400, "That can't be saved.");
+  if (city !== undefined && !(isPlace(city) && Number.isFinite(city.at))) throw new Problem(400, "That can't be saved.");
+  const when = (at) => Math.round(Math.min(now, at + now - theirs));
   const rows = items.map((item) => {
     const v = item?.gone ? null : JSON.stringify(item?.value);
     if (typeof item?.key !== 'string' || !KEYS.test(item.key) || !Number.isFinite(item.at) || v === undefined || v?.length > MOST.value) throw new Problem(400, "That can't be saved.");
-    return { k: item.key, v, at: Math.round(Math.min(now, item.at + now - theirs)) };
+    return { k: item.key, v, at: when(item.at) };
   });
+  if (city) rows.push({ k: CITY, v: JSON.stringify({ name: city.name, lat: city.lat, lon: city.lon }), at: when(city.at) });
   return { since, rows };
 }
 
@@ -170,7 +175,8 @@ async function sync(c) {
     // Also the ones just sent, as they ended up: another device may have had a newer one.
     // Written as two questions, so each uses its own index and an ordinary look reads almost nothing.
     DB.prepare(`SELECT key, value, at FROM items WHERE owner = ?1 AND seq > ?2
-      UNION SELECT key, value, at FROM items WHERE owner = ?1 AND key IN (SELECT json_extract(value, '$.k') FROM json_each(?3))`).bind(owner, since, sent),
+      UNION SELECT key, value, at FROM items WHERE owner = ?1 AND key IN (SELECT json_extract(value, '$.k') FROM json_each(?3))
+      UNION SELECT key, value, at FROM items WHERE owner = ?1 AND key = ?4`).bind(owner, since, sent, CITY), // the city every time, as it is only one row
   ];
   if (rows.length) {
     steps.unshift(
@@ -181,7 +187,8 @@ async function sync(c) {
     );
   }
   const [[mine], items] = (await DB.batch(steps)).slice(-2).map((r) => r.results); // all of it happens, or none
-  return reply({ seq: mine?.seq ?? 0, era: mine?.era, items: items.map(({ key, value, at }) => (value === null ? { key, gone: true, at } : { key, value: JSON.parse(value), at })) });
+  const city = items.find(({ key }) => key === CITY);
+  return reply({ seq: mine?.seq ?? 0, era: mine?.era, ...(city && { city: { ...JSON.parse(city.value), at: city.at } }), items: items.filter((item) => item !== city).map(({ key, value, at }) => (value === null ? { key, gone: true, at } : { key, value: JSON.parse(value), at })) });
 }
 
 /** The same for your journal, which is encrypted and never cleaned up. */

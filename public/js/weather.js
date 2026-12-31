@@ -32,6 +32,11 @@ export async function findCity(name, fits = () => true, patience) {
   return place ? { name: place.name, lat: +place.latitude.toFixed(1), lon: +place.longitude.toFixed(1) } : null;
 }
 
+/** Whether something is a city the way findCity gives it. */
+export const isPlace = (city) => typeof city?.name === 'string' && city.name !== '' && city.name.length <= 100
+  && Number.isFinite(city.lat) && Number.isFinite(city.lon) && Math.abs(city.lat) <= 90 && Math.abs(city.lon) <= 180;
+export const samePlace = (a, b) => a?.name === b?.name && a?.lat === b?.lat && a?.lon === b?.lon;
+
 export async function fetchWeather({ lat, lon }) {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const forecast = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`

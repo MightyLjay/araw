@@ -1,7 +1,7 @@
 // Your own day: today's date, live weather, and Google when it is connected.
 import { keyOf, monthOf, shift } from './dates.js';
 import * as google from './google.js';
-import { cityOf, fetchWeather, findCity } from './weather.js';
+import { cityOf, fetchWeather, findCity, samePlace } from './weather.js';
 import * as store from './store.js';
 
 const MANILA = { name: 'Manila', lat: 14.6, lon: 121 };
@@ -44,6 +44,14 @@ export function createMine(onChange, account) {
       weatherState = weather ? 'ready' : 'failed';
     }
     onChange();
+  }
+
+  function moveTo(place) {
+    city = place;
+    sure = true;
+    weather = null;
+    weatherState = 'loading';
+    return readWeather();
   }
 
   let renewed = false; // tried a new pass since Google last answered
@@ -260,13 +268,17 @@ export function createMine(onChange, account) {
       if (place) await this.useCity(place);
       return Boolean(place);
     },
-    async useCity(place) {
-      city = place;
-      sure = true;
-      weather = null;
-      weatherState = 'loading';
-      store.setSetting('city', place);
-      await readWeather();
+    /** You picked a city. With an account your other devices use it too. */
+    async useCity({ name, lat, lon }) {
+      // Later than any pick before it, even if this clock is behind.
+      store.setSetting('city', { name, lat, lon, at: Math.max(Date.now(), (store.setting('city')?.at ?? 0) + 1) });
+      account?.changed();
+      await moveTo({ name, lat, lon });
+    },
+    /** The city was picked on another device. */
+    followCity() {
+      const picked = store.setting('city');
+      return picked && !samePlace(picked, city) ? moveTo(picked) : undefined;
     },
     async connect() {
       if (google.served() && status === 'failed') return this.refresh(true);

@@ -155,6 +155,26 @@ test('only things that belong to a day can be saved', async (t) => {
   assert.ok((await b.post('/api/sync', { since: 0, now, items: [] }))[1].items.some((i) => i.key === 'changed/x' && i.value === null && !i.gone));
 });
 
+test('the city for the weather travels beside the day, so an Araw that does not know it is not confused', async (t) => {
+  const { browser, env, rows } = setUp(t);
+  const b = browser();
+  await b.signIn();
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const now = Date.now();
+  const say = async (more) => (await b.post('/api/sync', { since: 0, now, items: [], ...more }));
+  const manila = { name: 'Manila', lat: 14.6, lon: 121, at: now - 5 };
+  assert.equal('city' in (await say())[1], false);
+  assert.deepEqual((await say({ city: manila }))[1], { ...(await say())[1], items: [], city: manila });
+  assert.deepEqual((await say({ city: { ...manila, name: 'Older', at: 0 } }))[1].city, manila, 'an older pick changes nothing');
+  assert.deepEqual((await say({ since: 99 }))[1].city, manila, 'it is always in the answer');
+  for (const city of [null, 'Manila', {}, { ...manila, lat: '14.6' }, { ...manila, lon: 181 }, { ...manila, at: undefined }, { ...manila, name: 'x'.repeat(101) }]) assert.equal((await say({ city }))[0], 400, JSON.stringify(city)?.slice(0, 60));
+  for (const item of [{ value: 1 }, { gone: true }]) assert.equal((await say({ items: [{ key: 'setting/city', at: now, ...item }] }))[0], 400, 'and it is not one of the items');
+  await say({ city: { ...manila, at: now, more: 'x', name: 'Cebu City' } });
+  assert.deepEqual(JSON.parse(rows("SELECT value FROM items WHERE key = 'setting/city'")[0].value), { name: 'Cebu City', lat: 14.6, lon: 121 }, 'only the city is kept');
+  await worker.scheduled({ scheduledTime: now + 400 * DAY }, env);
+  assert.equal(rows("SELECT * FROM items WHERE key = 'setting/city'").length, 1, 'the clean-up leaves it');
+});
+
 test('the daily clean-up only takes what is over', async (t) => {
   const { browser, env, rows } = setUp(t);
   const b = browser();
