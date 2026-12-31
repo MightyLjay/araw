@@ -9,9 +9,11 @@ const SOON = 400; // quick changes are written down together
 const SAMPLE_DAY = 'araw.sample-day'; // the Tuesday that the sample's pages were kept for
 
 let page = null; // the page of one day: one for both your own journal and the sample's
+let back = null; // and the one that looks back at a week or month
 
 /** The styles of the journal are only fetched once it is opened. */
-const styled = () => new Promise((done, fail) => document.head.append(h('link', { rel: 'stylesheet', href: 'journal.css', onload: done, onerror: () => fail(new Error('Its styles are missing.')) })));
+let styled = null;
+const styles = () => (styled ??= new Promise((done, fail) => document.head.append(h('link', { rel: 'stylesheet', href: 'journal.css', onload: done, onerror: () => fail(new Error('Its styles are missing.')) }))).catch((error) => { styled = null; throw error; }));
 
 /** The sample moves along to this week's Tuesday, and what you wrote in it moves with it. */
 async function moveSample(shelf, today) {
@@ -98,6 +100,8 @@ export async function createDiary(act) {
     /** The sample starts over. */
     async startOver() { await book.clear(); seen = ''; },
     /** The page that shows one day. It is fetched the first time you open one. */
-    page: () => (page ??= Promise.all([import('./daypage.js'), styled()]).then(([{ createDayPage }]) => createDayPage(act.forPage)).catch((error) => { page = null; throw error; })),
+    page: () => (page ??= Promise.all([import('./daypage.js'), styles()]).then(([{ createDayPage }]) => createDayPage(act.forPage)).catch((error) => { page = null; throw error; })),
+    /** The page that looks back at a week or a month. */
+    back: () => (back ??= Promise.all([import('./lookback.js'), styles()]).then(([{ createLookPage }]) => createLookPage(act.forBack)).catch((error) => { back = null; throw error; })),
   };
 }

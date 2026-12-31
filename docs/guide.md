@@ -22,6 +22,7 @@ What Araw does, how to connect it to your own accounts, and what each file is fo
 - **Play the day.** Runs from morning to night in under 30 seconds.
 - **A page for every day.** Press any date and the whole day opens as one wide sky, from dawn to night, with its weather, its events on the shore, and a star for everything you finished at the time you ticked it. Under it is room to write. Days you wrote about get a turned-down corner in the calendar.
 - **Mood and habits.** How a day was is one of five sorts of weather, and up to five small habits get a star when you tick them.
+- **Look back.** A week or a month is drawn as one sky, coloured by how each day was, and told in a few sentences: what you wrote, what you finished, your habits, and where the time went.
 - **Any day again.** The search finds every page by its words, and everything you finished or went to. Typing “Dec 24”, “last Friday” or “a year ago” opens that day. Each page shows what you wrote on the same date before.
 - **Everything in one file.** Your days, to-dos and events download as a page that any browser can open. Araw can put it all back from the same file, and keeps what is there already.
 - **A 3D sea and sky.** Waves, sun, moon, cloud and rain are drawn live on the graphics chip. The sun you drag is the light on the water, and the cloud hangs over the hours it will rain.
@@ -127,6 +128,7 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/diary.js` | Writes down each day while it goes on |
 | `public/js/backup.js`, `public/js/copies.js` | Everything as one file you can read, and the buttons to download it and put it back |
 | `public/js/habits.js` | How a day was, as its weather, and up to five small daily habits |
+| `public/js/lookback.js` | A week or a month as one sky, told in a few sentences |
 | `public/js/recall.js` | Finding a day again: by date, by its words, and on the same date later |
 | `public/js/daypage.js`, `public/journal.css` | The page of one day: its sky, what happened, and room to write |
 | `public/js/memories.js` | Mika's journal, for the sample |

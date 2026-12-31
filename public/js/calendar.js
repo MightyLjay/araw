@@ -11,7 +11,7 @@ const END = 1440;
 const STEP = 15;
 const small = matchMedia('(max-width: 760px)');
 // Weeks start on the day they do where you are.
-const FIRST = (() => { try { const l = new Intl.Locale(navigator.language); return (l.getWeekInfo?.() ?? l.weekInfo).firstDay % 7; } catch { return 1; } })();
+export const FIRST = (() => { try { const l = new Intl.Locale(navigator.language); return (l.getWeekInfo?.() ?? l.weekInfo).firstDay % 7; } catch { return 1; } })();
 
 const hourLabel = (t) => `${(t / 60) % 12 || 12} ${t < 720 ? 'am' : 'pm'}`;
 const span = (e) => `${clock(e.start)} to ${clock(e.ends ?? e.end)}`;
@@ -21,7 +21,7 @@ const snap = (t) => Math.round(t / STEP) * STEP;
 
 /**
  * act: open(event, element), create(fields), move(event, fields), drop(item, fields), look(days), day(date), busy(),
- * pass(x, y) while something is carried
+ * back(span, date) to look back at a week or month, and pass(x, y) while something is carried
  */
 export function createCalendar(act) {
   const root = $('calendar-body');
@@ -53,6 +53,9 @@ export function createCalendar(act) {
     const told = view === 'week' ? weekBriefing({ days, ...state }) : '';
     $('week-briefing').textContent = told;
     $('week-briefing').hidden = !told;
+    const start = view === 'week' ? days[0] : `${monthOf(cursor)}-01`;
+    $('look-back').hidden = start > today;
+    $('look-back').textContent = `Look back at ${(view === 'week' ? days.includes(today) : monthOf(cursor) === monthOf(today)) ? 'this' : 'that'} ${view}`;
 
     const phases = days.includes(today) ? onDay(state.events, today).map((e) => (e.end <= now) + (e.start <= now)) : [];
     fill(root, [version, view, cursor, small.matches, today, phases, slots.map((s) => [s.id, s.start, !!done[s.id]])], () => {
@@ -203,6 +206,7 @@ export function createCalendar(act) {
   };
   $('earlier').addEventListener('click', () => step(-1));
   $('later').addEventListener('click', () => step(1));
+  $('look-back').addEventListener('click', () => act.back(view, view === 'week' ? shown()[0] : `${monthOf(cursor)}-01`));
   $('to-today').addEventListener('click', () => go(state.today));
   for (const name of ['week', 'month']) $(`view-${name}`).addEventListener('click', () => go(cursor, name));
   small.addEventListener('change', () => { delete root.dataset.signature; draw(); });

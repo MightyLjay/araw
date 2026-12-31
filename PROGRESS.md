@@ -16,7 +16,7 @@ Araw is becoming a journal too: it remembers every day, and any date opens as a 
 - [x] Download everything as one readable file, and restore from it
 - [x] Search every day, and "On this day"
 - [x] Mood, and up to five small daily habits
-- [ ] Look back at a week and a month
+- [x] Look back at a week and a month
 - [ ] One photo a day, made smaller before it is saved
 - [ ] An optional lock with a passphrase only you know
 - [ ] A made-up journal in the sample, README and guide, every test, a full code review, and old data opened in the new version
@@ -63,6 +63,7 @@ Choices made for the journal, easy to change:
 - If two devices change the same page at the same time, your own words stay in the box and the other version is shown under it, to add or delete.
 - Mood is five sorts of weather, from stormy to sunny. The other choices are faces, or a number from 1 to 10.
 - A habit is ticked or not, once a day. There are no streaks to lose. A new habit can also be ticked for the week before you made it.
+- A look back is told in plain sentences from what is kept, with nothing sent to an AI service. It opens from Calendar and from the search.
 - “On this day” shows the same date in earlier years, and a month before. Today shows the one from a year ago too.
 - Restoring from a file only adds. It never deletes or replaces anything, so a to-do you deleted since the download comes back.
 - Days are kept forever. The other choice is to delete them after some years.

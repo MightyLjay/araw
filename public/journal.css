@@ -1,8 +1,8 @@
 /* The journal: the page of a day. Only fetched once a day is opened. */
 
 /* The header lies over the day's own sky, which starts at the top of the page. */
-body[data-view='day'] .sky { position: absolute; z-index: 1; inset: 0 0 auto; background: none; overflow: visible; }
-body[data-view='day'] .stars { display: none; }
+body:is([data-view='day'], [data-view='back']) .sky { position: absolute; z-index: 1; inset: 0 0 auto; background: none; overflow: visible; }
+body:is([data-view='day'], [data-view='back']) .stars { display: none; }
 .day-page { outline: none; }
 .day-sky { position: relative; isolation: isolate; overflow: clip; display: flex; flex-direction: column; min-height: clamp(330px, 50svh, 430px); padding: 100px var(--pad) 0; color: #fff; }
 .day-sky canvas { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; }
@@ -68,6 +68,32 @@ body[data-view='day'] .stars { display: none; }
 .memory-text { display: -webkit-box; margin-top: 6px; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
 @media (hover: hover) { .memory:hover { border-color: var(--action); } }
 
+/* A week or a month as one sky. */
+.back-turn { display: flex; flex-wrap: wrap; gap: 8px; } .views-ghost { display: flex; }
+.views-ghost button { border-radius: 0; } .views-ghost button:first-child { border-radius: 10px 0 0 10px; margin-right: -2px; } .views-ghost button:last-child { border-radius: 0 10px 10px 0; }
+.views-ghost [aria-pressed='true'] { background: #fff; color: #12204a; } .back-turn .arrow:disabled { opacity: .45; cursor: default; }
+.back-days { --sea: 66px; position: relative; order: 1; flex: 1; min-height: 250px; margin: 14px calc(var(--pad) * -1) 0; background: linear-gradient(#1d5a96, #0c2f62) bottom / 100% var(--sea) no-repeat; }
+#back canvas { height: calc(100% - 66px); }
+.back-days > li { position: absolute; inset-block: 0; } .back-days .back-line { inset: 0; pointer-events: none; }
+.back-line svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: rgb(255 255 255 / .75); stroke-width: 2; stroke-linejoin: round; } .back-line path { vector-effect: non-scaling-stroke; }
+.back-day { position: relative; display: block; width: 100%; height: 100%; }
+@media (hover: hover) { .back-day:hover { background: linear-gradient(transparent, rgb(255 255 255 / .28)); } }
+.back-day.today { background: linear-gradient(transparent 30%, rgb(255 255 255 / .2)); }
+.back-mood { position: absolute; left: 50%; translate: -50% -50%; } .back-mood .mood-icon { width: 54px; height: 54px; filter: drop-shadow(0 1px 3px rgb(10 20 60 / .45)); }
+.back-mood .cloud { fill: #e9effb; } .back-mood .cloud.dark { fill: #a3b0cf; } .back-mood .drops { stroke: #cfe6ff; } .back-mood .rays { stroke: var(--sun); }
+.back-stars { position: absolute; inset: auto 0 5px; display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; } .back-stars .did-star { --size: 13px; }
+.back-days.many .back-mood .mood-icon { width: 34px; height: 34px; } .back-days.many .did-star { --size: 10px; }
+.back-labels { padding: 0; } .back-labels .track > span { position: absolute; top: 9px; translate: -50%; color: var(--muted); font-size: .9375rem; white-space: nowrap; } .back-labels .track > .major { color: var(--ink); font-weight: 700; }
+.back-told { max-width: 62ch; font-size: 1.25rem; line-height: 1.5; text-wrap: pretty; }
+.back-pages { margin-top: 34px; } .back-pages ul { margin-top: 8px; }
+.back-page { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 14px; width: 100%; padding: 14px 0; border-bottom: 1px solid var(--line); text-align: left; line-height: 1.45; color: inherit; } .back-page strong { font-weight: 600; } .back-page .memory-text { margin-top: 2px; white-space: normal; }
+@media (hover: hover) { .back-page:hover strong { text-decoration: underline 2px var(--sun); text-underline-offset: 4px; } }
+.back-side { display: grid; gap: 34px; }
+.back-habits li { padding: 12px 0 0; } .back-habits li > div:first-child { display: flex; justify-content: space-between; gap: 12px; }
+.back-dots { display: grid; grid-template-columns: repeat(var(--days), minmax(0, 18px)); gap: 6px 4px; margin-top: 8px; } .back-dots i { aspect-ratio: 1; width: 100%; height: auto; } .back-dots .did-star { background: #e6a700; } .back-dots .none { scale: .3; border-radius: 50%; background: var(--muted); } .back-dots .ahead { opacity: .35; }
+.back-time { margin-top: 10px; } .back-time li { display: grid; grid-template-columns: 5em minmax(0, 1fr) 6em; align-items: center; gap: 12px; min-height: 36px; } .back-time i { width: var(--part); height: 16px; border-radius: 4px; background: var(--fill); box-shadow: 0 0 0 1px rgb(18 32 74 / .25); } .back-time span:last-child { text-align: right; }
+.back-side .happened-row strong { align-self: center; }
+
 @media (max-width: 900px) { .day-body { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .day-sky { min-height: 0; padding-top: 92px; }
@@ -78,6 +104,10 @@ body[data-view='day'] .stars { display: none; }
   .stand { height: 30px; } .stand span { display: none; }
   .day-body { gap: 32px; padding-top: 14px; }
   #entry { min-height: 200px; }
+  .back-days { min-height: 240px; } .back-turn .turn { position: absolute; right: var(--pad); top: 88px; } .back-turn { width: 100%; }
+  .back-days.many .mood-icon svg { display: none; } .back-days.many .back-mood .mood-icon { width: 11px; height: 11px; border-radius: 50%; background: #fff; } .back-days.many .m5 .mood-icon { background: var(--sun); } .back-days.many .m1 .mood-icon { background: #8f9dc4; }
+  .back-labels .track > span:has(span) { top: 6px; line-height: 1.25; text-align: center; } .back-labels .track > span > span { display: block; } .back-labels:has(span > span) .track { height: 48px; }
+  .back-days.many .did-star { --size: 8px; } .back-told { font-size: 1.125rem; }
 }
 @media (max-width: 400px) { .day-head h2 { font-size: 1.625rem; } }
 @media (forced-colors: active) { .habit input { forced-color-adjust: none; background: GrayText; } .habit input:checked { background: Highlight; } .mood[aria-pressed='true'] { border-color: Highlight; } .did-star, .stand, .mood-icon { forced-color-adjust: none; } }

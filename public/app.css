@@ -112,16 +112,16 @@ button { cursor: pointer; background: none; border: 0; user-select: none; -webki
 .sections [aria-current] > span { border-bottom-color: var(--sun); }
 .count { min-width: 22px; padding: 0 6px; border-radius: 11px; background: var(--sun); color: #12204a; font-size: .875rem; line-height: 22px; text-align: center; }
 
-body:not([data-view='projects']) .projects, body:not([data-view='projects']) .fleet-intro, body:not([data-view='day']) .day-page { display: none; }
-body[data-view='day'] :is(.briefing, .band, .under-horizon, .desk) { display: none; }
+body:not([data-view='projects']) .projects, body:not([data-view='projects']) .fleet-intro, body:not([data-view='day']) #day, body:not([data-view='back']) #back { display: none; }
+body:is([data-view='day'], [data-view='back']) :is(.briefing, .band, .under-horizon, .desk) { display: none; }
 body[data-view='projects'] :is(#briefing, .under-horizon, .desk) { display: none; }
 body[data-view='calendar'] :is(.briefing, .band, .under-horizon, .inbox), body[data-view='inbox'] :is(.briefing, .band, .under-horizon, .calendar, .todo) { display: none; }
 body[data-view='today'] :is(.calendar, .inbox) { display: none; }
 body:not([data-view='today']) #play { display: none; }
 /* Away from Today the sky shrinks to a strip, with the horizon along its lower edge. */
-body:is([data-view='calendar'], [data-view='inbox'], [data-view='day']) { --arc: 26px; --sea: 14px; }
-body:is([data-view='calendar'], [data-view='inbox'], [data-view='day']) .sky { padding-bottom: calc(var(--band) - 4px); }
-body[data-view='day'] #main { min-height: 90svh; }
+body:is([data-view='calendar'], [data-view='inbox'], [data-view='day'], [data-view='back']) { --arc: 26px; --sea: 14px; }
+body:is([data-view='calendar'], [data-view='inbox'], [data-view='day'], [data-view='back']) .sky { padding-bottom: calc(var(--band) - 4px); }
+body:is([data-view='day'], [data-view='back']) #main { min-height: 90svh; }
 body:is([data-view='calendar'], [data-view='inbox']) .stars { inset: 0; }
 body:is([data-view='today'], [data-view='inbox']) .desk { grid-template-columns: minmax(0, 1fr); }
 body[data-view='inbox'] .side { grid-template-columns: minmax(0, 860px); }
@@ -137,6 +137,7 @@ body:not([data-view='today']) .today-page { display: none; }
 .today-page { margin-top: 22px; }
 .day-wait { padding: 60px var(--pad); color: var(--muted); animation: late .01s .5s backwards; } @keyframes late { from { visibility: hidden; } }
 #long-ago:not(:empty) { margin-top: 18px; } #long-ago button { margin-left: -6px; } #long-ago p { margin-top: 2px; }
+.look-back { margin: 2px 0 6px -6px; }
 #written-today, #long-ago p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
 #written-today { margin-bottom: 12px; padding-left: 14px; border-left: 3px solid var(--sun); }
 .drag-hint { margin-top: 14px; }
