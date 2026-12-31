@@ -65,8 +65,15 @@ test('Ctrl+Z undoes while the message is there, but not in a text field', (t) =>
   assert.equal(press('z'), false, 'nothing to undo');
 });
 
-test('every script the page needs is asked for right away', () => {
-  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-  const files = readdirSync(new URL('../public/js/', import.meta.url)).filter((f) => f !== 'main.js');
-  assert.deepEqual(files.filter((f) => !html.includes(`<link rel="modulepreload" href="js/${f}">`) && !html.includes(`<script src="js/${f}"></script>`)), []);
+test('every script the page needs at once is asked for right away, and the rest waits', () => {
+  const read = (path) => readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8');
+  const html = read('index.html');
+  const asked = (f) => html.includes(`<link rel="modulepreload" href="js/${f}">`) || html.includes(`<script src="js/${f}"></script>`);
+  const reach = (from, pattern, found = new Set()) => { for (const [, f] of read(`js/${from}`).matchAll(pattern)) if (!found.has(f)) { found.add(f); reach(f, pattern, found); } return found; };
+  const atOnce = reach('main.js', /^(?:import|export)[^'"]*from '\.\/([\w.-]+)'/gm);
+  assert.deepEqual([...atOnce].filter((f) => !asked(f)), [], 'these are needed at once');
+  const later = readdirSync(new URL('../public/js/', import.meta.url)).filter((f) => !['main.js', 'first.js'].includes(f) && !atOnce.has(f));
+  assert.deepEqual(later.filter(asked), [], 'these can wait');
+  const ever = reach('main.js', /(?:from|import\() ?'\.\/([\w.-]+)'/g);
+  assert.deepEqual(later.filter((f) => !ever.has(f)), [], 'nothing uses these');
 });

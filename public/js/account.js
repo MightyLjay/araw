@@ -25,14 +25,18 @@ async function ask(path, body) {
 export const signInPage = (view, again) => `/api/google/start?back=${view}${again ? '&ask' : ''}`;
 export const googlePass = () => ask('/api/google/pass');
 
-/** onDay(state): your day changed on another device. onChange(): the sign-in or saving changed. */
-export function createAccount({ onDay, onChange }) {
+/**
+ * onDay(state): your day changed on another device. onChange(): the sign-in or saving changed.
+ * journal(): resolves to every day so far (journal.js), or null.
+ */
+export function createAccount({ onDay, onChange, journal = async () => null }) {
   let state = 'unknown'; // unknown, none (no server), out, in
   let trouble = ''; // why the last try didn't save
   let last = 0;
   let timer;
   let asked = null;
   let running = null;
+  let pages = null; // your journal, once it has been asked for
 
   const kept = () => ({ seq: 0, read: 0, items: {}, ...store.syncState() });
   const today = () => store.load('mine', keyOf());
@@ -61,8 +65,11 @@ export function createAccount({ onDay, onChange }) {
     const day = together(items, keyOf());
     store.setSyncState({ era: answer.era, seq: answer.seq, read: whole ? Date.now() : mine.read, items });
     if (!store.has('mine') || !sameDay(day, today())) { store.save('mine', day); onDay(day); }
+    pages = await journal();
+    if (pages?.behind(answer.seq)) await pages.exchange((body) => ask('/api/journal', body));
     const left = unsent(items);
     if (left.some(fits)) later();
+    else if (pages?.tooLong().length) throw new Refused(400, `Your page for ${pages.tooLong()[0].slice(-10)} is too long to save online. The rest is saved.`);
     else if (left.length) throw new Refused(400, `“${String(left[0].value?.title ?? 'Something').slice(0, 40)}…” is too long to save online. The rest is saved.`);
   }
 
@@ -82,7 +89,7 @@ export function createAccount({ onDay, onChange }) {
   return {
     get state() { return state; },
     get trouble() { return trouble; },
-    get waiting() { return unsent(catchUp().items).length; },
+    get waiting() { return unsent(catchUp().items).length + (pages?.waiting ?? 0); },
 
     /** Asks once whether there is a server and whether you're signed in to it. */
     check() {
@@ -105,7 +112,9 @@ export function createAccount({ onDay, onChange }) {
       if (state === 'in') later();
     },
     /** Sends what is waiting right away, because the page is being put away. */
-    hurry() { if (state === 'in' && unsent(catchUp().items).length) sync(); },
+    hurry() { if (state === 'in' && this.waiting) sync(); },
+    /** The same as changed(), for a page of your journal. */
+    wrote() { if (state === 'in') later(); },
     /** Called often. Looks for news now and then. */
     tick() { if (state === 'unknown') this.check(); else if (Date.now() - last > AGAIN) sync(); },
     sync,
@@ -114,22 +123,24 @@ export function createAccount({ onDay, onChange }) {
     async signOut() {
       await sync();
       // Signed out from somewhere else, or everything online was deleted: this may be the only copy.
-      if (state !== 'in') { this.leave(false); return false; }
-      if (state === 'in' && (trouble || unsent(catchUp().items).length)) throw new Error(`Some changes aren't saved online yet, so you're still signed in. ${trouble}`.trim());
+      if (state !== 'in') { await this.leave(false); return false; }
+      if (trouble || this.waiting) throw new Error(`Some changes aren't saved online yet, so you're still signed in. ${trouble}`.trim());
       await ask('/api/signout', {});
-      this.leave(true);
+      await this.leave(true);
       return true;
     },
     /** Deletes everything saved online. This browser keeps its copy. Answers whether Google took its key back. */
     async erase() {
       const { google } = await ask('/api/erase', {});
-      this.leave(false);
+      await this.leave(false);
       return google;
     },
-    leave(clean) {
+    async leave(clean) {
       clearTimeout(timer);
       store.setSyncState(null);
       if (clean) store.clear('mine');
+      const book = await journal().catch(() => null);
+      await (clean ? book?.clear() : book?.leave());
       set('out');
     },
   };

@@ -50,7 +50,7 @@ Connecting Google fills the calendar with your main Google Calendar, and changes
 - It asks for two permissions: to see and change events on calendars you own, and to see email headers. It can't open an email's text, or send, move or delete email.
 - Adding never waits for Google. If you're signed out, or Google doesn't answer, the event is kept in the browser and sent once you're back.
 - Events with guests, and ones Google made from an email, can only be changed in Google Calendar. Editing one day of a repeating event changes that day only.
-- Mail and events go straight from Google to your browser, with or without the server below.
+- Mail and events go straight from Google to your browser, with or without the server below. With the server, the names, times and places of each day's events are saved with the record of that day.
 - Without the server, a sign-in lasts an hour, is kept for that tab only, and **Disconnect Google** cancels it.
 
 ### Staying signed in, on every device (preview)
@@ -61,7 +61,9 @@ With its small server, Araw keeps you signed in and shows the same to-dos on you
 - **Two devices at once:** your day is saved as small items, so changes to different things are both kept. If both changed the same thing, the newest change wins, even when one clock is wrong or one of them was offline. A day that ends is never taken for a deletion.
 - **The key to Google** is encrypted with AES-256-GCM before it is stored. The browser only gets passes that last an hour.
 - **Who can get in:** one Google account, the owner's. Your sign-in is a cookie that scripts can't read, and other sites can't use it.
-- **What it doesn't save:** your emails and your calendar. If you turn an email into a to-do, its sender or subject becomes the to-do's title.
+- **Every day so far.** One record for each day: the to-dos you finished, your plan, what was on the calendar and the weather. The daily clean-up that removes finished to-dos never touches these records. If two devices have a different record of the same day, the two are put together.
+- **What can be read on the server:** the records are encrypted with AES-256-GCM before they reach the database, each one tied to its own day. Someone with only the database sees which days have a page and nothing else. Someone with both the database and the server's key could read them.
+- **What it doesn't save:** your emails, and anything from your calendar besides the name, time and place of the events on days that have begun. If you turn an email into a to-do, its sender or subject becomes the to-do's title.
 - **Sign out** clears your day from that browser. **Delete what is saved online** removes everything, signs out every device and gives the key back to Google.
 
 To use it on your own copy, create a web client ID in the [Google Auth Platform](https://console.cloud.google.com/auth/clients), list your address under *Authorized JavaScript origins*, turn on the Google Calendar API and Gmail API, and put the ID in [`public/js/config.js`](../public/js/config.js). The ID is public by design and is not a secret.
@@ -116,6 +118,9 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/data.js` | The sample week |
 | `public/js/store.js` | Saves changes in the browser, and says so when it can't |
 | `public/js/shelf.js` | The browser's bigger storage, where your own day is kept |
+| `public/js/journal.js` | Every day so far, and how two devices' versions of a page are put together |
+| `public/js/record.js` | What is remembered of a day, and filling in the days before |
+| `public/js/diary.js` | Writes down each day while it goes on |
 | `public/js/toast.js` | The message at the bottom, with its Undo |
 | `public/js/sync.js` | Works out what changed here, and merges it with your other devices |
 | `public/js/account.js` | Talks to the server, when there is one |
@@ -124,7 +129,8 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `server/worker.js` | The server: sign-in, saving, and a daily clean-up |
 | `server/google.js` | The part of Google sign-in that needs a secret |
 | `server/github.js` | Asks GitHub for your projects |
-| `server/vault.js` | Encrypts the key to Google |
+| `server/pages.js` | The journal online, encrypted and never cleaned up |
+| `server/vault.js` | Encrypts the key to Google, and your journal |
 | `migrations/` | The database's tables |
 | `scripts/serve.js` | The local server |
 | `scripts/projects.js` | Reads your projects from the Claude desktop app, and joins them with GitHub's |

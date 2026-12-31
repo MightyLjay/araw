@@ -1,7 +1,9 @@
 // Live weather from Open-Meteo (https://open-meteo.com, CC BY 4.0). No key and no account.
+import { keyOf } from './dates.js';
 import { DAY_START, clamp } from './time.js';
 
 const AHEAD = 14; // days
+const BACK = 7; // how the past week really was
 
 const HOUR = 60;
 const DAY = 24 * HOUR;
@@ -33,12 +35,12 @@ export async function findCity(name, fits = () => true, patience) {
 export async function fetchWeather({ lat, lon }) {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const forecast = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
-    + `&hourly=precipitation,precipitation_probability&daily=sunrise,sunset,temperature_2m_max&forecast_days=${AHEAD}&timezone=${encodeURIComponent(zone)}`);
+    + `&hourly=precipitation,precipitation_probability&daily=sunrise,sunset,temperature_2m_max&past_days=${BACK}&forecast_days=${AHEAD}&timezone=${encodeURIComponent(zone)}`);
   const days = Object.fromEntries(forecast.daily.time.map((date, i) => [date, readForecast(forecast, i)]));
-  return { ...readForecast(forecast), days };
+  return { ...days[keyOf()] ?? readForecast(forecast), days };
 }
 
-/** Sunrise, sunset, the high, and the stretches of a day when rain is likely. Day 0 is today. */
+/** Sunrise, sunset, the high, and the stretches of a day when rain is likely. Day 0 is the first in the forecast. */
 export function readForecast({ hourly, daily }, day = 0) {
   const rains = [];
   // Each value covers the hour before its time, so the first belongs to the day before.

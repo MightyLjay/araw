@@ -1,9 +1,11 @@
 // Araw's server. It keeps you signed in to Google and saves your to-dos, so every device shows the
 // same day. Your browser reads mail and calendar from Google itself, so they don't pass through here.
 // All that is kept of an email is the title of a to-do you made from it, and that you answered it.
+// All that is kept of your calendar is in the record of each day (pages.js), and that is encrypted.
 import { GOOGLE_CLIENT_ID } from '../public/js/config.js';
 import { readRepos } from './github.js';
 import * as google from './google.js';
+import * as pages from './pages.js';
 import { fingerprint, random, seal, unseal } from './vault.js';
 
 const DAY = 864e5;
@@ -12,7 +14,7 @@ const SESSION = '__Host-araw';
 const TRIP = '__Host-araw-trip'; // what is remembered while you're away at Google
 const VIEWS = ['today', 'calendar', 'inbox', 'projects'];
 const KEYS = /^(task|event|done|plan|answered|changed|project)\/[^\s]{1,180}$/;
-const MOST = { items: 2000, value: 10000, body: 600000 };
+const MOST = { items: 2000, value: 10000, body: 600000, pages: 900000 };
 
 class Problem extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -130,7 +132,7 @@ async function erase(c) {
   const { owner, google: key } = await mustBeIn(c);
   // Google answers 400 when the key is no good any more, and then there is nothing left to give back.
   const back = !key || await open(c.env, owner, key).then((k) => google.revoke(c.env, c.url, k)).then((r) => r.ok || r.status === 400, () => false);
-  await c.env.DB.batch(['DELETE FROM items WHERE owner = ?', 'DELETE FROM sessions WHERE owner = ?', 'DELETE FROM owners WHERE id = ?'].map((sql) => c.env.DB.prepare(sql).bind(owner)));
+  await c.env.DB.batch(['DELETE FROM items WHERE owner = ?', 'DELETE FROM pages WHERE owner = ?', 'DELETE FROM sessions WHERE owner = ?', 'DELETE FROM owners WHERE id = ?'].map((sql) => c.env.DB.prepare(sql).bind(owner)));
   return reply({ ok: true, google: back }, 200, { 'set-cookie': cookie(SESSION, '', 0) });
 }
 
@@ -148,14 +150,17 @@ function readChanges(body, now) {
   return { since, rows };
 }
 
+async function sentBody(request, most) {
+  const text = await request.text();
+  if (text.length > most) throw new Problem(413, "That's too much to save at once.");
+  try { return JSON.parse(text); } catch { throw new Problem(400, "That can't be saved."); }
+}
+
 /** Takes in what changed on one device and answers with what changed on the others. The newest wins. */
 async function sync(c) {
   mustBeOurs(c.request, c.url);
   const { owner } = await mustBeIn(c);
-  const text = await c.request.text();
-  if (text.length > MOST.body) throw new Problem(413, "That's too much to save at once.");
-  let body;
-  try { body = JSON.parse(text); } catch { throw new Problem(400, "That can't be saved."); }
+  const body = await sentBody(c.request, MOST.body);
   const { since, rows } = readChanges(body, c.now);
   const { DB } = c.env;
   const sent = JSON.stringify(rows);
@@ -178,6 +183,20 @@ async function sync(c) {
   return reply({ seq: mine?.seq ?? 0, era: mine?.era, items: items.map(({ key, value, at }) => (value === null ? { key, gone: true, at } : { key, value: JSON.parse(value), at })) });
 }
 
+/** The same for your journal, which is encrypted and never cleaned up. */
+async function journal(c) {
+  mustBeOurs(c.request, c.url);
+  const { owner } = await mustBeIn(c);
+  const body = await sentBody(c.request, MOST.pages);
+  const answer = await pages.exchange({ DB: c.env.DB, secret: c.env.VAULT_KEY, owner, now: c.now }, body).catch((error) => {
+    if (error.name !== 'OperationError') throw error;
+    console.error(`Journal: ${error.message}`); // locked with another VAULT_KEY, or changed by someone else
+    throw new Problem(500, "Your journal can't be opened on the server. What this device has is still here.");
+  });
+  if (!answer) throw new Problem(400, "That can't be saved.");
+  return reply(answer);
+}
+
 /* ---------- your projects ---------- */
 
 /** Your projects from GitHub, for you only. They pass through here and none of it is saved. */
@@ -197,7 +216,7 @@ async function projects(c) {
 
 const ROUTES = {
   'GET /api/me': me, 'GET /api/google/start': start, 'GET /api/google/callback': callback,
-  'GET /api/google/pass': pass, 'GET /api/projects': projects, 'POST /api/sync': sync, 'POST /api/signout': signOut, 'POST /api/erase': erase,
+  'GET /api/google/pass': pass, 'GET /api/projects': projects, 'POST /api/sync': sync, 'POST /api/journal': journal, 'POST /api/signout': signOut, 'POST /api/erase': erase,
 };
 
 export default {

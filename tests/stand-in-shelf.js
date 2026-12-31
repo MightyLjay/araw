@@ -19,7 +19,7 @@ export function pretendIndexedDB() {
       };
     };
     t.objectStore = store;
-    setTimeout(() => {
+    setImmediate(() => {
       if (box.full && undo.length) { for (const back of undo.reverse()) back(); t.error = new DOMException('full', 'QuotaExceededError'); t.onabort?.(); } else t.oncomplete?.();
     });
     return t;

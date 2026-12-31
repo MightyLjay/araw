@@ -63,6 +63,7 @@ const account = createAccount({
     drawSettings();
     drawNotice();
   },
+  journal: async () => (await openDiary()).book,
 });
 google.useServer({
   on: () => account.state !== 'none',
@@ -93,7 +94,11 @@ let renaming = null; // the to-do being edited, and what has been typed so far: 
 let version = 0; // goes up whenever the calendar has to be drawn again
 let everything = null;
 const all = () => (everything ??= applied(source.calendar, saved));
-const stale = () => { everything = null; version++; };
+const stale = () => { everything = null; version++; diary?.remember(); };
+
+let diary = null; // the journal, once it is here
+let openingDiary = null;
+let lastDay = mode === 'mine' ? store.last() : null; // the last day that was saved, before today takes its place
 
 /** A task with its deadline and its place on the calendar, as they stand today. */
 function asOfToday(task, booked) {
@@ -194,6 +199,34 @@ function undoable() {
   const before = structuredClone(saved);
   return () => { saved = before; keep(); stale(); render(); holdHeight(); };
 }
+
+/* ---------- the journal ---------- */
+
+/** What goes into the record of today, see record.js. */
+function dayToRemember() {
+  const { tasks, done, plan } = today();
+  const steps = Object.entries(saved.projects).filter(([key, step]) => key.includes('/') && step.done && step.on === date).map(([key, step]) => ({ id: `step/${key}`, title: step.text }));
+  return { tasks, done, plan, steps, now: clockNow(), events: blind() ? undefined : diary.eventsOn(all(), date), own: diary.eventsOn(saved.events, date), weather: diary.weatherOf(light(date)) };
+}
+/** What is still known about the days before. */
+function pastToFillIn() {
+  if (account.state === 'in' && !diary.book.online) return null; // another device may have written them down already
+  const { items = {} } = store.syncState() ?? {};
+  const reach = Array.from({ length: 31 }, (_, i) => shift(date, -i)).filter((day) => !usesGoogle() || mine.covers(day));
+  return {
+    known: JSON.stringify([date, reach.length, reach.at(-1), mine.weatherState, Object.keys(items).filter((key) => /^(done|plan)/.test(key)).length]),
+    items, last: lastDay,
+    events: (day) => (reach.includes(day) ? diary.eventsOn(all(), day) : undefined),
+    light: (day) => source.days[day],
+  };
+}
+const noDiary = (error) => console.warn(`The journal didn't open: ${error.message}`); // the rest of the page works without it
+/** Gets the journal. Your own day needs it from the start, and the sample only once you look for it. */
+const openDiary = () => (openingDiary ??= import('./diary.js').then(({ createDiary }) => createDiary({
+  mode: () => mode, today: todayKey, shelf: store.open,
+  day: dayToRemember, past: pastToFillIn,
+  changed: () => {}, wrote: () => { if (mode === 'mine') account.wrote(); },
+})).then((opened) => { diary = opened; diary.remember(); return opened; }, (error) => { openingDiary = null; throw error; }));
 
 /* ---------- sky and sun ---------- */
 
@@ -1318,7 +1351,7 @@ const projects = createProjects({
   async where() { await account.check(); return { none: 'here', in: 'in', out: 'out' }[account.state] ?? 'unknown'; },
   signIn: () => $('google-button').click(),
   notes: () => saved.projects,
-  note(id, fields) { const saving = change((s) => { s.projects[id] = { ...s.projects[id], ...fields }; }); paintSky(now); return saving; },
+  note(id, fields) { const saving = change((s) => { s.projects[id] = { ...s.projects[id], ...fields, ...('done' in fields && { on: fields.done ? todayKey() : undefined }) }; }); paintSky(now); return saving; },
   forget(id) { change((s) => { delete s.projects[id]; }); paintSky(now); },
   replace(changes) { change((s) => { for (const [id, value] of Object.entries(changes)) { if (value) s.projects[id] = value; else delete s.projects[id]; } }); },
   booked: bookedSteps,
@@ -1406,7 +1439,7 @@ function drawSettings() {
 }
 
 async function show(next) {
-  if (next === 'mine') await store.open();
+  if (next === 'mine') { await store.open(); lastDay ??= store.last(); }
   changes++;
   stopPlaying();
   hideToast();
@@ -1427,7 +1460,7 @@ async function show(next) {
   render();
   paintSky(now);
   holdHeight();
-  if (mode === 'mine') { mine.refresh(); projects.refresh(); }
+  if (mode === 'mine') { mine.refresh(); projects.refresh(); openDiary().catch(noDiary); }
 }
 
 function everyMinute() {
@@ -1435,6 +1468,7 @@ function everyMinute() {
   if (document.hidden) return account.hurry();
   const changed = date !== keyOf();
   if (changed) {
+    diary?.writeDown(); // the day that just ended
     date = keyOf();
     saved = store.load(mode, date);
     keep();
@@ -1460,7 +1494,7 @@ if (!focus.on) sunrise();
 document.querySelector('.first-details').remove();
 document.body.dataset.ready = ''; // everything has its place now, so nothing jumps
 keepForLater();
-if (mode === 'mine') { mine.refresh(); projects.refresh(); }
+if (mode === 'mine') { mine.refresh(); projects.refresh(); openDiary().catch(noDiary); }
 if (cameBack) {
   account.check().then(() => toast(cameBack === 'done' && account.state === 'in' ? "You're signed in, and your day is saved online" : {
     cancelled: 'Google sign-in was cancelled.', expired: 'That took too long. Try signing in again.',

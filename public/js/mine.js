@@ -183,6 +183,8 @@ export function createMine(onChange, account) {
     get canReadMail() { return google.canReadMail(); },
     /** Whether Araw's server keeps you signed in. */
     get served() { return google.served(); },
+    /** Whether everything Google has on a day has been read. */
+    covers: (date) => status === 'on' && read.has(monthOf(date)),
     get hasEvents() { return [...months.values()].some((events) => events.length); },
 
     source() {

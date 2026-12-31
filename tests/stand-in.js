@@ -1,6 +1,6 @@
 // A server for the tests: the real one, with a database in memory and a pretend Google.
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { GOOGLE_CLIENT_ID } from '../public/js/config.js';
 import worker from '../server/worker.js';
@@ -12,7 +12,8 @@ export const ME = { sub: '1001', email: 'mika@example.com', email_verified: true
 /** Cloudflare's database, played by the SQLite that comes with Node. */
 function database() {
   const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(new URL('../migrations/0001_start.sql', import.meta.url), 'utf8'));
+  const folder = new URL('../migrations/', import.meta.url);
+  for (const file of readdirSync(folder).sort()) db.exec(readFileSync(new URL(file, folder), 'utf8'));
   const prepare = (sql) => {
     let values = [];
     const all = () => ({ results: db.prepare(sql).all(...values).map((r) => ({ ...r })) });
