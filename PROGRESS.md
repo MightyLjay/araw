@@ -4,7 +4,7 @@ The live site is what is on `main`.
 
 ## Doing
 
-Araw is becoming a journal too: it remembers every day, and any date opens as a page to write on. This is built on the `journal` branch, on this computer only. Nothing from it is live.
+Araw is a journal too now: it remembers every day, and any date opens as a page to write on. All of it is built, on the `journal` branch and on this computer only. Nothing from it is live, and it waits for the first question below.
 
 - [x] Make a GitHub key that can only read, and paste it in
 - [x] Put it live and check it there with the real projects
@@ -19,7 +19,7 @@ Araw is becoming a journal too: it remembers every day, and any date opens as a 
 - [x] Look back at a week and a month
 - [x] One photo a day, made smaller before it is saved
 - [x] An optional lock with a passphrase only you know
-- [ ] A made-up journal in the sample, README and guide, every test, a full code review, and old data opened in the new version
+- [x] A made-up journal in the sample, README and guide, every test, a full code review, and old data opened in the new version
 
 ## Done
 
@@ -40,10 +40,16 @@ Araw is becoming a journal too: it remembers every day, and any date opens as a 
 - [x] Sails that go up as steps get done
 - [x] Projects on this computer and on GitHub join into one boat
 - [x] Tested with a pretend GitHub on Cloudflare's local engine: two devices, signing out, no key, an old key, GitHub down, and no connection
+- [x] What a code review found in the journal's pages: 14 bugs, in changing photos, in Undo and in restoring while you type
+- [x] What a code review found in saving and the lock: 13 bugs. Five could lose words or photos when two devices wrote at once or the lock changed
+- [x] Thousands of made-up orders in which two or three devices write, lock, open, go offline and save. They found more bugs that no review had, such as two devices correcting the same page forever, all fixed. 20 of those orders are now part of the tests
+- [x] Every test again for the journal: 269 automatic tests, two devices on Cloudflare's local engine, desktop and phone size, accessibility, ten years of locked pages, and data from the live version opened in this one
 
 ## To improve
 
 - With two Araw tabs side by side, a change made in the same few milliseconds as the other tab's sync could be lost. It never happened in the tests.
+- A page you delete on one device comes back if another device locks or unlocks that same page before the two have synced. Nothing is lost by it, and deleting it again works.
+- A photo you replaced before it was ever sent can leave an empty frame on the page, if another device wrote on that page too. The frame can be removed.
 - The weather city is kept per device, not synced.
 - Reading Gmail's tabs takes one request per email. A page of 30 is fine, but it could be fewer.
 - Projects are read from GitHub every three minutes, so a push doesn't show at once. GitHub takes about 3 seconds to answer.
