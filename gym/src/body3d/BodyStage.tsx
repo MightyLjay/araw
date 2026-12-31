@@ -1,5 +1,5 @@
 import { Canvas, useThree } from '@react-three/fiber'
-import { Suspense, useEffect, useLayoutEffect, useState, type Ref } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useState, type Ref } from 'react'
 import { MathUtils, NeutralToneMapping, type PerspectiveCamera } from 'three'
 import type { Muscle } from '../types'
 import { BodyModel, type BodyModelProps } from './BodyModel'
@@ -21,6 +21,8 @@ const clearPx = (width: number) => ({ top: width < 760 ? 152 : 84, bottom: 100 }
 /** The scene around the person: camera, lights, deck and turning. The sky behind it is the page's own. */
 export default function BodyStage({ ref, onTapMuscle, ...body }: Props) {
   const [isLoading, setIsLoading] = useState(false)
+  const [isReady, setIsReady] = useState(false)
+  const showReady = useCallback(() => setIsReady(true), [])
 
   return (
     <>
@@ -41,11 +43,11 @@ export default function BodyStage({ ref, onTapMuscle, ...body }: Props) {
         <Turntable ref={ref} onTap={onTapMuscle}>
           {/* Keeps the stage in view while a body is loading. */}
           <Suspense fallback={<Loading onChange={setIsLoading} />}>
-            <BodyModel {...body} />
+            <BodyModel {...body} onReady={showReady} />
           </Suspense>
         </Turntable>
       </Canvas>
-      {isLoading && <p className="stage-message">Loading 3D body…</p>}
+      {(isLoading || !isReady) && <p className="stage-message">Loading 3D body…</p>}
     </>
   )
 }

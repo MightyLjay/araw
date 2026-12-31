@@ -57,7 +57,7 @@ describe('growth', () => {
 
 describe('muscleLabel', () => {
   it('lists main muscles, then helpers', () => {
-    expect(muscleLabel(lookup('Bench press'))).toBe('Chest · also triceps, shoulders')
+    expect(muscleLabel(lookup('Bench press'))).toBe('Chest, also triceps, shoulders')
     expect(muscleLabel(lookup('Plank'))).toBe('Abs')
   })
 })

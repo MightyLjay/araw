@@ -22,6 +22,10 @@ import { createPersonMaterials, PARTS, TEXTURE_MUSCLES, type MuscleControls, typ
 import { MODEL_URLS } from './modelUrls'
 
 export type BodyModelProps = BodyNumbers & { bodyType: BodyType; skinTone: SkinTone }
+type Props = BodyModelProps & {
+  /** Runs once the person can be drawn, a moment after everything has downloaded. */
+  onReady: () => void
+}
 
 /**
  * The person, standing at the origin and facing +z. New numbers ease the body into its new shape.
@@ -30,13 +34,13 @@ export type BodyModelProps = BodyNumbers & { bodyType: BodyType; skinTone: SkinT
  * (a stored alternative shape) for lean, heavy and every muscle, and separate parts for the body,
  * clothes, hair, eyes and shoes.
  */
-export function BodyModel({ bodyType, skinTone, ...numbers }: BodyModelProps) {
+export function BodyModel({ bodyType, skinTone, onReady, ...numbers }: Props) {
   const urls = MODEL_URLS[bodyType]
   const gltf = useLoader(GLTFLoader, urls.body)
   // While another skin tone downloads, the person keeps the one they have.
   const skinUrl = useDeferredValue(urls.skins[skinTone])
   const [skin, details] = useLoader(TextureLoader, [skinUrl, urls.details], undefined) as [Texture, Texture]
-  const invalidate = useThree((state) => state.invalidate)
+  const { gl, camera, scene: world, invalidate } = useThree()
   const group = useRef<Group>(null)
   const isMoving = useRef(false)
 
@@ -49,6 +53,22 @@ export function BodyModel({ bodyType, skinTone, ...numbers }: BodyModelProps) {
     for (const part of PARTS) meshes[part].material = materials.parts[part]
     invalidate()
   }, [materials, meshes, muscleMap, skin, details, invalidate])
+
+  // The shaders are built in the background. Drawing before that would hold up the whole page.
+  const [isReady, setIsReady] = useState(false)
+  useLayoutEffect(() => {
+    if (isReady) return
+    let isGone = false
+    const done = () => {
+      if (isGone) return
+      setIsReady(true)
+      onReady()
+    }
+    gl.compileAsync(scene, camera, world).then(done, done)
+    return () => {
+      isGone = true
+    }
+  }, [isReady, gl, scene, camera, world, onReady])
 
   const { heightCm, fat, growth, weeklySets, heatmap, highlight } = numbers
   const look = useMemo(
@@ -71,7 +91,7 @@ export function BodyModel({ bodyType, skinTone, ...numbers }: BodyModelProps) {
   })
 
   return (
-    <group ref={group}>
+    <group ref={group} visible={isReady}>
       <primitive object={scene} />
       <primitive object={tapTarget} />
     </group>
