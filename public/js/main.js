@@ -75,6 +75,7 @@ google.useServer({
   go: (again) => location.assign(signInPage(view, again)),
 });
 const mine = createMine(refreshed, account);
+if (mode === 'mine') await store.open(); // the sample doesn't have to wait for it
 let source = mode === 'mine' ? mine.source() : sampleDay;
 let saved = store.load(mode, todayKey());
 let now = mode === 'mine' ? clockNow() : sample.opensAt;
@@ -142,12 +143,16 @@ const blind = () => (usesGoogle() && !mine.hasEvents ? {
 }[mine.status] : undefined);
 const light = (day) => source.days[day] ?? { sunrise: source.sunrise, sunset: source.sunset, rains: day === todayKey() ? source.rains : [] };
 
+let changes = 0; // how many so far, to tell whether something was changed since
+let safe = Promise.resolve(true); // whether the last change was really saved
 /** Keeps your day in this browser, and online if you're signed in. */
 function keep() {
-  store.save(mode, saved);
+  changes++;
+  safe = store.save(mode, saved);
   if (mode === 'mine') account.changed();
 }
 
+/** Resolves to whether it was saved. A browser that never saves anything is no reason to refuse a change. */
 function change(update) {
   hideToast(); // its Undo would also throw away this newer change
   update(saved);
@@ -155,7 +160,33 @@ function change(update) {
   stale();
   render();
   holdHeight();
+  return safe.then((ok) => ok || store.problem() === 'refused');
 }
+/** Says what was done, once it is saved. If it couldn't be, the notice at the bottom says so instead. */
+async function done(message, undo) {
+  const turn = changes;
+  if ((await safe || store.problem() === 'refused') && turn === changes) toast(message, undo);
+}
+
+/** Something isn't saved. This stays on screen until it is. */
+function drawUnsaved() {
+  const why = store.problem();
+  $('unsaved').hidden = !why;
+  $('unsaved').firstElementChild.textContent = {
+    full: "Your last change isn't saved. This browser has no room left for Araw. Make some room on this device, then try again.",
+    refused: "This browser doesn't let Araw save anything, so what you change lasts until you close this page.",
+    stuck: "Araw can't open what this browser saved. It is still there. Close your other Araw tabs, then reload this page.",
+  }[why] ?? '';
+  $('try-saving').textContent = { full: 'Try again', refused: 'OK', stuck: 'Reload' }[why] ?? '';
+  if (why) $('toast').style.setProperty('--unsaved', `${$('unsaved').offsetHeight}px`); // messages come above it
+}
+store.onProblem(drawUnsaved);
+$('try-saving').addEventListener('click', async () => {
+  const why = store.problem();
+  if (why === 'stuck') return location.reload();
+  if (why === 'refused') { $('unsaved').hidden = true; return; }
+  if (await store.retry(mode, saved)) toast('Everything is saved');
+});
 
 listen();
 /** Remembers the current state so a change can be undone. */
@@ -598,14 +629,20 @@ async function rename(task, title) {
   const event = today().tasks.find((t) => t.id === task.id)?.at;
   const undo = undoable();
   const say = (text) => change((s) => { s.tasks = s.tasks.map((t) => (t.id === task.id ? { ...t, title: text, phrase: undefined } : t)); });
-  say(title);
+  if (!await say(title)) { // back to the box, with the new words still in it
+    undo();
+    renaming = { id: task.id, text: title };
+    render();
+    $('rename')?.focus();
+    return toast(NO_ROOM);
+  }
   // Its place on the calendar carries the same name, unless you gave that one a name of its own.
   if (event?.google && !event.locked && event.title === task.title) {
     const { problem } = await saveEvent(event, { title });
     return toast(problem || `Changed to “${title}”`, () => { say(task.title); if (!problem) tell(mine.change({ ...event, title }, { title: task.title })); });
   }
   if (event && !event.google && event.title === task.title) await saveEvent(event, { title });
-  toast(`Changed to “${title}”`, undo);
+  done(`Changed to “${title}”`, undo);
 }
 
 function tick(task, isDone) {
@@ -633,11 +670,12 @@ const editor = createEditor({ save: async (event, fields) => {
   const undo = isNew ? null : await undoFor(event, fields);
   const { problem, event: made } = await saveEvent(event, fields);
   if (problem) return problem;
-  toast(isNew ? `Added “${fields.title}”` : `Saved “${fields.title ?? event.title}”`, undo ?? (() => remove(made, Boolean(fields.repeat), true)));
+  done(isNew ? `Added “${fields.title}”` : `Saved “${fields.title ?? event.title}”`, undo ?? (() => remove(made, Boolean(fields.repeat), true)));
   if (fields.date && !calendar.days.includes(fields.date)) calendar.go(fields.date);
   return '';
 } });
 
+const NO_ROOM = "This browser has no room left, so that isn't saved.";
 const usesGoogle = () => mode === 'mine' && mine.usesGoogle;
 /** Saves an event where it belongs: in Google Calendar, or in this browser. */
 async function saveEvent(event, fields) {
@@ -655,12 +693,14 @@ async function saveEvent(event, fields) {
     try { return { event: await mine.add(fields, googleId(id)) }; } catch (error) { sendProblem = error.message; }
   }
   const made = event ?? { id: `own-${id}`, own: true, kind: 'personal', ...(pending && { pending }) };
-  change((s) => {
+  const undo = undoable();
+  const ok = await change((s) => {
     if (!event) s.events.push({ ...made, ...fields });
     else if (event.own) s.events = s.events.map((e) => (e.id === event.id ? { ...e, ...fields, ...(fields.allDay === false && { last: undefined }) } : e));
     // A new name also replaces how the briefing talks about it.
     else s.changed[event.id] = { ...s.changed[event.id], ...fields, ...(fields.title && { noun: null, during: null }) };
   });
+  if (!ok) { undo(); return { problem: NO_ROOM }; }
   return { event: { ...made, ...fields } };
 }
 
@@ -723,7 +763,7 @@ async function move(event, to) {
   const undo = undoFor(event, to);
   const { problem } = await saveEvent(event, to);
   if (problem) return toast(problem);
-  toast(`Moved to ${nearName(to.date, todayKey())}${to.start == null ? '' : `, ${clock(to.start)}`}`, undo);
+  done(`Moved to ${nearName(to.date, todayKey())}${to.start == null ? '' : `, ${clock(to.start)}`}`, undo);
 }
 
 async function remove(event, whole = false, quiet = false) {
@@ -736,7 +776,7 @@ async function remove(event, whole = false, quiet = false) {
     if (event.own) s.events = s.events.filter((e) => e.id !== event.id);
     else s.changed[event.id] = null;
   });
-  if (!quiet) toast(`Deleted “${event.title}”`, undo);
+  if (!quiet) done(`Deleted “${event.title}”`, undo);
 }
 
 function edit(event, isNew = false) {
@@ -775,13 +815,14 @@ async function schedule(item, to) {
   const { at, missed } = today().tasks.find((t) => t.id === task) ?? {};
   const has = at ?? missed;
   if (has && !has.locked) return move(has, { allDay: false, ...to });
-  const { event } = await saveEvent(null, { title, kind: 'focus', task, date: to.date, start: to.start, end: to.end });
+  const { event, problem } = await saveEvent(null, { title, kind: 'focus', task, date: to.date, start: to.start, end: to.end });
+  if (problem) return toast(problem);
   const before = structuredClone(saved);
   change((s) => {
     delete s.plan[task];
     if (item.email && !s.tasks.some((t) => t.id === task)) s.tasks.push(taskFrom(item.email));
   });
-  toast(`On your calendar ${nearName(to.date, todayKey())}, ${clock(to.start)}`, async () => {
+  done(`On your calendar ${nearName(to.date, todayKey())}, ${clock(to.start)}`, async () => {
     await remove(event, false, true);
     change((s) => { s.plan = before.plan; s.tasks = before.tasks; });
   });
@@ -796,11 +837,11 @@ async function savePlan() {
   $('save-plan').disabled = true;
   for (const s of slots) {
     const { event } = await saveEvent(null, { title: s.title, kind: 'focus', task: s.id, date: todayKey(), start: s.start, end: s.end });
-    made.push(event);
+    if (event) made.push(event);
   }
   $('save-plan').disabled = false;
   change((s) => { for (const e of made) delete s.plan[e.task]; });
-  toast(`Put ${made.length} ${made.length === 1 ? 'task' : 'tasks'} on your calendar`, async () => {
+  done(`Put ${made.length} ${made.length === 1 ? 'task' : 'tasks'} on your calendar`, async () => {
     for (const e of made) await remove(e, false, true);
     change((s) => { s.plan = plan; });
   });
@@ -819,14 +860,14 @@ async function removeTask(task) {
     delete s.plan[task.id];
     delete s.done[task.id];
   });
-  toast(`Deleted “${task.title}”`, () => { undo(); if (event?.google && !event.locked) tell(mine.restore(event)); });
+  done(`Deleted “${task.title}”`, () => { undo(); if (event?.google && !event.locked) tell(mine.restore(event)); });
 }
 
 function planOrClear() {
   const undo = undoable();
   if ($('plan-day').dataset.mode === 'clear') {
     change((s) => { s.plan = {}; });
-    return toast('Cleared the plan', undo);
+    return done('Cleared the plan', undo);
   }
   const before = saved.plan;
   const day = today();
@@ -835,7 +876,7 @@ function planOrClear() {
   const left = result.noRoom.length;
   if (!added) return toast(left ? "The tasks that are left don't fit in today's free time." : 'Nothing left to plan.');
   change((s) => { s.plan = result.plan; });
-  toast(`Planned ${added} ${added === 1 ? 'task' : 'tasks'}${left ? `. No room today for ${left === 1 ? result.noRoom[0].title : `${left} more`}` : ''}`, undo);
+  done(`Planned ${added} ${added === 1 ? 'task' : 'tasks'}${left ? `. No room today for ${left === 1 ? result.noRoom[0].title : `${left} more`}` : ''}`, undo);
 }
 
 const TABS = { answer: 'To answer', primary: 'Primary', updates: 'Updates', promotions: 'Promos', social: 'Social' };
@@ -967,7 +1008,7 @@ function answer(email) {
     const task = s.tasks.find((t) => t.email === email.id);
     if (task) s.done[task.id] = true;
   });
-  toast('Marked as answered', undo);
+  done('Marked as answered', undo);
   $('inbox-title').scrollIntoView({ block: 'nearest' });
 }
 
@@ -977,7 +1018,7 @@ const taskFrom = ({ id, task: subject, minutes, due, dueDay }, task = short(subj
 function makeTask(email) {
   const undo = undoable();
   change((s) => { s.tasks.push(taskFrom(email)); });
-  toast(`Added “${email.task}” to your list`, undo);
+  done(`Added “${email.task}” to your list`, undo);
 }
 
 function drawHours() {
@@ -1033,16 +1074,27 @@ async function add(e) {
   const id = `own-${crypto.randomUUID()}`; // two devices can add something at the same moment
   const undo = undoable();
   const clash = type === 'event' && !fields.allDay && overlapping(fields, onDay(all(), fields.date));
-  change((s) => { s.tasks.push({ id, made: Date.now(), custom: true, ...asTask(found) }); });
+  const typed = input.value;
+  const saving = change((s) => { s.tasks.push({ id, made: Date.now(), custom: true, ...asTask(found) }); });
   input.value = '';
   drawReading();
   point(id);
-  if (type === 'task') return toast(`Added “${fields.title}”, ${fields.dueDate ? `due ${nearName(fields.dueDate, todayKey())}${byWhen(fields)}` : shortDuration(fields.minutes)}`, undo);
+  /** It couldn't be saved. The words go back in the box, unless you're typing something else already. */
+  const giveBack = () => {
+    if (input.value) return;
+    change((s) => { s.tasks = s.tasks.filter((t) => t.id !== id); });
+    input.value = typed;
+    say(`${NO_ROOM} Your words are still here.`);
+    drawReading();
+  };
+  if (!await saving) return giveBack();
+  if (type === 'task') return done(`Added “${fields.title}”, ${fields.dueDate ? `due ${nearName(fields.dueDate, todayKey())}${byWhen(fields)}` : shortDuration(fields.minutes)}`, undo);
 
-  const { event } = await saveEvent(null, { ...fields, kind: 'focus', task: id });
+  const { event, problem } = await saveEvent(null, { ...fields, kind: 'focus', task: id });
+  if (problem) return giveBack();
   if (!calendar.days.includes(fields.date)) calendar.go(fields.date);
   point(id);
-  toast(`Added “${fields.title}”. It's on your calendar ${nearName(fields.date, todayKey())}${fields.allDay ? '' : `, ${clock(fields.start)}`}${clash ? `, and overlaps ${clash.noun ?? clash.title}` : ''}`, async () => {
+  done(`Added “${fields.title}”. It's on your calendar ${nearName(fields.date, todayKey())}${fields.allDay ? '' : `, ${clock(fields.start)}`}${clash ? `, and overlaps ${clash.noun ?? clash.title}` : ''}`, async () => {
     if (event.google) await remove(event, false, true);
     change((s) => { s.tasks = s.tasks.filter((t) => t.id !== id); s.events = s.events.filter((x) => x.id !== event.id); });
   });
@@ -1132,10 +1184,10 @@ const evening = createEvening({
     const made = [];
     for (const { task, ...slot } of slots) {
       const { event } = await saveEvent(null, { title: task.title, kind: 'focus', task: task.id, ...slot });
-      made.push(event);
+      if (event) made.push(event);
     }
     change((s) => { for (const e of made) delete s.plan[e.task]; });
-    toast(`Put ${made.length} ${made.length === 1 ? 'to-do' : 'to-dos'} on tomorrow's calendar`, async () => {
+    done(`Put ${made.length} ${made.length === 1 ? 'to-do' : 'to-dos'} on tomorrow's calendar`, async () => {
       for (const e of made) await remove(e, false, true);
       change((s) => { s.plan = plan; });
     });
@@ -1179,7 +1231,7 @@ focus = createFocus({
     if (!task) return;
     const undo = undoable();
     tick(task, true);
-    toast(`Ticked off “${task.title}”`, undo);
+    done(`Ticked off “${task.title}”`, undo);
   },
 });
 $('open-focus').addEventListener('click', () => focus.open());
@@ -1266,7 +1318,7 @@ const projects = createProjects({
   async where() { await account.check(); return { none: 'here', in: 'in', out: 'out' }[account.state] ?? 'unknown'; },
   signIn: () => $('google-button').click(),
   notes: () => saved.projects,
-  note(id, fields) { change((s) => { s.projects[id] = { ...s.projects[id], ...fields }; }); paintSky(now); },
+  note(id, fields) { const saving = change((s) => { s.projects[id] = { ...s.projects[id], ...fields }; }); paintSky(now); return saving; },
   forget(id) { change((s) => { delete s.projects[id]; }); paintSky(now); },
   replace(changes) { change((s) => { for (const [id, value] of Object.entries(changes)) { if (value) s.projects[id] = value; else delete s.projects[id]; } }); },
   booked: bookedSteps,
@@ -1353,7 +1405,9 @@ function drawSettings() {
   button.textContent = { on: mine.served ? (mine.canWrite ? 'Allow Gmail' : 'Allow changes') : 'Disconnect Google', off: 'Connect Google', expired: 'Sign in again', asking: 'Open it again' }[mine.status] ?? 'Try again';
 }
 
-function show(next) {
+async function show(next) {
+  if (next === 'mine') await store.open();
+  changes++;
   stopPlaying();
   hideToast();
   renaming = null;
@@ -1430,14 +1484,16 @@ $('add').addEventListener('submit', add);
 $('add-text').addEventListener('input', () => { $('add-error').textContent = ''; $('add-text').removeAttribute('aria-invalid'); drawReading(); });
 $('calendar-notice').lastChild.addEventListener('click', () => (mine.status === 'on' && mine.canWrite ? sendWaiting() : mine.connect()));
 // Araw can be open in two tabs. Each takes in what the other saves, so neither undoes it.
-addEventListener('storage', (e) => {
-  if (e.key !== store.keyFor(mode)) return;
+function takeIn() {
   hideToast(); // its Undo would take away what the other tab did
   saved = store.load(mode, todayKey());
   stale();
   render();
   holdHeight();
-});
+}
+addEventListener('storage', (e) => { if (e.key === store.keyFor(mode)) takeIn(); });
+store.onNews(() => { if (mode === 'mine') takeIn(); });
+drawUnsaved(); // your day may have been out of reach from the start
 $('open-about').addEventListener('click', () => { stopPlaying(); $('about').showModal(); });
 $('close-about').addEventListener('click', () => $('about').close());
 closeBeside($('about'));

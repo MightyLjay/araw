@@ -491,6 +491,9 @@ a.text { display: inline-flex; align-items: center; }
 .toast.show { translate: -50% 0; opacity: 1; visibility: visible; }
 .toast button { min-height: 40px; padding: 4px 8px; color: var(--sun); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .toast :focus-visible { outline-color: var(--sun); }
+.unsaved { position: fixed; z-index: 4; left: 50%; bottom: 20px; translate: -50% 0; display: flex; align-items: center; gap: 8px 18px; width: max-content; max-width: min(620px, calc(100vw - 32px)); padding: 12px 12px 12px 18px; border-radius: 12px; background: #7d1a22; color: #fff; line-height: 1.35; box-shadow: 0 0 0 2px rgb(255 255 255 / .3), 0 10px 30px rgb(8 14 44 / .35); }
+.unsaved button { flex: none; min-height: 44px; padding: 6px 16px; border-radius: 10px; background: #fff; color: #7d1a22; font-weight: 700; } .unsaved :focus-visible { outline-color: #fff; }
+.unsaved:not([hidden]) + .toast { bottom: calc(40px + var(--unsaved, 72px)); }
 dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 28px; border: 0; border-radius: 16px; background: var(--ground); color: var(--ink); }
 dialog::backdrop { background: rgb(8 14 44 / .6); }
 /* One task at a time: only the sky is left, and the sun crosses all of it. */
@@ -592,7 +595,8 @@ dialog p { margin-top: 10px; } dialog h3 { margin-top: 20px; font: 600 1.25rem/1
   .sections [aria-current] { color: var(--action); }
   .sections :focus-visible { outline-color: var(--action); outline-offset: -3px; }
   .count { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 19px; padding: 0 5px; line-height: 19px; font-size: .7813rem; }
-  .toast { bottom: calc(82px + env(safe-area-inset-bottom)); }
+  .toast, .unsaved { bottom: calc(82px + env(safe-area-inset-bottom)); }
+  .unsaved { width: calc(100vw - 24px); max-width: none; } .unsaved:not([hidden]) + .toast { bottom: calc(100px + var(--unsaved, 72px) + env(safe-area-inset-bottom)); }
   body:has(.field input:focus) .toast { inset-block: 12px auto; } /* the keys cover the bottom while you type */
   body[data-view='projects'] { --arc: 96px; --sea: clamp(250px, calc(100svh - 420px), 380px); }
   .boat-label { font-size: .8438rem; padding-inline: 8px; }

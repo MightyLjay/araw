@@ -9,7 +9,7 @@ Araw is becoming a journal too: it remembers every day, and any date opens as a 
 - [x] Make a GitHub key that can only read, and paste it in
 - [x] Put it live and check it there with the real projects
 - [x] Twelve rounds of improvements on the `improvements` branch: search, a tour, a focus timer, an evening look back and a new README. [ROADMAP.md](ROADMAP.md) has the scores
-- [ ] Safe saving: say so when a save fails and keep what was typed, and move to the browser's bigger storage with nothing lost
+- [x] Safe saving: say so when a save fails and keep what was typed, and move to the browser's bigger storage with nothing lost
 - [ ] Remember every day: one record per day of what was done, planned, on the calendar, and the weather
 - [ ] Encrypt the journal on the server before any of it is saved
 - [ ] Day pages: tap any date for its sky, its weather, what was done as stars, and a box to write in
@@ -43,6 +43,7 @@ Araw is becoming a journal too: it remembers every day, and any date opens as a 
 
 ## To improve
 
+- With two Araw tabs side by side, a change made in the same few milliseconds as the other tab's sync could be lost. It never happened in the tests.
 - The weather city is kept per device, not synced.
 - Reading Gmail's tabs takes one request per email. A page of 30 is fine, but it could be fewer.
 - Projects are read from GitHub every three minutes, so a push doesn't show at once. GitHub takes about 3 seconds to answer.

@@ -114,7 +114,8 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step. Onl
 | `public/js/scene.js` | The 3D scene: a WebGL2 shader, with no 3D library |
 | `public/js/main.js` | Draws the rest of the page and handles input |
 | `public/js/data.js` | The sample week |
-| `public/js/store.js` | Saves changes in the browser |
+| `public/js/store.js` | Saves changes in the browser, and says so when it can't |
+| `public/js/shelf.js` | The browser's bigger storage, where your own day is kept |
 | `public/js/toast.js` | The message at the bottom, with its Undo |
 | `public/js/sync.js` | Works out what changed here, and merges it with your other devices |
 | `public/js/account.js` | Talks to the server, when there is one |

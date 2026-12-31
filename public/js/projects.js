@@ -256,11 +256,16 @@ export function createProjects(act) {
     act.forget(key);
     act.toast(`Removed “${text}”`, () => act.note(key, { text, done, made }));
   }
-  function add(p, text) {
+  async function add(p, text) {
     typing = null;
     if (!text) return $('project-step').focus();
     $('project-step').value = '';
-    act.note(`${p.id}/${crypto.randomUUID()}`, { text, done: false, made: Date.now() });
+    const key = `${p.id}/${crypto.randomUUID()}`;
+    if (await act.note(key, { text, done: false, made: Date.now() }) || $('project-step')?.value) return;
+    act.forget(key); // it couldn't be saved, so the words go back in the box
+    typing = { id: p.id, text };
+    if ($('project-step')) $('project-step').value = text;
+    act.toast("This browser has no room left, so that isn't saved. Your words are still in the box.");
   }
 
   /** Shows the other steps, and the keyboard goes on at the first of them. */
