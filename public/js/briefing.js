@@ -117,11 +117,15 @@ function closingSentence({ now, events, tasks, done, tomorrow }) {
   return [finished && finished < tasks.length ? `You finished ${finished} of ${tasks.length} tasks. ${start}` : start];
 }
 
+/** Once the sun is down, there is a day to look back at. */
+export const isOver = ({ now, sunset }) => now >= sunset;
+const lookBackSentence = (state) => (isOver(state) ? [{ ref: 'evening', id: 'today', text: 'Look back at today' }, '.'] : null);
+
 export function briefing(state) {
   return {
     greeting: greeting(state.now),
     headline: headline(state),
-    sentences: [emailSentence(state), allDaySentence(state), taskSentence(state), rainSentence(state), closingSentence(state)].filter(Boolean),
+    sentences: [emailSentence(state), allDaySentence(state), taskSentence(state), rainSentence(state), closingSentence(state), lookBackSentence(state)].filter(Boolean),
   };
 }
 

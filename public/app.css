@@ -87,7 +87,7 @@ button { cursor: pointer; background: none; border: 0; user-select: none; -webki
 .sky {
   isolation: isolate;
   position: relative;
-  overflow: hidden;
+  overflow: hidden; overflow: clip; /* clip, so nothing can ever scroll the sky inside its own box */
   color: #fff;
   background: linear-gradient(180deg, var(--sky-top), var(--sky-middle) calc(100% - var(--band)), var(--sky-haze) calc(100% - var(--sea) - var(--arc) * .42), var(--sky-horizon) calc(100% - var(--sea)), var(--sky-haze) calc(100% - var(--sea)), var(--water) calc(100% - var(--sea) * .55));
 }
@@ -153,7 +153,6 @@ body:not([data-view='today']) .intro { display: none; }
   body[data-view='today'] .sky:has(.intro:not([hidden])) .briefing { max-width: min(860px + 2 * var(--pad), 100% - 290px - 40px); } /* a long headline stops before the note */
 }
 
-.look-back { height: 60px; padding-top: 16px; } .look-back[hidden] { display: none; }
 .briefing { position: relative; padding: clamp(20px, 3.4vh, 40px) var(--pad) 12px; max-width: calc(860px + 2 * var(--pad)); }
 .probes { position: absolute; inset: 0 0 auto; height: 0; overflow: hidden; visibility: hidden; }
 .greeting { font-size: 1.1875rem; }
@@ -161,6 +160,7 @@ body:not([data-view='today']) .intro { display: none; }
 .summary { font-size: clamp(1.125rem, 1.5vw, 1.3125rem); line-height: 1.5; max-width: 62ch; text-wrap: pretty; }
 .ref { color: inherit; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .5); text-decoration-thickness: 2px; text-underline-offset: .16em; }
 .ref:hover { text-decoration-color: var(--sun); }
+.ref[href='#evening-today'] { font-weight: 600; text-decoration-color: var(--sun); }
 
 /* ---------- your projects, out at sea ---------- */
 body[data-view='projects'] { --arc: 128px; --sea: clamp(270px, calc(100svh - 395px), 480px); }
@@ -557,7 +557,7 @@ dialog p { margin-top: 10px; } dialog h3 { margin-top: 20px; font: 600 1.25rem/1
   body:has(.field input:focus) .toast { inset-block: 12px auto; } /* the keys cover the bottom while you type */
   body[data-view='projects'] { --arc: 96px; --sea: clamp(250px, calc(100svh - 420px), 380px); }
   .boat-label { font-size: .8438rem; padding-inline: 8px; }
-  :root { --arc: 124px; --sea: 88px; --block: 36px; --size: 44px; }
+  :root { --arc: clamp(88px, calc(100svh - 540px), 124px); --sea: clamp(72px, calc(100svh - 500px), 88px); --block: 36px; --size: 44px; }
   .desk { padding-top: 20px; gap: 40px; }
   .calendar-bar h2 { flex: 1; } .calendar-bar .solid { margin-left: auto; }
   .calendar-bar .turn { flex: 1 0 auto; }
@@ -573,6 +573,8 @@ dialog p { margin-top: 10px; } dialog h3 { margin-top: 20px; font: 600 1.25rem/1
   .slot { padding: 0; height: 30px; }
   .hours span:not(.major) { display: none; }
   .under-horizon .track:has(.slot) { height: 78px; }
+  .under-horizon .ref { text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+  #summary { padding-top: 4px; }
   .briefing { padding-top: 24px; }
   .ghost { padding-inline: 13px; }
   .rain { height: 60px; }
@@ -581,6 +583,7 @@ dialog p { margin-top: 10px; } dialog h3 { margin-top: 20px; font: 600 1.25rem/1
   .bar { gap: 8px; }
   .bar-actions { gap: 7px; }
   .bar .ghost { padding-inline: 9px; font-size: .9375rem; }
+  #headline { font-size: 2.0625rem; }
 }
 @media (max-width: 359px) {
   .wordmark { font-size: 1.5rem; }

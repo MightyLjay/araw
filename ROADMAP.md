@@ -21,6 +21,7 @@ Out of 10, given as strictly as a stranger would. A 9 means I would show it to a
 | 5 | 8 | 8.5 | 8 | 8 | 8.5 | 8 |
 | 6 | 8 | 8.5 | 8 | 8 | 8.5 | 9 |
 | 7 | 8.5 | 8.5 | 8 | 8 | 8.5 | 9 |
+| 8 | 8.5 | 8.5 | 8.5 | 8 | 9 | 9 |
 
 Why, in round 1:
 
@@ -71,3 +72,4 @@ Rounds 4, 8 and 12 add nothing new. They fix, tidy and polish.
 5. **Search, with Ctrl+K.** Finds any event, email, to-do, project or button, adds what you type, and "6pm" shows what your day looks like then. The top bar fits every width from 320 pixels up.
 6. **A short tour.** Five stops where the page shows itself: the sun moves, the briefing changes, the to-dos get planned, the box types by itself and the boats sail in. It leaves everything as it was. First impression goes to 9: a stranger now learns what this is without reading a word of the README.
 7. **An ending for the day.** After sunset, everything done becomes a star in one constellation. Each to-do that is left gets a time tomorrow, around what is already on the calendar. "Play the day" now ends there too.
+8. **Polish only.** On phones the details moved under the timeline, so the headline, the sun and the day's events fit on the first screen, even in Safari on the smallest iPhone. Earlier rounds measured the whole phone and forgot the browser's own bars. Fixed: the look back button pushed the timeline down all day (it is now the last sentence of the evening briefing), and the tour could leave the sky scrolled inside its own box.

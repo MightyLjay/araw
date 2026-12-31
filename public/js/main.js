@@ -1,5 +1,5 @@
 import * as sample from './data.js';
-import { briefing, inboxBriefing, plain, waiting } from './briefing.js';
+import { briefing, inboxBriefing, isOver, plain, waiting } from './briefing.js';
 import { createCalendar } from './calendar.js';
 import { daysBetween, keyOf, nearName, say, shift, weekStart } from './dates.js';
 import { $, closeBeside, fill, h, plainNote } from './dom.js';
@@ -130,6 +130,7 @@ function today() {
     dry: source.dry,
     blind: blind(),
     tomorrow: next && { time: next.start, text: next.title },
+    sunset: light(day).sunset ?? 18 * 60,
   };
 }
 const SIGN_IN = [{ ref: 'google', id: 'sign-in', text: 'Sign in to Google' }, ' to see today.'];
@@ -400,6 +401,7 @@ function openPop(anchor, title, when, lines, actions = []) {
 
 function goTo(ref, id, from, tab = 'answer') {
   if (ref === 'google') return mine.connect();
+  if (ref === 'evening') return evening.open();
   if (ref === 'event') return showEvent(id, from);
   if (ref === 'email') { inboxTab = tab; openEmails.add(id); open('inbox'); }
   const row = document.querySelector(`[data-row="${ref}-${CSS.escape(id)}"]`);
@@ -448,17 +450,13 @@ function drawBriefing(day) {
   $('greeting').textContent = hello(b);
   fill($('headline'), b.headline, () => words(b.headline, 'headline'));
   fill($('summary'), b.sentences, () => b.sentences.flatMap((s, i) => [...words(s, `s${i}`), ' ']));
-  $('look-back').hidden = !isOver(now);
   const sun = $('sun');
   sun.setAttribute('aria-valuenow', clamp(now, DAY_START, DAY_END));
   sun.setAttribute('aria-valuetext', `${clock(now)}. ${plain(b.headline)}`);
 }
 
-/** Once the sun is down, there is a day to look back at. */
-const isOver = (t) => t >= (light(todayKey()).sunset ?? 18 * 60);
-
 const LINES = ['greeting', 'headline', 'summary'];
-const ruler = createRuler((pieces) => {
+const inPlace = (pieces) => {
   const probes = pieces.map(([kind, text]) => h('div', { class: 'briefing probe' }, (kind === 'rest' ? LINES : [kind]).map((line) => h('p', { class: line }, text || 'x'))));
   const holder = h('div', { class: 'probes', 'aria-hidden': 'true' }, probes);
   $('sky').append(holder);
@@ -467,10 +465,18 @@ const ruler = createRuler((pieces) => {
   const heights = pieces.map(([kind], i) => (kind === 'rest' ? tall(probes[i]) - lines[i] : lines[i])); // the rest is the space around the lines
   holder.remove();
   return heights;
-});
+};
+const [ruler, underRuler] = [createRuler(inPlace), createRuler(inPlace)];
+const forgetHeights = () => { ruler.forget(); underRuler.forget(); };
+
+/** On a phone the details go under the timeline, so the sun is on the first screen. */
+const narrow = matchMedia('(max-width: 760px)');
+const placeSummary = () => (narrow.matches ? document.querySelector('.under-horizon') : $('briefing')).append($('summary'));
+narrow.addEventListener('change', () => { placeSummary(); holdHeight(); });
+placeSummary();
 
 /**
- * Makes the briefing as tall as its longest version of the day, so the timeline
+ * Makes the briefing as tall as its longest version of the day, so what is
  * underneath stays still while the sun is being dragged.
  */
 function holdHeight() {
@@ -480,9 +486,11 @@ function holdHeight() {
   for (let t = DAY_START; t <= DAY_END; t += 5) times.push(t);
   const versions = times.map((t) => {
     const b = briefing({ ...day, now: t });
-    return [['rest', ''], ['greeting', hello(b)], ['headline', plain(b.headline)], ['summary', b.sentences.map(plain).join(' ')], ...(isOver(t) ? [['look-back', '']] : [])];
+    return [['rest', ''], ['greeting', hello(b)], ['headline', plain(b.headline)], ['summary', b.sentences.map(plain).join(' ')]];
   });
-  $('briefing').style.minHeight = `${ruler.tallest(versions, size?.width)}px`;
+  const above = narrow.matches ? versions.map((v) => v.slice(0, -1)) : versions;
+  $('briefing').style.minHeight = `${ruler.tallest(above, size?.width)}px`;
+  $('summary').style.minHeight = narrow.matches ? `${underRuler.tallest(versions.map((v) => v.slice(-1)), size?.width)}px` : '';
 }
 
 const place = (item) => `left:${percent(item.start)}%;width:${percent(item.end) - percent(item.start)}%`;
@@ -1033,7 +1041,7 @@ function deeds() {
     !own && { title: 'Show me around', detail: 'A short tour. The page shows itself', icon: 'today', words: 'tour help start guide', run: () => tour.start() },
     { title: 'New event', icon: 'calendar', words: 'add create calendar', run: () => $('new-event').click() },
     ...Object.keys(VIEWS).filter((name) => name !== view).map((name) => ({ title: VIEWS[name], detail: 'Go to this section', icon: SECTION_ICONS[name], words: 'go open section', run: () => open(name) })),
-    { title: isOver(now) ? 'Look back at today' : 'Today so far', detail: 'What you did, and what is left over', icon: 'today', words: 'evening review done end day stars', run: () => evening.open() },
+    { title: isOver(today()) ? 'Look back at today' : 'Today so far', detail: 'What you did, and what is left over', icon: 'today', words: 'evening review done end day stars', run: () => evening.open() },
     sunset && { title: 'Sunset', detail: `Move the sun to ${clock(sunset)}`, icon: 'today', words: 'evening time', run: () => travel(sunset) },
     sunrise && { title: 'Sunrise', detail: `Move the sun to ${clock(sunrise)}`, icon: 'today', words: 'morning time', run: () => travel(sunrise) },
     { title: own ? 'Back to the sample' : 'Open my day', detail: own ? undefined : "Today's date, live weather and your own tasks", icon: 'today', words: 'own mine switch', run: () => $('switch').click() },
@@ -1074,7 +1082,7 @@ createFinder({
 const evening = createEvening({
   day() {
     const day = today();
-    return { ...day, today: todayKey(), over: isOver(now), next: day.tomorrow };
+    return { ...day, today: todayKey(), over: isOver(day), next: day.tomorrow };
   },
   tomorrow: () => onDay(all(), shift(todayKey(), 1)),
   async book(slots) {
@@ -1091,7 +1099,6 @@ const evening = createEvening({
     });
   },
 });
-$('open-evening').addEventListener('click', () => evening.open());
 
 /* ---------- the tour ---------- */
 
@@ -1404,10 +1411,10 @@ $('reset').addEventListener('click', () => {
   toast('Started the sample over');
 });
 const fit = () => { measure(); if (view === 'projects') render(); paintSky(now); holdHeight(); };
-addEventListener('resize', () => { ruler.forget(); fit(); });
+addEventListener('resize', () => { forgetHeights(); fit(); });
 // The width can also change without the window changing, when a scrollbar appears.
 new ResizeObserver(() => { if ($('band').clientWidth !== size?.width) fit(); }).observe($('band'));
 calm.addEventListener('change', () => paintSky(now));
-document.fonts.ready.then(() => { ruler.forget(); holdHeight(); });
+document.fonts.ready.then(() => { forgetHeights(); holdHeight(); });
 // A pop-up stays beside what it describes, so it closes once the page has moved from under it.
 addEventListener('scroll', () => { if (Math.abs(scrollY - popAt) > 8 && $('pop').matches(':popover-open')) $('pop').hidePopover(); }, { passive: true });

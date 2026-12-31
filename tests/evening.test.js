@@ -1,6 +1,7 @@
 // Looking back at a day, and finding times tomorrow for what is left.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { briefing, plain } from '../public/js/briefing.js';
 import * as sample from '../public/js/data.js';
 import { fitTomorrow, lookBack } from '../public/js/evening.js';
 import { onDay } from '../public/js/events.js';
@@ -60,4 +61,11 @@ test('times tomorrow start at eight, never overlap, and leave out what has no ro
   assert.ok([...times.values()].every((t) => t >= at(8)));
   assert.equal(fitTomorrow(sample.tasks, [{ id: 'x', start: 0, end: 1440 }]).size, 0);
   assert.equal(fitTomorrow([], tomorrow).size, 0);
+});
+
+test('the briefing offers the look back from sunset on, and not before', () => {
+  const said = (now) => briefing({ ...day, plan: {}, rains: [], now, sunset: sample.sunset }).sentences.map(plain).includes('Look back at today.');
+  assert.equal(said(sample.sunset - 5), false);
+  assert.equal(said(sample.sunset), true);
+  assert.equal(said(at(23)), true);
 });
