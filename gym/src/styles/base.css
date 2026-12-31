@@ -172,6 +172,15 @@ html:has(body.gym) {
   background: linear-gradient(var(--sky-top), var(--sky-middle) 45%, var(--sky-haze) 70%, var(--sky-horizon) 80%, var(--water));
   color: #fff;
 }
+.gym[data-tab='body'] .gym-wait > * {
+  max-width: 26rem;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: rgb(24 42 96 / 0.88);
+}
+.gym-wait .ghost {
+  margin-top: 12px;
+}
 .gym-where {
   max-width: 1160px;
   margin: 0 auto;

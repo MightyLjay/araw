@@ -2,7 +2,7 @@
 // hands the rest to the part that draws it: gym-app/, which is built from the gym/ folder.
 import { createAccount } from './account.js';
 import { keyOf, shift, weekStart } from './dates.js';
-import { $ } from './dom.js';
+import { $, h } from './dom.js';
 import { exampleGym, gymOf } from './gym.js';
 import { keepForLater } from './offline.js';
 import { sky } from './sky.js';
@@ -79,6 +79,7 @@ addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
 open().catch((error) => {
   console.error(error);
-  $('gym').textContent = "The gym couldn't open. Check your connection, then reload the page. What you logged is still here.";
+  $('gym').replaceChildren(h('div', { class: 'gym-wait' }, h('div', { role: 'alert' }, h('p', {}, "The gym couldn't open. Check your connection and try again. What you logged is still here."),
+    h('button', { type: 'button', class: 'ghost', onclick: () => location.reload() }, 'Try again'))));
 });
 keepForLater({ gym: true });

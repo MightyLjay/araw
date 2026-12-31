@@ -45,6 +45,14 @@ test('a device where the gym was opened keeps all of its page for when there is 
   for (const [, name] of read('public/js/gympage.js').matchAll(/from '\.\/([\w-]+\.js)'/g)) assert.ok([...first, ...LATER, ...GYM].includes(`js/${name}`), name);
 });
 
+test('when the gym can not open, the page says so in the place where it was loading, with a way to try again', () => {
+  const script = read('public/js/gympage.js');
+  assert.match(page, /<main id="gym"[^>]*><div class="gym-wait"><p>/);
+  assert.match(script, /replaceChildren\(h\('div', \{ class: 'gym-wait' \}/, 'the sky stays behind the menu');
+  assert.match(script, /location\.reload\(\) \}, 'Try again'/);
+  assert.doesNotMatch(script, /\$\('gym'\)\.textContent/);
+});
+
 test('the gym opens light, and the 3D body comes after it', () => {
   const size = (file) => gzipSync(readFileSync(at(`public/${file}`)), { level: 9 }).length;
   assert.ok(size('gym-app/gym.js') + size('gym-app/gym.css') < 95000);
