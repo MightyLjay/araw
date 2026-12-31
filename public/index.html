@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://www.googleapis.com https://gmail.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://www.googleapis.com https://gmail.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Araw: your whole day on one page</title>
   <meta name="description" content="A day dashboard. Calendar, emails and tasks on one page, with a briefing that changes with the time of day.">
   <meta name="theme-color" content="#1a4aa0">
@@ -342,7 +342,7 @@
       <h3>Google Calendar and Gmail <span class="tag">Preview</span></h3>
       <p>Araw shows your main calendar, and saves the events you add, move, edit or delete here. In Gmail it sees who wrote, when, and the subject. It can't open what an email says, send one or delete one.</p>
       <p data-served="false">Nothing passes through a server of ours. While this is a preview, only approved accounts can sign in.</p>
-      <p data-served="true" hidden>Sign in once, stay signed in, and see the same to-dos on every device. Araw's server keeps your to-dos, next steps and events waiting for Google. It also keeps your journal, with what was on the calendar each day, and a key to Google. Those two are encrypted. Mail and calendar come straight from Google. An email is only saved if you make it a to-do, and then just its sender or subject. For now, only Araw's owner can sign in.</p>
+      <p data-served="true" hidden>Sign in once, stay signed in, and see the same to-dos on every device. Araw's server keeps your to-dos, next steps and events waiting for Google. It also keeps your journal, with its photos and what was on the calendar each day, and a key to Google. Those two are encrypted. Mail and calendar come straight from Google. An email is only saved if you make it a to-do, and then just its sender or subject. For now, only Araw's owner can sign in.</p>
       <p id="google-status" class="status" role="status"></p>
       <button type="button" class="outline" id="google-button">Connect Google</button>
       <div id="online" hidden>

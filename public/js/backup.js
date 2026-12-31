@@ -18,26 +18,28 @@ h1{font-size:2.2rem;line-height:1.1;margin:0 0 8px}h2{margin:56px 0 0;font-size:
 article{margin-top:34px;break-inside:avoid-page}.sky{height:10px;border-radius:5px;margin:0 0 12px}.words{white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.1rem}ul{margin:10px 0 0;padding:0;list-style:none;color:#4a5878;font-size:.95rem}
 img{display:block;max-width:100%;max-height:560px;border-radius:10px;margin:12px 0}blockquote{margin:10px 0;padding-left:14px;border-left:3px solid #ffc93c;white-space:pre-wrap}`;
 
-function dayAsPage(date, { entry = {}, record = {}, photo, about }) {
+/** A day as parts of the page. The photos are parts of their own, as they are big. */
+function dayAsPage(date, { entry = {}, record = {}, photos, about }) {
   const { done = {}, events = [], weather } = record;
   const list = [
     ...events.map((e) => [e.allDay ? -1 : e.start, `${e.allDay ? 'All day' : `${clock(e.start)} to ${clock(e.end)}`}, ${e.title}${e.place ? `, ${e.place}` : ''}`]),
     ...Object.values(done).map((d) => [d.at ?? 1440, `${d.at == null ? 'Done' : `${clock(d.at)}, done`}: ${d.title}`]),
   ].sort((a, b) => a[0] - b[0]);
   const sky = weather && [`High of ${weather.high}°`, ...(weather.rains ?? []).map((r) => `rain from ${clock(r.start)} to ${clock(r.end)}`)].join(', ');
-  return `<article id="day-${date}"><div class="sky" style="background:${wholeSky({ sunrise: 360, sunset: 1080, rains: [], ...weather }, DAY_START, '90deg')}"></div><h3>${say(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</h3>
-${[sky, ...about].filter(Boolean).map((line) => `<p class="note">${safe(line)}</p>`).join('')}${photo ? `<img data-photo="${date}" alt="Your photo of this day" src="${photo}">` : ''}${entry.locked ? '<p class="note">This page is locked. Araw can open it with your passphrase.</p>' : ''}
-${entry.text ? `<p class="words">${safe(entry.text)}</p>` : ''}${(entry.also ?? []).map((x) => `<p class="note">Another version:</p><blockquote>${safe(x.text)}</blockquote>`).join('')}${list.length ? `<ul>${list.map(([, text]) => `<li>${safe(text)}</li>`).join('')}</ul>` : ''}</article>\n`;
+  const image = (photo) => (photos.has(photo?.id) ? [`<img data-photo="${photo.id}" alt="Your photo of this day" src="`, photos.get(photo.id), '">'] : []);
+  return [`<article id="day-${date}"><div class="sky" style="background:${wholeSky({ sunrise: 360, sunset: 1080, rains: [], ...weather }, DAY_START, '90deg')}"></div><h3>${say(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</h3>
+${[sky, ...about].filter(Boolean).map((line) => `<p class="note">${safe(line)}</p>`).join('')}`, ...image(entry.photo), `${entry.locked ? '<p class="note">This page is locked. Araw can open it with your passphrase.</p>' : ''}
+${entry.text ? `<p class="words">${safe(entry.text)}</p>` : ''}`, ...(entry.also ?? []).flatMap((x) => (x.photo ? image(x.photo) : [`<p class="note">Another version:</p><blockquote>${safe(x.text)}</blockquote>`])), `${list.length ? `<ul>${list.map(([, text]) => `<li>${safe(text)}</li>`).join('')}</ul>` : ''}</article>\n`];
 }
 
 /**
  * The file, in parts to put one after the other. `pages` are the journal's [key, value], `state` is your
- * to-dos and events as they are saved, `photos` is a Map of date to picture (as a data: address), and
+ * to-dos and events as they are saved, `photos` is a Map of a photo's id to the picture (as a data: address), and
  * about(entry) can say more about a page, such as its mood.
  */
 export function asFile({ pages, state, city, photos = new Map(), made = Date.now(), today, name = 'Your days', about = () => [] }) {
   const of = Object.fromEntries(pages);
-  const dates = [...new Set([...pages.filter(([key]) => /^(day|entry)\//.test(key)).map(([key]) => key.split('/')[1]), ...photos.keys()])].sort();
+  const dates = [...new Set(pages.filter(([key]) => /^(day|entry)\//.test(key)).map(([key]) => key.split('/')[1]))].sort();
   const data = JSON.stringify({ format: FORMAT, version: VERSION, made, today, city, state, pages }).replace(/</g, '\\u003c');
   const parts = [`<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${safe(name)}, from Araw</title><style>${STYLE}</style></head><body>
 <h1>${safe(name)}</h1><p>Everything Araw kept until ${say(today, { month: 'long', day: 'numeric', year: 'numeric' })}. ${dates.length} ${dates.length === 1 ? 'day' : 'days'}, oldest first.</p>
@@ -45,7 +47,7 @@ export function asFile({ pages, state, city, photos = new Map(), made = Date.now
   let month = '';
   for (const date of dates) {
     if (date.slice(0, 7) !== month) { month = date.slice(0, 7); parts.push(`<h2>${say(date, { month: 'long', year: 'numeric' })}</h2>\n`); }
-    parts.push(dayAsPage(date, { entry: of[`entry/${date}`], record: of[`day/${date}`], photo: photos.get(date), about: about(of[`entry/${date}`] ?? {}, date) }));
+    parts.push(...dayAsPage(date, { entry: of[`entry/${date}`], record: of[`day/${date}`], photos, about: about(of[`entry/${date}`] ?? {}, date) }));
   }
   const open = (state?.tasks ?? []).filter((t) => !state.done?.[t.id]);
   if (open.length) parts.push(`<h2>Still to do</h2>\n<ul>${open.map((t) => `<li>${safe(t.title)}</li>`).join('')}</ul>\n`);
@@ -57,16 +59,45 @@ export function asFile({ pages, state, city, photos = new Map(), made = Date.now
 
 export class Unreadable extends Error {}
 
-/** What a file holds: { made, today, city, state, pages, photos }. Throws Unreadable with words to show. */
-export function readFile(text) {
-  const [, found] = text.match(/<script type="application\/json" id="araw-data">([^]*?)<\/script>/) ?? [];
-  if (!found) throw new Unreadable(/araw/i.test(text.slice(0, 3000)) ? "That file isn't complete. Its end is missing." : "That isn't a file from Araw. It ends in .html and its name starts with “araw”.");
+const PHOTO = '<img data-photo="';
+const DATA = '<script type="application/json" id="araw-data">';
+function bytesFrom(base64) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(base64);
+  return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+}
+/** Takes a file apart: its data as text, and the photos. With years of photos a file is too big to be read in one go. */
+async function apart(chunks) {
+  const photos = new Map();
+  const data = [];
+  let [rest, start] = ['', ''];
+  for await (const chunk of chunks) {
+    if (start.length < 3000) start += chunk.slice(0, 3000);
+    if (data.length) { data.push(chunk); continue; }
+    rest += chunk;
+    for (;;) {
+      const [photo, script] = [rest.indexOf(PHOTO), rest.indexOf(DATA)];
+      if (script >= 0 && (photo < 0 || script < photo)) { data.push(rest.slice(script + DATA.length)); break; }
+      const end = photo < 0 ? -1 : rest.indexOf('>', photo);
+      if (end < 0) { rest = photo < 0 ? rest.slice(-DATA.length) : rest.slice(photo); break; }
+      const [, id, picture] = rest.slice(photo, end).match(/^<img data-photo="([a-z0-9]{12,40})" [^>]*?src="data:image\/(?:webp|jpeg|png);base64,([A-Za-z0-9+/=]+)"/) ?? [];
+      if (id) try { photos.set(id, new Blob([bytesFrom(picture)])); } catch { /* a damaged photo is left out */ }
+      rest = rest.slice(end);
+    }
+  }
+  const text = data.join('');
+  const end = text.indexOf('</script>');
+  return { start, photos, found: end < 0 ? null : text.slice(0, end) };
+}
+
+/** What a file holds: { made, today, city, state, pages, photos }. Takes its text in parts. Throws Unreadable with words to show. */
+export async function readFile(chunks) {
+  const { start, photos, found } = await apart(chunks);
+  if (!found) throw new Unreadable(/araw/i.test(start) ? "That file isn't complete. Its end is missing." : "That isn't a file from Araw. It ends in .html and its name starts with “araw”.");
   let data;
   try { data = JSON.parse(found); } catch { throw new Unreadable('That file is damaged, so nothing was changed.'); }
   if (data.format !== FORMAT || !Array.isArray(data.pages)) throw new Unreadable("That isn't a file from Araw.");
   if (data.version > VERSION) throw new Unreadable('That file was made by a newer Araw. Reload this page, then try again.');
   const pages = data.pages.filter((page) => Array.isArray(page) && KEY.test(page[0]) && isMap(page[1]));
-  const photos = new Map([...text.matchAll(/<img data-photo="(\d{4}-\d\d-\d\d)"[^>]*? src="(data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]+)"/g)].map(([, date, src]) => [date, src]));
   return { made: Number(data.made) || 0, today: data.today, city: isMap(data.city) ? data.city : undefined, state: isMap(data.state) ? data.state : null, pages, photos };
 }
 

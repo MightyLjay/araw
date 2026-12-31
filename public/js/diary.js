@@ -2,6 +2,7 @@
 import { daysBetween, shift } from './dates.js';
 import { h } from './dom.js';
 import { clean, merged, openJournal, same } from './journal.js';
+import { openPhotos } from './photos.js';
 import { daysIn, onThisDay, searchDays } from './recall.js';
 import { eventsOn, fillIn, recordOf, weatherOf } from './record.js';
 
@@ -31,14 +32,17 @@ async function moveSample(shelf, today) {
 /**
  * act: the mode this journal is `of` and the mode() that is open, today() for its date, shelf() for where things are kept,
  * day() for what recordOf() needs, past() for what fillIn() needs or null while that isn't known,
- * about(date) for { events, light } of any day as the calendar has it, changed(keys) and wrote() after a change.
+ * signedIn() for whether photos can go online, about(date) for { events, light } of any day as the calendar has it, changed(keys) and wrote() after a change.
  */
 export async function createDiary(act) {
   const own = act.of === 'mine';
   const shelf = await act.shelf();
   if (!own && shelf) await moveSample(shelf, act.today()).catch(() => {});
-  const given = own ? {} : (await import('./memories.js')).memories(act.today());
+  const sample = own ? null : await import('./memories.js');
+  const given = sample?.memories(act.today()) ?? {};
   const book = await openJournal({ shelf, given, ...(!own && { table: 'sample' }), hear: (keys) => act.changed(keys) });
+  const photos = await openPhotos({ shelf, book, ...(own ? { signedIn: act.signedIn } : { table: 'sample-photos', given: sample.pictures }) });
+  photos.tidy();
   let timer;
   let seen = ''; // the day as this browser last saw it
   let filled = '';
@@ -65,7 +69,7 @@ export async function createDiary(act) {
 
   const entry = (date) => book.get(`entry/${date}`);
   return {
-    book, writeDown, eventsOn, weatherOf, entry,
+    book, photos, writeDown, eventsOn, weatherOf, entry,
     /** Something in today changed. */
     remember() { clearTimeout(timer); timer = setTimeout(writeDown, SOON); },
     /** Everything known about a day: { done, plan, events, weather }, with `events` missing if nobody knows. */
@@ -98,7 +102,7 @@ export async function createDiary(act) {
       return save(`entry/${date}`, Object.keys(tidy).length ? tidy : undefined);
     },
     /** The sample starts over. */
-    async startOver() { await book.clear(); seen = ''; },
+    async startOver() { await book.clear(); await photos.clear(); seen = ''; },
     /** The page that shows one day. It is fetched the first time you open one. */
     page: () => (page ??= Promise.all([import('./daypage.js'), styles()]).then(([{ createDayPage }]) => createDayPage(act.forPage)).catch((error) => { page = null; throw error; })),
     /** The page that looks back at a week or a month. */

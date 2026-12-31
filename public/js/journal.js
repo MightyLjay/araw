@@ -50,7 +50,11 @@ function twoEntries(was, mine, theirs, newest) {
     if (!also.some((x) => x.text === b)) also.push({ id: `${newest.theirs.at}-${markOf(b)}`, text: b, at: newest.theirs.at });
     return a;
   });
-  return clean({ ...theirs, ...mine, text, also, mood: either(was.mood, mine.mood, theirs.mood, newest.pick), habits: eachOf(was.habits, mine.habits, theirs.habits, newest.pick) });
+  const photo = either(was.photo, mine.photo, theirs.photo, (a, b) => {
+    if (a && b && !also.some((x) => x.photo?.id === b.id)) also.push({ id: `photo-${b.id}`, photo: b, at: newest.theirs.at });
+    return a ?? b;
+  });
+  return clean({ ...theirs, ...mine, text, also, photo, mood: either(was.mood, mine.mood, theirs.mood, newest.pick), habits: eachOf(was.habits, mine.habits, theirs.habits, newest.pick) });
 }
 
 /** `mine` and `theirs` both started from `was`. Each is an item, or a deleted one. */

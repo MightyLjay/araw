@@ -2,11 +2,13 @@
 const text = new TextEncoder();
 function toBase64(buffer) {
   const bytes = new Uint8Array(buffer);
+  if (bytes.toBase64) return bytes.toBase64();
   let found = '';
   for (let i = 0; i < bytes.length; i += 0x8000) found += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); // a long page doesn't fit in one call
   return btoa(found);
 }
 function fromBase64(s) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); // much faster, where there is one
   const found = atob(s);
   const bytes = new Uint8Array(found.length);
   for (let i = 0; i < found.length; i++) bytes[i] = found.charCodeAt(i);
@@ -29,13 +31,16 @@ function lock(secret) {
 }
 
 /** Encrypts a value for one place, such as its owner. It can't be read with another secret, or moved to another place. */
-export async function seal(secret, place, value) {
+export async function sealBytes(secret, place, bytes) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: text.encode(place) }, await lock(secret), text.encode(value));
+  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: text.encode(place) }, await lock(secret), bytes);
   return `${toBase64(iv)}.${toBase64(sealed)}`;
 }
-
-export async function unseal(secret, place, sealed) {
+export async function unsealBytes(secret, place, sealed) {
   const [iv, data] = sealed.split('.').map(fromBase64);
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: text.encode(place) }, await lock(secret), data));
+  return crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: text.encode(place) }, await lock(secret), data);
 }
+
+/** The same for text. */
+export const seal = (secret, place, value) => sealBytes(secret, place, text.encode(value));
+export const unseal = async (secret, place, sealed) => new TextDecoder().decode(await unsealBytes(secret, place, sealed));

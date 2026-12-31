@@ -6,12 +6,18 @@ import { at } from './time.js';
 
 const RAIN = { morning: [{ start: at(6), end: at(8, 30) }], noon: [{ start: at(11, 30), end: at(13, 30) }], evening: [{ start: at(16), end: at(19) }], long: [{ start: at(13), end: at(21) }] };
 
+/** Mika's photos are pictures of Araw's own sea. */
+const PHOTOS = { shower: [480, 600], moon: [520, 390], noon: [760, 570], sails: [720, 540] };
+export const pictures = Object.fromEntries(Object.keys(PHOTOS).map((id) => [id, `photos/${id}.webp`]));
+const photoOf = (id) => ({ id, w: PHOTOS[id][0], h: PHOTOS[id][1] });
+const TAKEN = { '-2': 'shower', '-11': 'moon', '-18': 'noon' };
+
 // day, mood, habits, high, rain, what was ticked off as [title, minutes, time], and what Mika wrote.
 const days = [
   [-1, 4, 'rl', 32, null, [['Send Bea the outline', 15, at(11, 5)], ['Read chapter 6, trees', 60, at(15, 20)], ['Wash the uniform', 20, at(21, 10)]],
     'Study group ran long because nobody agreed on what a heap is. Jun drew one on the library window with a whiteboard marker and got told off.\n\nI think I finally get it, though.'],
   [-2, 4, 'rwl', 31, RAIN.evening, [["Fix Lola's radio", 15, at(14, 30)], ['Plan the week', 20, at(20, 15)]],
-    "Lunch at Lola's. She made sinigang and asked twice if I'm eating. Her radio only needed new batteries. Walked home instead of taking the jeep, and got caught in the rain."],
+    "Lunch at Lola's. She made sinigang and asked twice if I'm eating. Her radio only needed new batteries. Walked home along the bay instead of taking the jeep, and got caught in the rain."],
   [-3, 4, 'r', 33, null, [['Laundry', 40, at(11)], ['Balance the Block 3B budget', 45, at(16, 40)]],
     'Slept until ten. The budget was off by ₱40, and I found it: someone paid twice. Nobody will ever know how good that felt.'],
   [-4, 5, 'rwl', 32, null, [['Write 300 words of chapter one', 90, at(17, 45)], ['Buy load', 5, at(18, 20)]],
@@ -36,7 +42,7 @@ const days = [
   [-16, 4, 'rl', 28, RAIN.long, [["Scan Lola's photos", 60, at(15, 30)]],
     "It rained so hard we couldn't hear the TV, so Lola told me about the year the water reached the second step. I should write that down properly. It belongs in the thesis."],
   [-18, 5, 'wl', 33, null, [['Photos for the title page', 60, at(16, 20)], ['Answer the scholarship email', 15, at(19, 40)]],
-    "Walked along the river with Bea to take photos for the title page. None of them are good. One has a dog in it, and that's the one we're using."],
+    "Walked along the bay with Bea to take photos for the title page. None of them are good. One has a flag in the way, and that's the one we're using."],
   [-20, 2, 'r', 31, null, [['Clean the barangay boundaries', 180, at(17, 30)]],
     'Two barangays overlapped by one street. Fixed it, and then found the next one. My eyes hurt, but the file is clean.'],
   [-21, 3, 'rwl', 30, RAIN.evening, [['Submit Lab 3', 30, at(11, 50)]]],
@@ -60,9 +66,9 @@ export function memories(tuesday) {
       events: eventsOn(events, date), settled: true, weather: { high, sunrise, sunset, rains: rains ?? [], final: true },
       done: Object.fromEntries(done.map(([title, minutes, time], i) => [`m${away}-${i}`, { title, minutes, at: time }])),
     };
-    found[`entry/${date}`] = { ...(text && { text }), mood, habits: Object.fromEntries([...kept].map((letter) => [HABITS[letter][0], true])) };
+    found[`entry/${date}`] = { ...(text && { text }), ...(TAKEN[away] && { photo: photoOf(TAKEN[away]) }), mood, habits: Object.fromEntries([...kept].map((letter) => [HABITS[letter][0], true])) };
   }
-  found[`entry/${addMonths(tuesday, -12)}`] = { text: 'Last day in the old room. Carried eleven boxes down four floors, and found the library card I said I had lost.' };
+  found[`entry/${addMonths(tuesday, -12)}`] = { photo: photoOf('sails'), text: 'Last day in the old room. Carried eleven boxes down four floors, and watched the boats from the roof one last time.' };
   found[`entry/${addMonths(tuesday, -1)}`] = { text: 'Told Prof. Villanueva I want to map where the water goes. “Good,” she said. “Now make it smaller.” It is still too big, but it is mine.' };
   return found;
 }

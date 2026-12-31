@@ -6,6 +6,7 @@ import { GOOGLE_CLIENT_ID } from '../public/js/config.js';
 import { readRepos } from './github.js';
 import * as google from './google.js';
 import * as pages from './pages.js';
+import * as photos from './photos.js';
 import { fingerprint, random, seal, unseal } from './vault.js';
 
 const DAY = 864e5;
@@ -132,7 +133,7 @@ async function erase(c) {
   const { owner, google: key } = await mustBeIn(c);
   // Google answers 400 when the key is no good any more, and then there is nothing left to give back.
   const back = !key || await open(c.env, owner, key).then((k) => google.revoke(c.env, c.url, k)).then((r) => r.ok || r.status === 400, () => false);
-  await c.env.DB.batch(['DELETE FROM items WHERE owner = ?', 'DELETE FROM pages WHERE owner = ?', 'DELETE FROM sessions WHERE owner = ?', 'DELETE FROM owners WHERE id = ?'].map((sql) => c.env.DB.prepare(sql).bind(owner)));
+  await c.env.DB.batch(['DELETE FROM items WHERE owner = ?', 'DELETE FROM pages WHERE owner = ?', 'DELETE FROM photos WHERE owner = ?', 'DELETE FROM sessions WHERE owner = ?', 'DELETE FROM owners WHERE id = ?'].map((sql) => c.env.DB.prepare(sql).bind(owner)));
   return reply({ ok: true, google: back }, 200, { 'set-cookie': cookie(SESSION, '', 0) });
 }
 
@@ -197,6 +198,25 @@ async function journal(c) {
   return reply(answer);
 }
 
+/** The photos of your journal: one route for each thing that can be done with them. */
+const withPhotos = (run) => async (c) => {
+  mustBeOurs(c.request, c.url);
+  const { owner } = await mustBeIn(c);
+  try {
+    return await run({ DB: c.env.DB, secret: c.env.VAULT_KEY, owner, now: c.now, url: c.url, request: c.request });
+  } catch (error) {
+    if (error instanceof photos.Refused) throw new Problem(error.status, error.message);
+    if (error.name !== 'OperationError') throw error;
+    console.error(`Photos: ${error.message}`);
+    throw new Problem(500, "That photo can't be opened on the server.");
+  }
+};
+async function sendPhoto(c) {
+  const bytes = await photos.get(c);
+  if (!bytes) throw new photos.Refused(404, "That photo isn't online.");
+  return new Response(bytes, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+}
+
 /* ---------- your projects ---------- */
 
 /** Your projects from GitHub, for you only. They pass through here and none of it is saved. */
@@ -216,7 +236,10 @@ async function projects(c) {
 
 const ROUTES = {
   'GET /api/me': me, 'GET /api/google/start': start, 'GET /api/google/callback': callback,
-  'GET /api/google/pass': pass, 'GET /api/projects': projects, 'POST /api/sync': sync, 'POST /api/journal': journal, 'POST /api/signout': signOut, 'POST /api/erase': erase,
+  'GET /api/google/pass': pass, 'GET /api/projects': projects, 'POST /api/sync': sync, 'POST /api/journal': journal,
+  'GET /api/photos': withPhotos(async (c) => reply(await photos.list(c))), 'GET /api/photo': withPhotos(sendPhoto), 'PUT /api/photo': withPhotos(async (c) => reply(await photos.put(c))),
+  'POST /api/photos/drop': withPhotos(async (c) => reply(await photos.drop(c, await sentBody(c.request, 30000)))),
+  'POST /api/signout': signOut, 'POST /api/erase': erase,
 };
 
 export default {

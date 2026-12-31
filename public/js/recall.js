@@ -101,12 +101,12 @@ export function searchDays(query, { entries, records, today, most = 30 }) {
   return { found: [...found, ...things], all: pages.length + once.size };
 }
 
-/** The same date in earlier years, and a month ago, if you wrote on it. entry(date) is a page, and `dates` are the days that have one. */
+/** The same date in earlier years, and a month ago, if you wrote on it or kept a photo. entry(date) is a page, and `dates` are the days that have one. */
 export function onThisDay(date, dates, entry) {
   const oldest = dates.toSorted()[0];
   if (!oldest) return [];
   const found = [];
-  const add = (day, when) => { const text = entry(day)?.text; if (text) found.push({ date: day, when, text }); };
+  const add = (day, when) => { const { text = '', photo } = entry(day) ?? {}; if (text || photo) found.push({ date: day, when, text, ...(photo && { photo }) }); };
   add(addMonths(date, -1), 'A month before');
   for (let years = 1; years <= 100 && addMonths(date, -12 * years) >= oldest; years++) add(addMonths(date, -12 * years), years === 1 ? 'A year before' : `${years} years before`);
   return found;

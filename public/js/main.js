@@ -64,7 +64,7 @@ const account = createAccount({
     drawNotice();
     dayPage?.told();
   },
-  journal: async () => (await openDiary('mine')).book,
+  journal: async () => (await openDiary('mine')).book, photos: async () => (await openDiary('mine')).photos,
 });
 google.useServer({
   on: () => account.state !== 'none',
@@ -237,7 +237,7 @@ const calendarHas = (day) => !usesGoogle() || (mine.hasEvents && mine.covers(day
 function openDiary(of = mode) {
   diaries[of] ??= import('./diary.js').then(({ createDiary }) => createDiary({
     of, mode: () => mode, today: () => (of === 'mine' ? date : tuesday), shelf: store.open,
-    day: dayToRemember, past: pastToFillIn,
+    day: dayToRemember, past: pastToFillIn, signedIn: () => account.state === 'in',
     about: (day) => ({ events: calendarHas(day) ? diary.eventsOn(all(), day) : undefined, light: source.days[day] }),
     changed(keys) { if (mode !== of) return; if (keys.some((key) => !key.startsWith('day/')) || !keys.length) version++; if (diary) render(); },
     wrote() { if (of === 'mine') account.wrote(); },
@@ -248,10 +248,10 @@ function openDiary(of = mode) {
       where: () => (mode !== 'mine' || account.state !== 'in' ? 'Saved in this browser.' : account.waiting ? 'Saved.' : 'Saved online.'),
       before: (day) => diary.before(day), open: (day) => openDay(day),
       habits: () => diary.habits(), putHabit: (id, habit) => diary.putHabit(id, habit), habitUsed: (id) => diary.habitUsed(id),
-      said: toast,
+      said: toast, photos: () => diary.photos,
     },
     forBack: {
-      today: todayKey, now: () => now, first: () => FIRST, record: (day) => diary.record(day), entry: (day) => diary.entry(day), habits: () => diary.habits(),
+      today: todayKey, now: () => now, first: () => FIRST, record: (day) => diary.record(day), entry: (day) => diary.entry(day), habits: () => diary.habits(), photos: () => diary.photos,
       open: (day) => openDay(day), go: (span, day) => openBack(span, day, true),
     },
   })).catch((error) => { delete diaries[of]; throw error; });
@@ -1650,7 +1650,7 @@ let copies = null;
 const withCopies = async (run) => {
   try {
     copies ??= (await import('./copies.js')).createCopies({
-      book: async () => (await openDiary('mine')).book, state: () => saved, adopted: (state) => store.adopted(state, date), today: () => date,
+      book: async () => (await openDiary('mine')).book, photos: async () => (await openDiary('mine')).photos, state: () => saved, adopted: (state) => store.adopted(state, date), today: () => date,
       city: () => store.setting('city'),
       latest: async () => { if (account.state !== 'in') return ''; await account.sync(); return account.trouble; },
       take(next, city) {

@@ -2,6 +2,7 @@
 import { addMonths, daysBetween, daysFrom, monthOf, say, shift, weekStart } from './dates.js';
 import { $, fill, h } from './dom.js';
 import { habitsOn, moodIcon, MOODS } from './habits.js';
+import { frame } from './photos.js';
 
 const KINDS = { class: 'Class', work: 'Work', personal: 'Personal', focus: 'Focus' };
 const MOST = 8; // finished to-dos to list before "more"
@@ -27,7 +28,7 @@ export function lookOver(dates, { record, entry, habits, today, now = 1440 }) {
     const page = entry(date) ?? {};
     const minutes = {};
     for (const e of events) if (!e.allDay && (date < today || e.end <= now)) minutes[e.kind in KINDS ? e.kind : 'personal'] = (minutes[e.kind in KINDS ? e.kind : 'personal'] ?? 0) + e.end - e.start;
-    return { date, mood: page.mood, text: page.text ?? '', habits: page.habits ?? {}, done: Object.values(done).sort((a, b) => (a.at ?? 1440) - (b.at ?? 1440)), minutes, rain: Boolean(weather?.rains?.length), known: Boolean(weather || events.length) };
+    return { date, mood: page.mood, photo: page.photo, text: page.text ?? '', habits: page.habits ?? {}, done: Object.values(done).sort((a, b) => (a.at ?? 1440) - (b.at ?? 1440)), minutes, rain: Boolean(weather?.rains?.length), known: Boolean(weather || events.length) };
   });
   const past = days.filter((d) => !d.ahead);
   const time = {};
@@ -85,7 +86,7 @@ export const SKIES = [
 const MIX = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
 
 /**
- * act: today(), now(), first() for the day weeks start on, record(date), entry(date), habits(), open(date), go(span, date),
+ * act: today(), now(), photos() for where the photos are, first() for the day weeks start on, record(date), entry(date), habits(), open(date), go(span, date),
  * and calendar() to go back to it.
  */
 export function createLookPage(act) {
@@ -103,13 +104,14 @@ export function createLookPage(act) {
   const scene = h('ol', { class: 'back-days' });
   const labels = h('div', { class: 'track' });
   const told = h('p', { class: 'back-told' });
+  const photos = h('div', { class: 'back-photos', role: 'group', 'aria-label': 'Photos' });
   const pages = h('section', { class: 'back-pages', 'aria-label': 'What you wrote' });
   const side = h('div', { class: 'back-side' });
   $('back').replaceChildren(
     h('header', { class: 'day-sky' }, canvas, scene,
       h('div', { class: 'day-head' }, h('div', {}, title, about), h('div', { class: 'back-turn' }, h('div', { class: 'views-ghost', role: 'group', 'aria-label': 'Look back at a week or a month' }, views), h('div', { class: 'turn' }, before, after)))),
     h('div', { class: 'day-hours back-labels', 'aria-hidden': 'true' }, labels),
-    h('div', { class: 'day-body' }, h('div', { class: 'back-main' }, told, pages), side),
+    h('div', { class: 'day-body' }, h('div', { class: 'back-main' }, told, photos, pages), side),
   );
 
   /** The days blend into each other, as weather does. */
@@ -172,6 +174,10 @@ export function createLookPage(act) {
     if (held) scene.querySelector(`[data-key="${held}"]`)?.focus({ preventScroll: true });
     const said = tell(found, span);
     told.textContent = said.length ? said.join(' ') : from > today ? 'These days are still ahead.' : `Nothing is kept from this ${span}. Araw remembers the days from when you began to use it, and you can still write about any of them.`;
+    const pictures = found.past.filter((d) => d.photo);
+    photos.hidden = !pictures.length;
+    fill(photos, [span, pictures.map((d) => [d.date, d.photo])], () => pictures.map((d) => h('button', { type: 'button', class: 'back-photo', 'data-key': `photo-${d.date}`, onclick: () => act.open(d.date) },
+      frame(act.photos(), d.photo), h('span', {}, h('span', { class: 'sr' }, 'Photo of '), say(d.date, span === 'week' ? { weekday: 'long' } : { month: 'short', day: 'numeric' })))));
     fill(pages, found.wrote, () => (found.wrote.length ? [h('h3', {}, 'What you wrote'), h('ul', {}, found.wrote.toReversed().map((d) => h('li', {}, h('button', { type: 'button', class: 'back-page', 'data-key': `page-${d.date}`, onclick: () => act.open(d.date) },
       d.mood ? moodIcon(d.mood) : h('span', { class: 'mood-icon' }), h('span', {}, h('strong', {}, say(d.date, { weekday: 'long', month: 'long', day: 'numeric' })), h('span', { class: 'memory-text' }, d.text))))))] : []));
     drawSide(found, days, today);

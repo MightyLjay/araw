@@ -2,11 +2,14 @@
 import { daysBetween, keyOf, say } from './dates.js';
 import { $, fill, h } from './dom.js';
 import { createHabits, createMoods } from './habits.js';
+import { frame, NotAPhoto, shrink } from './photos.js';
 import { colours, sky, wholeSky } from './sky.js';
 import { clamp, clock, DAY_END, DAY_START, percent, shortDuration, SPAN } from './time.js';
 
 const PAUSE = 500; // saves this long after the last letter
 const MOST = 60000; // characters on a page
+const NO_PHOTO = "This browser has no room left for the photo. It's here until you close the page.";
+const NOT_HERE = "This photo isn't on this device yet. It shows up once you're online.";
 const NO_ROOM = "This browser has no room left, so that isn't saved. Your words are still here.";
 
 /** Always the same number from 0 to 1 for the same thing. */
@@ -32,7 +35,7 @@ export function rowsOf({ done = {}, plan = {}, events = [] }, over) {
 /**
  * act: today(), now() for the minute the day has got to, record(date), light(date), entry(date), write(date, next, began),
  * go(by) to turn the page, where() for where it was saved, before(date) for the pages of the same date earlier, and
- * open(date) for one of those, habits() and putHabit(id, habit), and said(message, undo).
+ * open(date) for one of those, photos() for where the photos are (photos.js), habits() and putHabit(id, habit), and said(message, undo).
  */
 export function createDayPage(act) {
   let date = null;
@@ -55,6 +58,9 @@ export function createDayPage(act) {
   const box = h('textarea', { id: 'entry', 'aria-labelledby': 'write-title', 'aria-describedby': 'entry-status', maxlength: MOST, rows: 7, oninput: typed, onblur: save });
   const status = h('p', { class: 'meta', id: 'entry-status', role: 'status' });
   const others = h('div', { class: 'others' });
+  const picture = h('div', { class: 'picture' });
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { const [one] = file.files; file.value = ''; if (one) addPhoto(one); } });
+  const pick = h('button', { type: 'button', class: 'outline', id: 'add-photo', onclick: () => file.click() }, 'Add a photo');
   const moods = createMoods((mood) => { save(); keep({ ...began, mood }); draw(); });
   const forHabits = {
     all: act.habits, put: act.putHabit, said: act.said, today: act.today, used: act.habitUsed,
@@ -77,7 +83,7 @@ export function createDayPage(act) {
     h('div', { class: 'day-hours', 'aria-hidden': 'true' }, h('div', { class: 'track' }, h('div', { class: 'hours' }, Array.from({ length: SPAN / 60 + 1 }, (_, i) => DAY_START + i * 60)
       .map((t) => h('span', { class: (t / 60) % 3 ? '' : 'major', style: `left:${percent(t)}%` }, (t / 60) % 3 ? String((t / 60) % 12 || 12) : clock(t).replace(':00', '')))))),
     h('div', { class: 'day-body' },
-      h('section', { class: 'writing', 'aria-labelledby': 'write-title' }, head, moods.el, box, others, status, habits.el),
+      h('section', { class: 'writing', 'aria-labelledby': 'write-title' }, head, moods.el, picture, box, others, h('div', { class: 'write-foot' }, pick, status), file, habits.el),
       h('section', { class: 'happenings' }, listHead, list, then)),
   );
 
@@ -146,20 +152,74 @@ export function createDayPage(act) {
     if (document.activeElement === box) box.setSelectionRange(...at);
   }
 
+  /* ---------- the photo ---------- */
+
+  let busy = false;
+  /** Puts a photo on a day in place of the one it has, or takes it away. */
+  function setPhoto(day, photo, more = {}) {
+    const now = act.entry(day);
+    if (day !== date) return act.write(day, { ...now, ...more, photo }, now);
+    save();
+    const done = keep({ ...began, ...more, photo });
+    draw();
+    return done;
+  }
+  async function addPhoto(from) {
+    if (busy) return;
+    const day = date;
+    busy = true;
+    pick.disabled = true;
+    tell('Making the photo smaller…');
+    try {
+      const { photo, safe } = await act.photos().add(await shrink(from));
+      const old = act.entry(day)?.photo;
+      await setPhoto(day, photo);
+      if (old) act.said('Changed the photo', () => setPhoto(day, old));
+      if (!safe) tell(NO_PHOTO, true);
+    } catch (error) {
+      if (!(error instanceof NotAPhoto)) console.warn(error);
+      tell(error instanceof NotAPhoto ? error.message : "That photo couldn't be added. Try again.", true);
+    }
+    busy = false;
+    pick.disabled = false;
+  }
+  function removePhoto() {
+    const [day, old] = [date, began.photo];
+    setPhoto(day, undefined);
+    pick.focus({ preventScroll: true });
+    act.said('Removed the photo', () => setPhoto(day, old));
+  }
+  const altOf = (day) => `Your photo of ${say(day, { month: 'long', day: 'numeric' })}`;
+  function drawPhoto(ahead) {
+    const photo = began?.photo;
+    pick.hidden = Boolean(photo) || ahead;
+    fill(picture, [date, photo], () => (photo ? [frame(act.photos(), photo, { alt: altOf(date), missing: NOT_HERE }), h('div', { class: 'picture-actions' },
+      h('button', { type: 'button', class: 'text quiet', 'data-key': 'photo-change', onclick: () => file.click() }, 'Change photo'),
+      h('button', { type: 'button', class: 'text quiet', 'data-key': 'photo-remove', onclick: removePhoto }, 'Remove photo'))] : []));
+  }
+  // A picture can also be pasted, or dropped anywhere on the page.
+  const pictureIn = (data) => [...data?.files ?? []].find((x) => x.type.startsWith('image/'));
+  const welcome = (e) => date <= act.today() && [...e.dataTransfer?.types ?? []].includes('Files');
+  box.addEventListener('paste', (e) => { const one = pictureIn(e.clipboardData); if (one && date <= act.today()) { e.preventDefault(); addPhoto(one); } });
+  $('day').addEventListener('dragover', (e) => { if (welcome(e)) e.preventDefault(); });
+  $('day').addEventListener('drop', (e) => { if (!welcome(e)) return; e.preventDefault(); const one = pictureIn(e.dataTransfer); if (one) addPhoto(one); else tell("That isn't a picture.", true); });
+
   /** What another device wrote on the same page at the same time. */
   const drawOthers = () => fill(others, began?.also ?? [], () => (began?.also ?? []).map((x) => h('div', { class: 'other' },
-    h('p', { class: 'meta' }, otherFrom(x.at)),
-    h('blockquote', {}, x.text),
+    h('p', { class: 'meta' }, x.photo ? 'Another photo, from another device' : otherFrom(x.at)),
+    x.photo ? frame(act.photos(), x.photo, { alt: 'The other photo of this day', missing: NOT_HERE }) : h('blockquote', {}, x.text),
     h('div', { class: 'other-actions' },
-      h('button', { type: 'button', class: 'outline', 'data-key': `join-${x.id}`, onclick: () => settle(x, true) }, 'Add it to this page'),
-      h('button', { type: 'button', class: 'text quiet', 'data-key': `drop-${x.id}`, onclick: () => settle(x, false) }, 'Delete this version')))));
+      h('button', { type: 'button', class: 'outline', 'data-key': `join-${x.id}`, onclick: () => settle(x, true) }, x.photo ? 'Use this photo' : 'Add it to this page'),
+      h('button', { type: 'button', class: 'text quiet', 'data-key': `drop-${x.id}`, onclick: () => settle(x, false) }, x.photo ? 'Delete this photo' : 'Delete this version')))));
   function settle(other, join) {
     save();
-    const next = { ...began, also: began.also.filter((x) => x.id !== other.id), ...(join && { text: `${began.text ?? ''}\n\n${other.text}`.trim() }) };
+    const before = began.photo;
+    const next = { ...began, also: began.also.filter((x) => x.id !== other.id), ...(join && (other.photo ? { photo: other.photo } : { text: `${began.text ?? ''}\n\n${other.text}`.trim() })) };
     keep(next);
     draw();
     box.focus({ preventScroll: true });
-    if (!join) act.said('Deleted the other version', () => { keep({ ...began, also: [...began?.also ?? [], other] }); draw(); });
+    if (join && other.photo) act.said('Changed the photo', () => { keep({ ...began, photo: before, also: [...began?.also ?? [], other] }); draw(); });
+    if (!join) act.said(other.photo ? 'Deleted the other photo' : 'Deleted the other version', () => { keep({ ...began, also: [...began?.also ?? [], other] }); draw(); });
   }
 
   /* ---------- the rest ---------- */
@@ -185,7 +245,7 @@ export function createDayPage(act) {
     if (scene.dataset.signature !== JSON.stringify(signature)) { scene.dataset.signature = JSON.stringify(signature); drawScene(rows); paint(); }
     const earlier = act.before(date);
     fill(then, [earlier, date === today], () => (earlier.length ? [h('h3', {}, 'On this day'), ...earlier.map((x) => h('button', { type: 'button', class: 'memory', 'data-key': `then-${x.date}`, style: `--sky:${wholeSky(act.light(x.date, act.record(x.date).weather), DAY_START, '90deg')}`, onclick: () => act.open(x.date) },
-      h('strong', {}, date === today ? x.when.replace('before', 'ago') : x.when), h('span', { class: 'meta' }, say(x.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })), h('span', { class: 'memory-text' }, x.text)))] : []));
+      x.photo && frame(act.photos(), x.photo), h('strong', {}, date === today ? x.when.replace('before', 'ago') : x.when), h('span', { class: 'meta' }, say(x.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })), h('span', { class: 'memory-text' }, x.text)))] : []));
     // The sun stands where it is right now, on today's page only.
     const now = act.now();
     sun.hidden = date !== today || now < DAY_START || now > DAY_END;
@@ -195,6 +255,7 @@ export function createDayPage(act) {
     moods.el.hidden = date > today;
     moods.draw(began?.mood);
     habits.draw(date, began?.habits);
+    drawPhoto(date > today);
     drawOthers();
   }
   const shine = (id, on) => scene.querySelector(`[data-star="${CSS.escape(id)}"]`)?.classList.toggle('lit', on);

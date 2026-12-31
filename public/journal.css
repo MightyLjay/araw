@@ -50,10 +50,17 @@ body:is([data-view='day'], [data-view='back']) .stars { display: none; }
 .habit-edit { margin-top: 6px; } .habit-edit { max-width: 460px; } .habit-edit li { display: flex; align-items: center; gap: 12px; margin: 0; padding: 5px 0; }
 .habit-add { max-width: 420px; margin-top: 12px; } .habits > .meta { margin-top: 6px; }
 #today-habits { margin-top: 18px; } #today-habits .habit-chips { margin-top: 0; }
-#entry-status { min-height: 1.5em; margin-top: 8px; }
+.photo { display: block; overflow: hidden; border-radius: 12px; background: color-mix(in srgb, var(--muted) 18%, var(--ground)); aspect-ratio: var(--shape); }
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.photo.gone { display: grid; place-content: center; padding: 16px; aspect-ratio: auto; min-height: 90px; color: var(--muted); text-align: center; }
+.picture:not(:empty) { margin-top: 18px; } .picture .photo { width: min(100%, 520px * (var(--shape))); max-height: 520px; }
+.picture-actions { display: flex; gap: 4px 18px; margin-top: 2px; }
+.write-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; min-height: 48px; margin-top: 12px; }
+#entry-status { margin: 0; }
 .other { margin-top: 14px; padding: 14px 18px 10px; border-radius: 12px; background: var(--flash); }
 .other .meta { color: inherit; }
 .other blockquote { margin: 6px 0; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.other .photo { width: min(100%, 260px * (var(--shape))); max-width: 360px; margin: 8px 0; }
 .other-actions { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 
 .happened-row { display: grid; grid-template-columns: 18px 5em minmax(0, 1fr); gap: 0 10px; padding: 11px 0; line-height: 1.35; }
@@ -64,7 +71,7 @@ body:is([data-view='day'], [data-view='back']) .stars { display: none; }
 
 .then h3 { margin: 36px 0 4px; }
 .memory { position: relative; display: block; width: 100%; margin-top: 12px; padding: 20px 16px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--sky) top / 100% 9px no-repeat var(--field); color: inherit; text-align: left; line-height: 1.4; overflow: hidden; }
-.memory strong { font-weight: 600; } .memory .meta { display: block; }
+.memory strong { font-weight: 600; } .memory .meta { display: block; } .memory .photo { float: right; width: 96px; height: 96px; margin: 4px 0 6px 14px; border-radius: 8px; aspect-ratio: 1; }
 .memory-text { display: -webkit-box; margin-top: 6px; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
 @media (hover: hover) { .memory:hover { border-color: var(--action); } }
 
@@ -85,6 +92,9 @@ body:is([data-view='day'], [data-view='back']) .stars { display: none; }
 .back-days.many .back-mood .mood-icon { width: 34px; height: 34px; } .back-days.many .did-star { --size: 10px; }
 .back-labels { padding: 0; } .back-labels .track > span { position: absolute; top: 9px; translate: -50%; color: var(--muted); font-size: .9375rem; white-space: nowrap; } .back-labels .track > .major { color: var(--ink); font-weight: 700; }
 .back-told { max-width: 62ch; font-size: 1.25rem; line-height: 1.5; text-wrap: pretty; }
+.back-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 26px; }
+.back-photo { position: relative; display: block; border-radius: 12px; } .back-photo .photo { aspect-ratio: 1; } .back-photo > span:last-child { position: absolute; left: 8px; bottom: 8px; padding: 3px 9px; border-radius: 7px; background: rgb(10 20 60 / .72); color: #fff; font-size: .9375rem; font-weight: 600; }
+@media (hover: hover) { .back-photo:hover { outline: 3px solid var(--action); outline-offset: 2px; } }
 .back-pages { margin-top: 34px; } .back-pages ul { margin-top: 8px; }
 .back-page { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 14px; width: 100%; padding: 14px 0; border-bottom: 1px solid var(--line); text-align: left; line-height: 1.45; color: inherit; } .back-page strong { font-weight: 600; } .back-page .memory-text { margin-top: 2px; white-space: normal; }
 @media (hover: hover) { .back-page:hover strong { text-decoration: underline 2px var(--sun); text-underline-offset: 4px; } }
@@ -97,17 +107,17 @@ body:is([data-view='day'], [data-view='back']) .stars { display: none; }
 @media (max-width: 900px) { .day-body { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .day-sky { min-height: 0; padding-top: 92px; }
-  .day-head > div:first-child { flex: 1 1 100%; }
-  .day-head .turn { position: absolute; right: var(--pad); top: 88px; }
-  .day-head h2 { font-size: 1.875rem; padding-right: 104px; }
+  .day-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; } .day-head > div:first-child, .back-turn { display: contents; }
+  .day-head h2 { font-size: 1.875rem; } .day-about, .views-ghost { grid-column: 1 / -1; } .day-about { grid-row: 2; } .views-ghost { grid-row: 3; margin-top: 6px; } .day-head .turn { grid-area: 1 / 2; }
   .day-scene { min-height: 132px; }
   .stand { height: 30px; } .stand span { display: none; }
   .day-body { gap: 32px; padding-top: 14px; }
   #entry { min-height: 200px; }
-  .back-days { min-height: 240px; } .back-turn .turn { position: absolute; right: var(--pad); top: 88px; } .back-turn { width: 100%; }
+  .back-days { min-height: 240px; }
   .back-days.many .mood-icon svg { display: none; } .back-days.many .back-mood .mood-icon { width: 11px; height: 11px; border-radius: 50%; background: #fff; } .back-days.many .m5 .mood-icon { background: var(--sun); } .back-days.many .m1 .mood-icon { background: #8f9dc4; }
   .back-labels .track > span:has(span) { top: 6px; line-height: 1.25; text-align: center; } .back-labels .track > span > span { display: block; } .back-labels:has(span > span) .track { height: 48px; }
   .back-days.many .did-star { --size: 8px; } .back-told { font-size: 1.125rem; }
 }
 @media (max-width: 400px) { .day-head h2 { font-size: 1.625rem; } }
+@media (max-width: 350px) { .day-head .turn { grid-area: 4 / 1; } }
 @media (forced-colors: active) { .habit input { forced-color-adjust: none; background: GrayText; } .habit input:checked { background: Highlight; } .mood[aria-pressed='true'] { border-color: Highlight; } .did-star, .stand, .mood-icon { forced-color-adjust: none; } }

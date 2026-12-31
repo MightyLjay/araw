@@ -17,7 +17,7 @@ Araw is becoming a journal too: it remembers every day, and any date opens as a 
 - [x] Search every day, and "On this day"
 - [x] Mood, and up to five small daily habits
 - [x] Look back at a week and a month
-- [ ] One photo a day, made smaller before it is saved
+- [x] One photo a day, made smaller before it is saved
 - [ ] An optional lock with a passphrase only you know
 - [ ] A made-up journal in the sample, README and guide, every test, a full code review, and old data opened in the new version
 
@@ -64,6 +64,8 @@ Choices made for the journal, easy to change:
 - Mood is five sorts of weather, from stormy to sunny. The other choices are faces, or a number from 1 to 10.
 - A habit is ticked or not, once a day. There are no streaks to lose. A new habit can also be ticked for the week before you made it.
 - A look back is told in plain sentences from what is kept, with nothing sent to an AI service. It opens from Calendar and from the search.
+- A photo is kept at no more than 1280 pixels and 160 KB, so the free database has room for seven years or more of a photo every day. The full-size photo stays wherever you took it from. Araw stops at 380 MB of photos, so your to-dos always have room.
+- The place and camera written inside a photo are taken out.
 - “On this day” shows the same date in earlier years, and a month before. Today shows the one from a year ago too.
 - Restoring from a file only adds. It never deletes or replaces anything, so a to-do you deleted since the download comes back.
 - Days are kept forever. The other choice is to delete them after some years.

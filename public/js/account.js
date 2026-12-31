@@ -8,7 +8,7 @@ const SOON = 700; // waits this long after a change, so quick ones go together
 const AGAIN = 30000; // how often to look for changes from your other devices
 const LONG = 30 * 864e5; // how often to read everything again, as the server forgets old deletions
 
-class Refused extends Error {
+export class Refused extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 async function ask(path, body) {
@@ -27,9 +27,9 @@ export const googlePass = () => ask('/api/google/pass');
 
 /**
  * onDay(state): your day changed on another device. onChange(): the sign-in or saving changed.
- * journal(): resolves to every day so far (journal.js), or null.
+ * journal(): resolves to every day so far (journal.js), or null. photos(): the same for its photos (photos.js).
  */
-export function createAccount({ onDay, onChange, journal = async () => null }) {
+export function createAccount({ onDay, onChange, journal = async () => null, photos = async () => null }) {
   let state = 'unknown'; // unknown, none (no server), out, in
   let trouble = ''; // why the last try didn't save
   let last = 0;
@@ -37,6 +37,7 @@ export function createAccount({ onDay, onChange, journal = async () => null }) {
   let asked = null;
   let running = null;
   let pages = null; // your journal, once it has been asked for
+  let pictures = null; // and its photos
 
   const kept = () => ({ seq: 0, read: 0, items: {}, ...store.syncState() });
   const today = () => store.load('mine', keyOf());
@@ -67,6 +68,8 @@ export function createAccount({ onDay, onChange, journal = async () => null }) {
     if (!store.has('mine') || !sameDay(day, today())) { store.save('mine', day); onDay(day); }
     pages = await journal();
     if (pages?.behind(answer.seq)) await pages.exchange((body) => ask('/api/journal', body));
+    pictures = await photos();
+    await pictures?.exchange(answer.era);
     const left = unsent(items);
     if (left.some(fits)) later();
     else if (pages?.tooLong().length) throw new Refused(400, `Your page for ${pages.tooLong()[0].slice(-10)} is too long to save online. The rest is saved.`);
@@ -89,7 +92,7 @@ export function createAccount({ onDay, onChange, journal = async () => null }) {
   return {
     get state() { return state; },
     get trouble() { return trouble; },
-    get waiting() { return unsent(catchUp().items).length + (pages?.waiting ?? 0); },
+    get waiting() { return unsent(catchUp().items).length + (pages?.waiting ?? 0) + (pictures?.waiting ?? 0); },
 
     /** Asks once whether there is a server and whether you're signed in to it. */
     check() {
@@ -140,7 +143,9 @@ export function createAccount({ onDay, onChange, journal = async () => null }) {
       store.setSyncState(null);
       if (clean) store.clear('mine');
       const book = await journal().catch(() => null);
+      const album = await photos().catch(() => null);
       await (clean ? book?.clear() : book?.leave());
+      await (clean ? album?.clear() : album?.leave());
       set('out');
     },
   };
