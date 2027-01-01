@@ -478,7 +478,14 @@ function backToNow() {
 }
 
 let playing = null;
-const labelPlay = () => { $('play').textContent = playing ? 'Pause' : mode === 'mine' && !follow ? 'Back to now' : 'Play the day'; };
+/** In your own day the button only shows while there is something to pause or to go back from. Search can still play the day. */
+function labelPlay() {
+  const idle = mode === 'mine' && follow && !playing;
+  if (idle && document.activeElement === $('play')) $('sun').focus({ preventScroll: true }); // the keyboard doesn't lose its place
+  $('play').hidden = idle;
+  $('play').textContent = playing ? 'Pause' : mode === 'mine' ? 'Back to now' : 'Play the day';
+}
+labelPlay();
 function stopPlaying() {
   if (!playing) return;
   cancelAnimationFrame(playing.frame);
@@ -488,8 +495,6 @@ function stopPlaying() {
 }
 
 function play() {
-  if (playing) return stopPlaying();
-  if (mode === 'mine' && !follow) return backToNow();
   follow = false;
   const until = 22 * 60 + 30;
   const from = now >= until - 30 ? DAY_START : Math.max(now, DAY_START);
@@ -1691,7 +1696,7 @@ addEventListener('pagehide', () => dayPage?.save());
 // Encrypting takes a moment, and a page that is closing doesn't get one. So if your last words are still on their way, the browser asks.
 addEventListener('beforeunload', (e) => { if (!diary?.safe.on) return; dayPage?.save(); if (diary.safe.busy) e.preventDefault(); });
 $('sections').addEventListener('click', (e) => { const link = e.target.closest('a'); if (!link?.hash || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); open(link.hash.slice(1)); });
-$('play').addEventListener('click', play);
+$('play').addEventListener('click', () => { if (playing) stopPlaying(); else if (mode === 'mine' && !follow) backToNow(); else play(); });
 $('plan-day').addEventListener('click', planOrClear);
 $('save-plan').addEventListener('click', savePlan);
 $('new-event').addEventListener('click', () => {

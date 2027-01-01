@@ -19,7 +19,7 @@ What Araw does, how to connect it to your own accounts, and what each file is fo
 - **Search, with Ctrl+K.** Finds any event, email, to-do or project. Type "6pm" and it tells you what your day looks like then, and moves the sun there.
 - **A timer you can see.** Press **Focus**, pick a to-do, and the sun crosses the whole sky in exactly the time it takes. When it sets, time is up. **Fast forward** shows it in seconds.
 - **An ending.** Once the sun is down, everything you did becomes a star, joined into one constellation. What's left over gets a time tomorrow, if you want.
-- **Play the day.** Runs from morning to night in under 30 seconds.
+- **Play the day.** Runs from morning to night in under 30 seconds. In your own day it is in the search.
 - **A page for every day.** Press any date and the whole day opens as one wide sky, from dawn to night, with its weather, its events on the shore, and a star for everything you finished at the time you ticked it. Under it is room to write. Days you wrote about get a turned-down corner in the calendar.
 - **Mood and habits.** How a day was is one of five sorts of weather, and up to five small habits get a star when you tick them.
 - **Look back.** A week or a month is drawn as one sky, coloured by how each day was, and told in a few sentences: what you wrote, what you finished, your habits, and where the time went.

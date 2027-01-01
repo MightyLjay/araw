@@ -117,7 +117,7 @@ body:is([data-view='day'], [data-view='back']) :is(.briefing, .band, .under-hori
 body[data-view='projects'] :is(#briefing, .under-horizon, .desk) { display: none; }
 body[data-view='calendar'] :is(.briefing, .band, .under-horizon, .inbox), body[data-view='inbox'] :is(.briefing, .band, .under-horizon, .calendar, .todo) { display: none; }
 body[data-view='today'] :is(.calendar, .inbox) { display: none; }
-body:not([data-view='today']) #play { display: none; }
+body:not([data-view='today']) #play, body:not([data-ready], .first) #play { display: none; }
 /* Away from Today the sky shrinks to a strip, with the horizon along its lower edge. */
 body:is([data-view='calendar'], [data-view='inbox'], [data-view='day'], [data-view='back']) { --arc: 26px; --sea: 14px; }
 body:is([data-view='calendar'], [data-view='inbox'], [data-view='day'], [data-view='back']) .sky { padding-bottom: calc(var(--band) - 4px); }
