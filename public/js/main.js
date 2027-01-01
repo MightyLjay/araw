@@ -51,7 +51,7 @@ const fetched = new Set();
 /** A to-do that another device put on your Google Calendar. Its time is known there, so read that now and not in ten minutes. */
 function fetchTimes() {
   const late = today().tasks.filter((t) => t.wish && !t.at && !t.missed && t.dueDate >= todayKey() && !saved.done[t.id] && !fetched.has(t.id));
-  if (!late.length || !mine.usesGoogle || !mine.hasEvents) return; // without events they are being read already
+  if (!late.length || !mine.usesGoogle || mine.status !== 'on') return; // or else it is being read already
   for (const t of late) fetched.add(t.id); // once: it can also have been taken off the calendar
   mine.refresh(true);
 }
