@@ -19,6 +19,8 @@ import { WorkoutCard } from './WorkoutCard'
 // three.js is most of the app's size, so the rest of the page shows first.
 const BodyStage = lazy(() => import('../../body3d/BodyStage'))
 
+/** How tall the 3D body stands until the user enters a height. */
+const STANDING_CM = 172
 const TIP_MS = 4500
 const HIGHLIGHT_MS = 1000
 
@@ -30,9 +32,8 @@ type Props = {
 }
 
 export function BodyTab({ data, now, draft }: Props) {
-  const { workouts, bodyLogs, measurements, heightCm } = data.shown
-  const { isSample, customExercises } = data
-  const { bodyType, skinTone } = data.profile
+  const { workouts, bodyLogs, measurements, customExercises } = data
+  const { bodyType, skinTone, heightCm } = data.profile
 
   const stats = useMemo(() => {
     const lookup = exerciseLookup(customExercises)
@@ -42,18 +43,19 @@ export function BodyTab({ data, now, draft }: Props) {
     }
   }, [workouts, customExercises, now])
 
-  const weightKg = bodyLogs.at(-1)?.weightKg ?? 0
-  const bmiValue = bmi(weightKg, heightCm)
+  const weightKg = bodyLogs.at(-1)?.weightKg
+  const bmiValue = weightKg && heightCm ? bmi(weightKg, heightCm) : undefined
 
-  // The sample height would give a wrong estimate from the user's own waist.
-  const isOwnWaist = !isSample.measurements
-  const estimateHeightCm = isOwnWaist && isSample.height ? 0 : heightCm
   const bodyFat = useMemo(
-    () => bodyFatTrend(measurements, estimateHeightCm, bodyType),
-    [measurements, estimateHeightCm, bodyType],
+    () => bodyFatTrend(measurements, heightCm, bodyType),
+    [measurements, heightCm, bodyType],
   )
   const bodyFatNow = bodyFat.points.at(-1)
-  const correction = bodyFatNow && bmiCorrection(bodyFatNow, bodyType, bodyLogs, heightCm)
+  // An average build until weight and height are both known.
+  const fat =
+    bmiValue === undefined
+      ? 0
+      : bodyFatFactor(bmiValue, bodyFatNow && bmiCorrection(bodyFatNow, bodyType, bodyLogs, heightCm))
 
   const stageBox = useRef<HTMLDivElement>(null)
   const stage = useRef<BodyStageHandle>(null)
@@ -106,8 +108,8 @@ export function BodyTab({ data, now, draft }: Props) {
                 ref={stage}
                 bodyType={bodyType}
                 skinTone={skinTone}
-                heightCm={heightCm}
-                fat={bodyFatFactor(bmiValue, correction)}
+                heightCm={heightCm || STANDING_CM}
+                fat={fat}
                 growth={stats.growth}
                 weeklySets={stats.weeklySets}
                 heatmap={heatmap}
@@ -164,16 +166,10 @@ export function BodyTab({ data, now, draft }: Props) {
 
       <div className="body-side">
         <WorkoutCard draft={draft} />
-        {(isSample.workouts || isSample.bodyLogs || isSample.height) && (
-          <p className="note">
-            This is an example. Your own workouts and check-ins take its place as soon as you log
-            them, or restore a backup.
-          </p>
-        )}
         <CheckInForm
           // Starts over when the height changes elsewhere, such as from a restored backup.
-          key={data.profile.heightCm}
-          savedHeightCm={data.profile.heightCm}
+          key={heightCm}
+          savedHeightCm={heightCm}
           bodyType={bodyType}
           skinTone={skinTone}
         />

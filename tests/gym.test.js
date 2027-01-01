@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { asFile, readFile } from '../public/js/backup.js';
-import { byDay, exampleGym, gymThings, idOf, isSound, KEY, lineOf, openGym, setsLine, together, twoLists } from '../public/js/gym.js';
+import { byDay, gymThings, idOf, isSound, KEY, lineOf, openGym, setsLine, together, twoLists } from '../public/js/gym.js';
 import { gymPages } from '../public/js/gymsample.js';
 import { openShelf } from '../public/js/shelf.js';
 import worker from '../server/worker.js';
@@ -423,7 +423,7 @@ test('the search finds each workout and exercise once, at the last time you did 
     ['Your weight', 'gym', '71.8 kg yesterday'],
   ]);
   assert.deepEqual(gymThings({ workouts: [], bodyLogs: [] }, '2026-12-28'), []);
-  const example = gymThings(await exampleGym('2026-12-29'), '2026-12-29');
+  const example = gymThings((await openGym({ shelf: null, given: gymPages('2026-12-29') })).data, '2026-12-29');
   assert.equal(new Set(example.map((x) => x.title)).size, example.length, 'nothing twice');
 });
 

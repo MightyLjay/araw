@@ -39,7 +39,7 @@ export function WorkoutTab({ data, now, draft, onDraftChange, onEnd, onSetDone }
   return (
     <RoutineGrid
       customRoutines={data.routines}
-      savedWorkouts={data.savedWorkouts}
+      workouts={data.workouts}
       now={now}
       onStart={(routine) => start(draftFromRoutine(routine, timeNow()), false)}
       onStartEmpty={() => start(emptyDraft(timeNow()), true)}

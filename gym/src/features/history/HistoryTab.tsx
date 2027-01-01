@@ -24,8 +24,7 @@ type Props = {
 export function HistoryTab({ data, now, draft, onDraftChange }: Props) {
   const [deleting, setDeleting] = useState<Workout | null>(null)
   const [editing, setEditing] = useState<Workout | null>(null)
-  const isSample = data.isSample.workouts
-  const newestFirst = [...data.shown.workouts].sort((a, b) => b.start - a.start)
+  const newestFirst = [...data.workouts].sort((a, b) => b.start - a.start)
 
   // The edit form opens at its top, and closing it goes back to the same place in the list.
   const listScroll = useRef(0)
@@ -43,7 +42,7 @@ export function HistoryTab({ data, now, draft, onDraftChange }: Props) {
       const start: Draft = draft ?? { ...emptyDraft(timeNow()), name: 'Catch-up' }
       onDraftChange(
         exercises.reduce(
-          (next, name) => addExercise(next, name, previousSets(data.savedWorkouts, name)),
+          (next, name) => addExercise(next, name, previousSets(data.workouts, name)),
           start,
         ),
       )
@@ -51,6 +50,17 @@ export function HistoryTab({ data, now, draft, onDraftChange }: Props) {
     goToTab('log')
   }
 
+  if (!newestFirst.length) {
+    return (
+      <>
+        <h2 className="view-title">History</h2>
+        <p className="muted">No workouts yet.</p>
+        <button type="button" className="solid first-workout" onClick={() => goToTab('log')}>
+          {draft ? 'Continue' : 'Log a workout'}
+        </button>
+      </>
+    )
+  }
   return (
     <>
       {editing && (
@@ -64,16 +74,9 @@ export function HistoryTab({ data, now, draft, onDraftChange }: Props) {
         <h2 className="view-title">History</h2>
         <p className="muted small">Last 7 days</p>
         <WeekSummary workouts={newestFirst} now={now} />
-        {isSample && (
-          <p className="note">These are examples. Yours show up here after you finish one.</p>
-        )}
         <div className="history-columns">
           <RecapCard data={data} now={now} draft={draft} onTrain={train} />
-          <WorkoutList
-            workouts={newestFirst}
-            now={now}
-            actions={isSample ? undefined : { onEdit: edit, onDelete: setDeleting }}
-          />
+          <WorkoutList workouts={newestFirst} now={now} onEdit={edit} onDelete={setDeleting} />
           <PersonalBests workouts={newestFirst} />
         </div>
       </div>

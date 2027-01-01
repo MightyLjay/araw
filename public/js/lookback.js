@@ -188,7 +188,7 @@ export function createLookPage(act) {
     if (held) scene.querySelector(`[data-key="${held}"]`)?.focus({ preventScroll: true });
     const said = tell(found, span);
     told.hidden = shut && !said.length; // more is known, but not without the passphrase
-    told.textContent = said.length ? said.join(' ') : from > today ? 'These days are still ahead.' : `Nothing is kept from this ${span}. Araw remembers the days from when you began to use it, and you can still write about any of them.`;
+    told.textContent = said.length ? said.join(' ') : from > today ? 'These days are still ahead.' : `Nothing is kept from this ${span}. You can still write about any day.`;
     const pictures = found.past.filter((d) => d.photo);
     photos.hidden = !pictures.length;
     fill(photos, [span, pictures.map((d) => [d.date, d.photo])], () => pictures.map((d) => h('button', { type: 'button', class: 'back-photo', 'data-key': `photo-${d.date}`, onclick: () => act.open(d.date) },

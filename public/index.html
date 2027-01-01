@@ -80,7 +80,7 @@
     </div>
 
     <aside class="intro" aria-label="About this page" data-for="sample">
-      <p><span class="full">Araw tells you what to do now, from your calendar, inbox and to-dos. </span>This day is made up<span class="full">, so try anything</span>.</p>
+      <p>This day is made up<span class="full">, so try anything</span>.</p>
       <button type="button" id="start-tour">Show me around</button>
       <a href="about" data-key="intro-about">How Araw works</a>
     </aside>
@@ -174,7 +174,7 @@
             </div>
           </div>
           <form id="add" class="field" autocomplete="off">
-            <label for="add-text">Add a task, with a day or time if it has one</label>
+            <label for="add-text">Add a task</label>
             <div class="add-row">
               <input id="add-text" type="text" maxlength="120" placeholder="Call Lola Friday 7pm" aria-describedby="add-error">
               <button type="submit" class="outline">Add</button>
@@ -185,7 +185,6 @@
           </form>
           <button type="button" class="text" id="save-plan" hidden>Put the plan on my calendar</button>
           <ul id="tasks"></ul>
-          <p class="meta drag-hint">Drag a task onto the calendar to give it a time.</p>
           <div class="today-page"><p id="written-today" hidden></p><button type="button" class="outline" id="write-today">Write about today</button><div id="today-habits" hidden></div><a class="today-gym" id="today-gym" href="gym" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M6.5 8v8M9.5 5.5v13M14.5 5.5v13M17.5 8v8"/></svg><span></span></a><div id="long-ago"></div></div>
         </section>
 
@@ -195,7 +194,6 @@
           <div class="tabs" id="inbox-tabs" role="group" aria-label="Which emails to show"></div>
           <ul id="emails"></ul>
           <article id="reader" aria-labelledby="reader-title" hidden></article>
-          <p class="meta drag-hint">Drag an email onto Calendar, at the top of the page, to give it a time.</p>
         </section>
       </div>
     </div>
@@ -327,11 +325,11 @@
     <div data-for="sample">
       <p>Today's date, live weather and your own tasks. No account needed.</p>
       <h3>The sample day</h3>
-      <p>Mika, the emails and the calendar are made up. What you change is saved in this browser and goes nowhere else.</p>
+      <p>Everything in it is made up. Your changes stay in this browser.</p>
       <button type="button" class="text" id="reset">Start the sample over</button>
     </div>
     <div data-for="mine" hidden>
-      <p id="mine-kept">Today's date, live weather and your own tasks, saved in this browser. Unfinished tasks carry over to tomorrow.</p>
+      <p id="mine-kept"></p>
       <form id="place" class="field" autocomplete="off">
         <label for="city">City for the weather</label>
         <div class="add-row">
@@ -341,14 +339,15 @@
         <p id="city-error" class="error" role="alert"></p>
       </form>
       <h3>Google Calendar and Gmail <span class="tag">Preview</span></h3>
-      <p>Araw shows your main calendar, and saves the events you add, move, edit or delete here. In Gmail it sees who wrote, when, and the subject. It can't open what an email says, send one or delete one.</p>
-      <p data-served="false">Nothing passes through a server of ours. While this is a preview, only approved accounts can sign in.</p>
-      <p data-served="true" hidden>Sign in once, stay signed in, and see the same to-dos on every device. Araw's server keeps your to-dos, next steps, city for the weather and events waiting for Google. It also keeps your journal, with its photos and what was on the calendar each day, your workouts and measurements, and a key to Google. Those are encrypted. Mail and calendar come straight from Google. An email is only saved if you make it a to-do, and then just its sender or subject. For now, only Araw's owner can sign in.</p>
+      <p>Your changes here are saved to your main calendar. In Gmail, Araw only sees who wrote, when, and the subject.</p>
+      <p data-served="false">Nothing passes through a server of ours. Only approved accounts can sign in for now.</p>
+      <p data-served="true" hidden>Signing in saves your day online, the same on every device. Only Araw's owner can sign in for now.</p>
       <p id="google-status" class="status" role="status"></p>
       <button type="button" class="outline" id="google-button">Connect Google</button>
       <div id="online" hidden>
         <h3>Saved online</h3>
         <p id="online-status" class="status" role="status"></p>
+        <p><a href="about#data">What is saved, and where</a></p>
         <div class="online-actions">
           <button type="button" class="outline" id="sign-out">Sign out</button>
           <button type="button" class="text" id="erase">Delete what is saved online</button>
@@ -356,7 +355,7 @@
       </div>
       <div id="lock"></div>
       <h3>A copy of everything</h3>
-      <p>One file with your days, workouts, to-dos and events. You can read it without Araw, and Araw can put it all back.</p>
+      <p>One file that you can read without Araw, and restore here.</p>
       <p id="copy-status" class="status" role="status"></p>
       <div class="online-actions" id="copy-buttons">
         <button type="button" class="outline" id="copy-save">Download everything</button>

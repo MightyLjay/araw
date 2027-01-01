@@ -100,7 +100,7 @@ export function createHabits(act, { whole = false } = {}) {
     fill(el, editing ? [date, mine.map((x) => x.id)] : [date, list, ticked, mine], () => (!whole ? [h('div', { class: 'habit-chips' }, list.map(chip))] : [
       h('div', { class: 'habit-head' }, h('h3', {}, 'Habits'), mine.length > 0 && h('button', { type: 'button', class: 'text', 'data-key': 'habit-edit', 'aria-expanded': String(editing), onclick: () => { editing = !editing; draw(date, ticked); refocus('habit-edit'); } }, editing ? 'Done' : 'Change')),
       !editing && list.length > 0 && h('div', { class: 'habit-chips' }, list.map(chip)),
-      !mine.length && !(past && list.length) && h('p', { class: 'meta' }, `Up to ${['', 'one', 'two', 'three', 'four', 'five'][MOST_HABITS]} small things to do every day. Each one you tick is part of that day.`),
+      !mine.length && !(past && list.length) && h('p', { class: 'meta' }, `Up to ${['', 'one', 'two', 'three', 'four', 'five'][MOST_HABITS]} small things to do every day.`),
       editing && h('ul', { class: 'habit-edit' }, mine.map(editRow)),
       (editing || !mine.length) && !(past && list.length && !editing) && (mine.length < MOST_HABITS ? addRow() : h('p', { class: 'meta' }, 'Five is the most. Stop one to add another.')),
     ].filter(Boolean)));

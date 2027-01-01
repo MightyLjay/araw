@@ -287,7 +287,7 @@ export function createProjects(act) {
       shownSteps.length > 0 && h('ul', { class: 'steps' }, shownSteps.map((s) => stepRow(p, s, true, times))),
       more > 0 && h('button', { type: 'button', class: 'text', 'data-key': 'more-steps', onclick: () => showAll(p, shownSteps.length) }, `Show ${more} more`),
       h('form', { class: 'field', autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); add(p, e.currentTarget.elements.step.value.trim()); } },
-        h('label', { for: 'project-step' }, f.total ? 'Add a step of your own' : 'Break it into steps and the sail goes up as you finish them'),
+        h('label', { for: 'project-step' }, f.total ? 'Add a step of your own' : 'Add a first step'),
         h('div', { class: 'add-row' },
           h('input', { id: 'project-step', name: 'step', type: 'text', maxlength: 160, value: typing?.id === p.id ? typing.text : '', placeholder: 'One thing to do next', 'data-key': 'project-step', oninput: (e) => { typing = { id: p.id, text: e.target.value }; } }),
           h('button', { type: 'submit', class: 'outline', 'data-key': 'add-step' }, 'Add'))),

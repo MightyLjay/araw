@@ -19,10 +19,6 @@ export function MuscleList({ weeklySets, growth, onSelect }: Props) {
           Weekly recap
         </button>
       </div>
-      <p className="muted small">
-        Sets in the last 7 days, and growth built up from all your training. Tap one to find it on
-        the body.
-      </p>
       <div className="muscle-row muscle-heading" aria-hidden="true">
         <span />
         <span>Muscle</span>

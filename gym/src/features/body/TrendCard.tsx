@@ -19,9 +19,9 @@ const KINDS: [Kind, string][] = [
 ]
 const UNIT: Record<Kind, string> = { weight: ' kg', waist: ' cm', bodyFat: '%' }
 const EMPTY: Record<Kind, string> = {
-  weight: 'Weigh in on a few days to see your trend.',
-  waist: 'Measure your waist every week or two to see your trend.',
-  bodyFat: 'Enter your waist and height for an estimate, or your body fat if you know it.',
+  weight: 'Save your weight on two days to see a trend.',
+  waist: 'Save your waist on two days to see a trend.',
+  bodyFat: 'Save your waist and height, or your body fat.',
 }
 
 type Props = { bodyLogs: BodyLog[]; measurements: Measurement[]; bodyFat: BodyFatTrend }
@@ -49,8 +49,7 @@ export function TrendCard({ bodyLogs, measurements, bodyFat }: Props) {
       ) : first === last ? (
         <p className="muted small trend-empty">
           {round1(last.value)}
-          {UNIT[kind]} on {formatShortDate(parseDay(last.date))}. Save it on another day to see your
-          trend.
+          {UNIT[kind]} on {formatShortDate(parseDay(last.date))}. Save it on another day to see a trend.
         </p>
       ) : (
         <>

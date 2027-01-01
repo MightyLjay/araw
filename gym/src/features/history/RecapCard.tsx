@@ -19,15 +19,14 @@ type Props = {
 
 /** The muscles that got too little work in the last 7 days, and a workout that fixes it. */
 export function RecapCard({ data, now, draft, onTrain }: Props) {
-  const { customExercises, savedWorkouts } = data
-  const { workouts } = data.shown
+  const { customExercises, workouts } = data
 
   const { underTrained, covered, exerciseFor } = useMemo(() => {
     const recap = weeklyRecap(workouts, exerciseLookup(customExercises), now)
     const muscles = recap.underTrained.map((week) => week.muscle)
     const all = [...EXERCISES, ...customExercises]
-    return { ...recap, exerciseFor: suggestExercises(muscles, all, savedWorkouts) }
-  }, [workouts, savedWorkouts, customExercises, now])
+    return { ...recap, exerciseFor: suggestExercises(muscles, all, workouts) }
+  }, [workouts, customExercises, now])
 
   const listed = underTrained.filter((week) => exerciseFor.has(week.muscle))
   const others = underTrained.filter((week) => !exerciseFor.has(week.muscle))

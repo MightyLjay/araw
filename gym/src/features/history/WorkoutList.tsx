@@ -9,11 +9,11 @@ import { useOpenedWorkout } from '../../ui/useTab'
 type Props = {
   workouts: Workout[]
   now: number
-  /** Left out for sample workouts, which can't be changed. */
-  actions?: { onEdit: (workout: Workout) => void; onDelete: (workout: Workout) => void }
+  onEdit: (workout: Workout) => void
+  onDelete: (workout: Workout) => void
 }
 
-export function WorkoutList({ workouts, now, actions }: Props) {
+export function WorkoutList({ workouts, now, onEdit, onDelete }: Props) {
   // Coming from Araw's search or a day page, that workout opens.
   const opened = useOpenedWorkout()
   const openedRow = useRef<HTMLDetailsElement>(null)
@@ -44,16 +44,14 @@ export function WorkoutList({ workouts, now, actions }: Props) {
                 <b>{e.name}</b> {e.sets.map((s) => `${s.kg}×${s.reps}`).join(', ')}
               </p>
             ))}
-            {actions && (
-              <div className="history-actions">
-                <button type="button" className="text" onClick={() => actions.onEdit(w)}>
-                  Edit workout
-                </button>
-                <button type="button" className="text danger" onClick={() => actions.onDelete(w)}>
-                  Delete
-                </button>
-              </div>
-            )}
+            <div className="history-actions">
+              <button type="button" className="text" onClick={() => onEdit(w)}>
+                Edit workout
+              </button>
+              <button type="button" className="text danger" onClick={() => onDelete(w)}>
+                Delete
+              </button>
+            </div>
           </div>
         </details>
       ))}

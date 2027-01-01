@@ -10,9 +10,7 @@ export function WorkoutCard({ draft }: { draft: Draft | null }) {
     <section className="card workout-card">
       <div>
         <h2>{draft ? `${draft.name.trim() || 'Workout'} in progress` : 'Today’s workout'}</h2>
-        <p className="muted">
-          {draft ? `${setsLabel(doneSets)} done so far` : 'Log your exercises, sets, reps and weights.'}
-        </p>
+        {draft && <p className="muted">{setsLabel(doneSets)} done so far</p>}
       </div>
       <button type="button" className="solid" onClick={() => goToTab('log')}>
         {draft ? 'Continue' : 'Log a workout'}

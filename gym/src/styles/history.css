@@ -1,3 +1,6 @@
+.first-workout {
+  margin-top: 16px;
+}
 .week-summary {
   display: flex;
   flex-wrap: wrap;

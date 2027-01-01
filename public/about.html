@@ -72,11 +72,11 @@
     </section>
 
     <section>
-      <h2>Where your data goes</h2>
+      <h2 id="data">Where your data goes</h2>
       <div>
         <dl>
           <div><dt>Your browser</dt><dd>Does nearly all the work, and keeps your day so it opens offline. It reads your calendar and mail straight from Google.</dd></div>
-          <div><dt>Araw's server</dt><dd>One small Cloudflare Worker with a database, on the free plan. It keeps your sign-in and your to-dos, and in encrypted form your journal, its photos, your workouts and the key to Google. With a passphrase set, not even the server can read what you write in the journal.</dd></div>
+          <div><dt>Araw's server</dt><dd>One small Cloudflare Worker with a database, on the free plan. It keeps your sign-in, to-dos, next steps, city for the weather and events waiting for Google. In encrypted form it also keeps your journal, with its photos and what was on the calendar each day, your workouts and measurements, and the key to Google. With a passphrase set, not even the server can read what you write in the journal. An email is only saved if you make it a to-do, and then just its sender or subject.</dd></div>
           <div><dt>Google</dt><dd>Your calendar, and who wrote to you, when, and the subject. Araw can't open what an email says, send one or delete one.</dd></div>
           <div><dt>GitHub</dt><dd>Your projects, read with a key that can only look.</dd></div>
           <div><dt>Open-Meteo</dt><dd>The weather. It gets the name of your city, and its place to the nearest 11 km.</dd></div>

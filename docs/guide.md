@@ -54,7 +54,7 @@ If you use the Claude desktop app, `npm start` also reads its list of sessions o
 
 ### Gym
 
-**Gym**, at the top, is a page of its own: **Body**, **Workout** and **History**. Until you log something, it shows an example.
+**Gym**, at the top, is a page of its own: **Body**, **Workout** and **History**. It starts empty, and every number on it comes from what you log.
 
 - **Bring your workouts along.** A backup file from the Gym body tracker app goes in with **Backup**, then **Restore backup**. Nothing here is deleted by it.
 - **It works in a gym without a signal.** Every tick is saved in the browser at once. It goes online once there is a connection.

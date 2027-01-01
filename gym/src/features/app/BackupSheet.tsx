@@ -71,8 +71,7 @@ function BackupSection({ onPick }: { onPick: (backup: Backup) => void }) {
   return (
     <>
       <p className="muted small">
-        {getHost().where()} A backup is one file with your whole gym. A file from the Gym body tracker app fits here
-        too. A workout in progress is not included.
+        {getHost().where()} A backup is one file with your whole gym, without a workout in progress.
       </p>
       <div className="backup-buttons">
         <button type="button" className="solid" onClick={() => void save()}>

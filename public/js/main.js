@@ -763,7 +763,7 @@ function drawTasks(day) {
           !isDone && (!at || at.late) && h('button', { type: 'button', class: 'text', 'data-key': `find-${t.id}`, 'aria-label': `Schedule ${t.title}`, onclick: () => suggest(t) }, 'Schedule'),
           t.custom && !isDone && h('button', { type: 'button', class: 'text quiet', 'data-key': `rename-${t.id}`, 'aria-label': `Edit ${t.title}`, onclick: () => { renaming = { id: t.id, text: t.title }; render(); $('rename').select(); } }, 'Edit'),
           t.custom && h('button', { type: 'button', class: 'text quiet', 'data-key': `delete-${t.id}`, 'aria-label': `Delete ${t.title}`, onclick: () => removeTask(t) }, 'Delete'))));
-  }) : [emptyList()]));
+  }) : [h('li', { class: 'empty' }, 'Nothing to do yet.')]));
 
   const drafts = tasks.some((t) => plan[t.id] != null && !done[t.id] && !slipped(t));
   const anyLoose = tasks.some((t) => !done[t.id] && !t.at && (plan[t.id] == null || slipped(t)) && findSlot(t, events, planned(tasks, plan).filter((s) => s.id !== t.id), now) != null);
@@ -775,11 +775,6 @@ function drawTasks(day) {
   $('save-plan').hidden = !drafts;
   $('open-focus').hidden = !open;
 }
-
-const EXAMPLES = ['Call Lola Friday 7pm', 'Essay due Monday 5pm', 'Gym tomorrow 6am', 'Buy load 10 min'];
-/** What to do when there is nothing to do: each example goes in the box, ready to change. */
-const emptyList = () => h('li', { class: 'empty try' }, h('p', {}, 'Nothing to do yet. Type it the way you would say it:'),
-  h('div', { class: 'examples' }, EXAMPLES.map((text) => h('button', { type: 'button', class: 'example', onclick: () => { const box = $('add-text'); box.value = text; box.focus(); box.select(); drawReading(); } }, text))));
 
 /** A to-do turned into a box, to change what it says. Its time and deadline stay as they are. */
 function renameRow(task) {
@@ -950,7 +945,7 @@ function edit(event, isNew = false) {
   const where = isNew || event.google
     ? (event.google ? `${event.series ? 'This event repeats. Changes here affect this day only. ' : ''}Saves to your Google Calendar.${mine.canWrite ? '' : mine.served ? ' Sign in to Google first.' : ' Google will ask you to sign in first.'}`
       : usesGoogle() ? (mine.canWrite ? 'Saves to your Google Calendar.' : 'Saves here now, and to Google Calendar once you sign in.')
-      : mode === 'mine' ? 'Saves in this browser only. Connect Google to put it on your real calendar.' : 'This is the sample, so it saves in this browser only.')
+      : mode === 'mine' ? 'Saves in this browser only. Connect Google to put it on your real calendar.' : 'Saves in this browser only.')
     : 'Saved in this browser only.';
   editor.open(event, { isNew, where, repeats: isNew && usesGoogle() });
 }
@@ -1107,7 +1102,7 @@ function drawLines(signature, lines, around) {
   fill(reader, [mode, chosen && [chosen.m.id, chosen.mark]], () => (chosen ? [
     h('h3', { id: 'reader-title' }, chosen.m.subject),
     h('p', { class: 'meta' }, h('span', {}, `From ${chosen.m.from}`), chosen.when()),
-    h('div', { class: 'letter' }, chosen.m.body?.length ? bodyOf(chosen.m) : h('p', {}, 'Araw only asks Gmail who wrote, the subject and the time. Read the rest there.')),
+    h('div', { class: 'letter' }, chosen.m.body?.length ? bodyOf(chosen.m) : h('p', {}, 'Read the rest in Gmail.')),
     h('div', { class: 'email-actions' }, chosen.actions()),
   ] : []));
   reader.hidden = !chosen;
@@ -1300,14 +1295,14 @@ function deeds() {
     own && !follow && { title: 'Back to now', icon: 'today', words: 'time clock', run: () => { travel(now); backToNow(); } },
     { title: 'Play the day', detail: 'From morning to night in 30 seconds', icon: 'today', words: 'watch animation demo', run: () => { travel(own ? DAY_START : now); play(); } },
     !own && { title: 'Show me around', detail: 'A short tour. The page shows itself', icon: 'today', words: 'tour help start guide', run: () => tour.start() },
-    { title: 'Write about today', detail: 'Opens the page of today', icon: 'calendar', words: 'journal diary entry note day', run: writeToday },
+    { title: 'Write about today', icon: 'calendar', words: 'journal diary entry note day', run: writeToday },
     { title: 'New event', icon: 'calendar', words: 'add create calendar', run: () => $('new-event').click() },
-    ...Object.keys(VIEWS).filter((name) => name !== view).map((name) => ({ title: VIEWS[name], detail: 'Go to this section', icon: SECTION_ICONS[name], words: 'go open section', run: () => open(name) })),
-    { title: 'Gym', detail: 'Go to this section', icon: 'gym', words: 'go open section workout body weight', run: () => visitGym('gym') },
-    { title: 'Log a workout', detail: 'Opens the gym', icon: 'gym', words: 'exercise sets train start lift', run: () => visitGym('gym#log') },
+    ...Object.keys(VIEWS).filter((name) => name !== view).map((name) => ({ title: VIEWS[name], icon: SECTION_ICONS[name], words: 'go open section', run: () => open(name) })),
+    { title: 'Gym', icon: 'gym', words: 'go open section workout body weight', run: () => visitGym('gym') },
+    { title: 'Log a workout', icon: 'gym', words: 'exercise sets train start lift', run: () => visitGym('gym#log') },
     { title: isOver(today()) ? 'Look back at today' : 'Today so far', detail: 'What you did, and what is left over', icon: 'today', words: 'evening review done end day stars', run: () => evening.open() },
-    { title: 'Look back at this week', detail: 'How it was, what you wrote and what you finished', icon: 'calendar', words: 'review mood habits journal', run: () => openBack('week', todayKey()) },
-    { title: 'Look back at this month', detail: 'How it was, what you wrote and what you finished', icon: 'calendar', words: 'review mood habits journal', run: () => openBack('month', todayKey()) },
+    { title: 'Look back at this week', icon: 'calendar', words: 'review mood habits journal', run: () => openBack('week', todayKey()) },
+    { title: 'Look back at this month', icon: 'calendar', words: 'review mood habits journal', run: () => openBack('month', todayKey()) },
     today().tasks.some((t) => !saved.done[t.id]) && { title: 'Focus on one task', detail: 'The sun crosses the sky while you work', icon: 'today', words: 'timer pomodoro start work', run: () => { toList(); focus.open(); } },
     sunset && { title: 'Sunset', detail: `Move the sun to ${clock(sunset)}`, icon: 'today', words: 'evening time', run: () => travel(sunset) },
     sunrise && { title: 'Sunrise', detail: `Move the sun to ${clock(sunrise)}`, icon: 'today', words: 'morning time', run: () => travel(sunrise) },
@@ -1580,12 +1575,12 @@ function drawSettings() {
   const own = mode === 'mine';
   for (const el of document.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== mode;
   $('open-about').firstChild.textContent = own ? 'My day' : 'Your own day';
-  $('about-title').textContent = own ? 'This is your day' : 'Your own day';
+  $('about-title').textContent = own ? 'My day' : 'Your own day';
   $('switch').textContent = own ? 'Back to the sample' : 'Open my day';
   // The likely next step stands out: opening your day from the sample, and closing the window in your own.
   for (const [id, main] of [['switch', !own], ['close-about', own]]) { $(id).className = main ? 'solid' : 'outline'; $(id).autofocus = main; if (main) $(id).parentNode.append($(id)); }
   if (!own) return;
-  $('credit-place').textContent = { loading: 'Getting the weather for', failed: "The weather isn't loading for", ready: 'Weather for' }[mine.weatherState] + ` ${mine.city}.`;
+  $('credit-place').textContent = { loading: 'Getting the weather for ', failed: "The weather isn't loading for ", ready: '' }[mine.weatherState] + `${mine.city}.`;
   if (document.activeElement !== $('city')) $('city').value = mine.city;
   $('google-status').textContent = {
     missing: "Not switched on for this copy of Araw yet. The weather and your own tasks work without it.",
@@ -1593,8 +1588,9 @@ function drawSettings() {
     expired: mine.served ? (account.state === 'in' ? 'Google needs you to sign in again.' : 'Signed out.') : 'Signed out. Google asks you to sign in again after an hour.', failed: mine.problem,
   }[mine.status];
   const online = account.state === 'in';
-  for (const el of document.querySelectorAll('[data-served]')) el.hidden = el.dataset.served !== String(mine.served);
-  $('mine-kept').textContent = !store.works() ? "This browser won't let Araw save anything, so your tasks last until you close this page." : `Today's date, live weather and your own tasks, saved in this browser${online ? ' and online' : ''}. Unfinished tasks carry over to tomorrow.`;
+  for (const el of document.querySelectorAll('[data-served]')) el.hidden = online || el.dataset.served !== String(mine.served);
+  $('mine-kept').textContent = !store.works() ? "This browser won't let Araw save anything, so your tasks last until you close this page." : 'Saved in this browser only.';
+  $('mine-kept').hidden = online && store.works();
   $('online').hidden = !online;
   if (!$('erase').dataset.sure) $('online-status').textContent = !online ? '' : account.trouble ? `${account.waiting ? 'Your last changes are only in this browser for now.' : 'Looking for changes from your other devices failed.'} ${account.trouble}` : refused || `Everything is saved online${gym?.store.going ? ', except the workout that is still going on' : ''}.`;
   const button = $('google-button');
@@ -1680,7 +1676,7 @@ if (mode === 'mine') { mine.refresh(); projects.refresh(); }
 openBooks();
 if (!(view in VIEWS)) holdDay();
 if (cameBack) {
-  account.check().then(() => toast(cameBack === 'done' && account.state === 'in' ? "You're signed in, and your day is saved online" : {
+  account.check().then(() => toast(cameBack === 'done' && account.state === 'in' ? 'Signed in' : {
     cancelled: 'Google sign-in was cancelled.', expired: 'That took too long. Try signing in again.',
     other: "That Google account can't be used here. This copy of Araw only works for its owner.",
     unready: "Signing in isn't set up on this copy of Araw yet.",

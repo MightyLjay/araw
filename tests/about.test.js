@@ -39,6 +39,13 @@ test('the first words in the page are the ones Araw writes, under the sky its su
   for (const [name, colour] of [['top', dawn.top], ['middle', dawn.middle], ['haze', dawn.haze], ['horizon', dawn.horizon]]) assert.ok(css.includes(`--sky-${name}: ${colour};`), name);
 });
 
+test('everything the server keeps is listed on this page, where the settings point to', () => {
+  const [about, front] = ['about', 'index'].map((name) => readFileSync(new URL(`../public/${name}.html`, import.meta.url), 'utf8'));
+  assert.match(front, /href="about#data"/);
+  const kept = about.match(/id="data"[\s\S]*?Araw's server<\/dt><dd>([\s\S]*?)<\/dd>/)[1];
+  for (const one of ['to-dos', 'next steps', 'city', 'events waiting for Google', 'journal', 'photos', 'calendar each day', 'workouts and measurements', 'key to Google', 'sender or subject']) assert.ok(kept.includes(one), one);
+});
+
 test('the examples of quick add are what it really understands', () => {
   const today = '2026-12-29'; // a Tuesday, as the page says
   const rows = [...page.matchAll(/<tr><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g)].map((m) => m.slice(1).map(text));

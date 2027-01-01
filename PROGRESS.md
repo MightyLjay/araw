@@ -4,7 +4,13 @@ The live site is what is on `main`.
 
 ## Doing
 
-The Gym page: the gym tracker joins Araw, on the branch `gym`. It is finished and tested on this computer. It isn't live yet, and nothing was changed on the live database.
+Less text, on the branch `less-text`:
+
+- [x] Your own gym starts empty instead of with made-up workouts, and a number only shows once it is logged
+- [x] Shorter words on every screen. What the server keeps is listed on the page about how Araw works
+- [ ] Put it live. Needs a yes
+
+The Gym page, live since January 1, 2027:
 
 - [x] Settle the plan: the React app moves in whole as a page of its own, `/gym`, and its built files are kept in the repository
 - [x] The Gym page opens inside Araw, only when asked for, with Araw's fonts, colours and buttons
@@ -14,7 +20,7 @@ The Gym page: the gym tracker joins Araw, on the branch `gym`. It is finished an
 - [x] It works without a connection, and the 3D files are only downloaded by people who open Gym
 - [x] Every feature of the gym tried on desktop and phone size, from the list below
 - [x] A code review of saving and syncing, and data from the live version opened in this one and back again
-- [ ] Put it live: add the `gym` table to the live database, deploy, merge into `main` and push. Needs a yes
+- [x] Put it live, with the `gym` table in the live database, and check it there
 
 What the gym tracker could do, each one tried here: the 3D body, both bodies and three skins, turning, tapping a muscle, muscle colours, growth, logging sets, routines, own exercises, the rest timer, the numbers of last time, personal bests, editing and deleting past workouts, the check-in with weight, height, waist and body fat, BMI, trends, the weekly recap with “Start a workout with these”, and the backup file. Left out: the Phases tab, which was that project's own roadmap, and the widget.
 

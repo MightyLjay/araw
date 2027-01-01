@@ -47,7 +47,7 @@ export function ActiveWorkout({ data, draft, pickFirst, onDraftChange, onEnd, on
 
   const pickExercise = (name: string) => {
     scrollToNew.current = true
-    onDraftChange(addExercise(draft, name, previousSets(data.savedWorkouts, name)))
+    onDraftChange(addExercise(draft, name, previousSets(data.workouts, name)))
     closeSheet()
   }
 
@@ -104,7 +104,7 @@ export function ActiveWorkout({ data, draft, pickFirst, onDraftChange, onEnd, on
             key={i}
             exercise={lookup(e.name)}
             sets={e.sets}
-            previous={previousSets(data.savedWorkouts, e.name)}
+            previous={previousSets(data.workouts, e.name)}
             onSetsChange={(sets) => onDraftChange(updateSets(draft, i, () => sets))}
             onSetDone={onSetDone}
             onRemove={() => onDraftChange(removeExercise(draft, i))}

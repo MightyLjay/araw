@@ -97,8 +97,8 @@ export function createLockSettings(place, act) {
 
   const views = {
     off: () => [
-      h('p', {}, 'You can lock your journal with a passphrase, which is a password made of a few words. What you write, how each day was, your ticked habits and your photos are then encrypted in this browser before they are saved, so not even Araw\'s server can read them.'),
-      h('p', {}, 'Your to-dos, your events and the names of your habits are not part of it.'),
+      h('p', {}, "Lock it with a passphrase, a password made of a few words, and not even Araw's server can read what you write, your photos, your ticked habits or how each day was."),
+      h('p', {}, 'Your to-dos, events, workouts and the names of your habits are not locked.'),
       actions(button('outline', 'Set a passphrase', () => { tell(''); go('set'); })),
     ],
     set: () => [fresh((passphrase) => work('Locking your journal…', async () => (await act.safe().turnOn(passphrase, progress('Locking'))

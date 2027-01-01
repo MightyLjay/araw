@@ -3,7 +3,7 @@
 import { createAccount } from './account.js';
 import { keyOf, shift, weekStart } from './dates.js';
 import { $, h } from './dom.js';
-import { exampleGym, gymOf } from './gym.js';
+import { gymOf } from './gym.js';
 import { keepForLater } from './offline.js';
 import { sky } from './sky.js';
 import * as store from './store.js';
@@ -36,10 +36,10 @@ const account = own && createAccount({ gym: async () => gym, onDay() {}, onChang
 
 /** Where the gym is saved, in the words of the rest of Araw. */
 function where() {
-  if (!own) return 'This gym is made up, and what you change in it stays in this browser.';
-  if (!gym.lasts) return "This browser doesn't let Araw save anything, so what you log is gone when you close the page.";
+  if (!own) return 'What you change here stays in this browser.';
+  if (!gym.lasts) return "This browser can't save anything, so what you log is gone when you close the page.";
   if (account.state !== 'in') return account.state === 'unknown' && store.setting('google') ? 'Saved in this browser. It goes online once there is a connection.' : 'Saved in this browser only.';
-  return gym.book.waiting ? `Saved in this browser, and not online yet.${account.trouble ? ` ${account.trouble}` : ''}` : 'Saved online with your account.';
+  return gym.book.waiting ? `Saved in this browser, and not online yet.${account.trouble ? ` ${account.trouble}` : ''}` : 'Saved online.';
 }
 function tellWhere() { if (gym) $('gym-where').textContent = where(); }
 
@@ -56,12 +56,9 @@ async function open() {
   });
   // On a device that hasn't read your gym yet, it comes first. But not for long, as you may be waiting to start.
   if (own && !gym.book.online && !gym.data.workouts.length && store.syncState()?.seq) await Promise.race([account.check(), new Promise((done) => setTimeout(done, 4000))]);
-  // Until you log something of your own, an example shows what it will look like.
-  const { workouts, bodyLogs, profile } = gym.data;
-  const example = own && !(workouts.length && bodyLogs.length && profile?.heightCm) ? await exampleGym(keyOf()) : null;
   const app = await import('../gym-app/gym.js');
   app.open($('gym'), {
-    store: gym, example, now, toast, where,
+    store: gym, now, toast, where,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     places: { tabs: $('gym-tabs'), actions: $('gym-actions') },
   });

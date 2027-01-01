@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { fingerprint } from '../gym/fingerprint.js';
+import { openGym } from '../public/js/gym.js';
 import { GYM, LATER } from '../public/js/offline.js';
 
 const at = (file) => new URL(`../${file}`, import.meta.url);
@@ -51,6 +52,18 @@ test('when the gym can not open, the page says so in the place where it was load
   assert.match(script, /replaceChildren\(h\('div', \{ class: 'gym-wait' \}/, 'the sky stays behind the menu');
   assert.match(script, /location\.reload\(\) \}, 'Try again'/);
   assert.doesNotMatch(script, /\$\('gym'\)\.textContent/);
+});
+
+test('your own gym never shows made-up workouts, and no number before you log it', async () => {
+  const script = read('public/js/gympage.js');
+  assert.match(script, /gymOf\(own \? 'mine' : 'sample'/);
+  assert.doesNotMatch(script, /gymsample|example/i);
+  const { data } = await openGym({ shelf: null });
+  for (const kind of ['workouts', 'bodyLogs', 'measurements', 'routines', 'exercises']) assert.deepEqual(data[kind], [], kind);
+  assert.ok(!data.profile?.heightCm);
+  const source = readdirSync(at('gym/src'), { recursive: true }).filter((name) => /\.tsx?$/.test(name) && !/test/.test(name)).map((name) => read(`gym/src/${name}`)).join('\n');
+  assert.doesNotMatch(source, /isSample|getHost\(\)\.example/);
+  assert.match(source, /weightKg !== undefined &&[\s\S]*bmi !== undefined &&[\s\S]*heightCm > 0 &&/, 'each number waits until it is known');
 });
 
 test('the gym opens light, and the 3D body comes after it', () => {

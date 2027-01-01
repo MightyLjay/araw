@@ -117,12 +117,6 @@ html:has(body.gym) {
 .gym .icon-button:hover {
   color: var(--ink);
 }
-.gym .note {
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: var(--flash);
-  font-size: 0.9688rem;
-}
 .gym .number {
   display: inline;
   min-height: 0;

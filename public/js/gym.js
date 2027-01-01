@@ -202,8 +202,6 @@ export async function gymOf(of, { tuesday, ...how }) {
   const shelf = await openGymShelf().catch((error) => { console.warn(`The gym can't be kept in this browser: ${error?.message}`); return null; });
   return openGym({ shelf, ...(of !== 'mine' && { given: (await import('./gymsample.js')).gymPages(tuesday), day: tuesday }), ...how });
 }
-/** What a gym looks like after a month, up to yesterday, for one that is still empty. */
-export const exampleGym = async (today) => (await openGym({ shelf: null, given: (await import('./gymsample.js')).gymPages(today) })).data;
 
 /* ---------- the gym in the rest of Araw ---------- */
 

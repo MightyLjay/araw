@@ -73,16 +73,14 @@ export function CheckInForm({ savedHeightCm, bodyType, skinTone }: Props) {
   return (
     <form className="card" onSubmit={save}>
       <h2>Today’s check-in</h2>
-      <p className="muted small">Fill in what you have. The rest can stay empty.</p>
       <div className="check-in-fields">
-        <NumberField label="Body weight (kg)" placeholder="72.5" limits={WEIGHT_KG} value={weight} onChange={setWeight} />
-        <NumberField label="Height (cm)" placeholder="172" step="1" limits={HEIGHT_CM} value={height} onChange={setHeight} />
-        <NumberField label="Waist (cm)" placeholder="82" limits={WAIST_CM} value={waist} onChange={setWaist} />
+        <NumberField label="Body weight (kg)" limits={WEIGHT_KG} value={weight} onChange={setWeight} />
+        <NumberField label="Height (cm)" step="1" limits={HEIGHT_CM} value={height} onChange={setHeight} />
+        <NumberField label="Waist (cm)" limits={WAIST_CM} value={waist} onChange={setWaist} />
         <NumberField label="Body fat (%)" placeholder="If you know it" limits={BODY_FAT_PCT} value={bodyFat} onChange={setBodyFat} />
       </div>
       <p className="muted small check-in-hint">
-        Measure your waist at the top of your hip bones, after breathing out. With your height, it gives
-        an estimate of your body fat.
+        Waist at the top of your hip bones. With your height, it gives an estimate of your body fat.
       </p>
       <button className="solid wide">Save</button>
       <div className="looks">
@@ -107,7 +105,7 @@ export function CheckInForm({ savedHeightCm, bodyType, skinTone }: Props) {
 
 type NumberFieldProps = {
   label: string
-  placeholder: string
+  placeholder?: string
   step?: string
   limits: Limits
   value: string

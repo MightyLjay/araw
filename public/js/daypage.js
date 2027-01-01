@@ -263,7 +263,7 @@ export function createDayPage(act) {
     fill(list, signature, () => (rows.length ? rows.map((r) => h('li', { class: `happened-row ${r.kind}`, onpointerenter: () => shine(r.id, true), onpointerleave: () => shine(r.id, false) },
       h('i', { class: r.event ? 'swatch' : 'did-star', 'aria-hidden': 'true' }), h('span', { class: 'day-time' }, r.at === -1 ? 'All day' : r.at == null ? '' : clock(r.at)),
       h('span', {}, h('strong', {}, r.title), h('span', { class: 'meta' }, r.about, !r.event && r.minutes && r.kind === 'meant' ? `, ${shortDuration(r.minutes)}` : ''))))
-      : gym ? [] : [h('li', { class: 'empty' }, date > today ? 'Nothing on the calendar yet.' : date === today ? 'Nothing yet. What you finish today becomes a star in this sky.' : record.events ? 'Nothing was on the calendar, and nothing was ticked off.' : "Araw doesn't know what happened that day. You can still write about it.")]));
+      : gym ? [] : [h('li', { class: 'empty' }, date > today ? 'Nothing on the calendar yet.' : date === today ? 'Nothing yet. What you finish becomes a star in this sky.' : record.events ? 'Nothing was on the calendar or ticked off.' : 'Nothing is kept from this day. You can still write about it.')]));
     if (scene.dataset.signature !== JSON.stringify(signature)) { scene.dataset.signature = JSON.stringify(signature); drawScene(rows); paint(); }
     const earlier = act.before(date);
     fill(then, [earlier, date === today], () => (earlier.length ? [h('h3', {}, 'On this day'), ...earlier.map((x) => h('button', { type: 'button', class: 'memory', 'data-key': `then-${x.date}`, style: `--sky:${wholeSky(act.light(x.date, act.record(x.date).weather), DAY_START, '90deg')}`, onclick: () => act.open(x.date) },

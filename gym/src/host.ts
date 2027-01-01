@@ -37,8 +37,6 @@ export type Host = {
   store: GymStore
   /** Calls the listener after every change, also one from another tab or device. */
   subscribe: (listener: () => void) => () => void
-  /** Made-up workouts to show until there are some, or null in the demo, where everything is made up. */
-  example: GymData | null
   /** The time. In the demo it is always Tuesday morning when the page opens. */
   now: () => number
   toast: (message: string) => void

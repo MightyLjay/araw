@@ -166,13 +166,19 @@
     column-gap: 56px;
     align-items: start;
   }
-  .body-side > :is(.workout-card, .note) {
+  .body-side > * {
+    grid-column: 1;
+  }
+  .body-side > .workout-card {
     grid-column: 1 / -1;
   }
   /* The check-in and the trend are together as tall as the muscles beside them. */
   .body-side > :last-child {
     grid-column: 2;
-    grid-row: span 2;
+    grid-row: 2 / span 2;
+  }
+  .body-side .muscles-header {
+    margin-top: -8px;
   }
 }
 
