@@ -4,11 +4,20 @@ The live site is what is on `main`.
 
 ## Doing
 
-Less text, on the branch `less-text`:
+Everything connected, on the branch `less-text`:
+
+- [x] A workout ticks off the to-do it was for, and a habit for it. The Gym page says when the next one is planned
+- [x] A to-do and a habit of the same name are ticked together. An event made from a to-do can be marked as done
+- [x] A to-do with a time has no made-up length, and its time opens the event
+- [x] On your own day the sun goes back to the real time by itself, and looking at another hour never changes a plan
+- [x] A to-do from another device shows its time at once
+- [ ] Put it live, with “Play the day” only in the sample. Needs a yes
+
+Less text, live since January 1, 2027:
 
 - [x] Your own gym starts empty instead of with made-up workouts, and a number only shows once it is logged
 - [x] Shorter words on every screen. What the server keeps is listed on the page about how Araw works
-- [ ] Put it live. Needs a yes
+- [x] Put it live, and check it there
 
 The Gym page, live since January 1, 2027:
 

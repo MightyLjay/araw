@@ -7,10 +7,11 @@ import { createEditor } from './editor.js';
 import { createEvening } from './evening.js';
 import { createFocus } from './focus.js';
 import { allDayOn, applied, onDay } from './events.js';
-import { byUrgency, findSlot, overlapping, planDay, planned } from './planner.js';
+import { byUrgency, findSlot, lasting, overlapping, planDay, planned } from './planner.js';
 import { asTask, parse } from './parse.js';
 import { reading } from './reading.js';
 import { timeIn } from './find.js';
+import { finishedBy, isTraining, nextTraining, sameThing, usualWorkout } from './links.js';
 import { createFinder } from './finder.js';
 import { thingsFrom } from './things.js';
 import { createAccount, googlePass, signInPage } from './account.js';
@@ -47,11 +48,20 @@ const tuesday = shift(weekStart(date), 1); // the sample is always this week's T
 const sampleDay = { ...sample, calendar: sample.calendar(tuesday), days: sample.forecast(tuesday) };
 const todayKey = () => (mode === 'mine' ? date : tuesday);
 
+const fetched = new Set();
+/** A to-do that another device put on your Google Calendar. Its time is known there, so read that now and not in ten minutes. */
+function fetchTimes() {
+  const late = today().tasks.filter((t) => t.wish && !t.at && !t.missed && t.dueDate >= todayKey() && !saved.done[t.id] && !fetched.has(t.id));
+  if (!late.length || !mine.usesGoogle || !mine.hasEvents) return; // without events they are being read already
+  for (const t of late) fetched.add(t.id); // once: it can also have been taken off the calendar
+  mine.refresh(true);
+}
+
 let reached = false;
 let was = ''; // the account's state before the last change
 const account = createAccount({
   // Another device changed your day. An Undo from before that would take its change away again.
-  onDay(day) { if (mode !== 'mine') return; hideToast(); saved = day; stale(); render(); holdHeight(); },
+  onDay(day) { if (mode !== 'mine') return; hideToast(); saved = day; stale(); render(); holdHeight(); fetchTimes(); },
   onCity: () => mine.followCity(),
   onChange() {
     if (was === 'in' && account.state === 'out') projects.leave(); // also when this happened on another device
@@ -85,6 +95,9 @@ let source = mode === 'mine' ? mine.source() : sampleDay;
 let saved = store.load(mode, todayKey());
 let now = mode === 'mine' ? clockNow() : sample.opensAt;
 let follow = mode === 'mine'; // the sun keeps up with the real clock until you move it
+let glance = 0; // on your own day the sun goes back by itself once you let go of it
+/** The time it really is, which moving your sun doesn't change. The sample has no other time than its sun. */
+const realNow = () => (mode === 'mine' ? clockNow() : now);
 let inboxTab = 'answer';
 const VIEWS = { today: 'Today', calendar: 'Calendar', inbox: 'Inbox', projects: 'Projects' };
 /** Besides the four sections, any day has a page of its own, such as "#day-2026-12-28", and so do "#week-2026-12-28" and "#month-2026-12". */
@@ -105,7 +118,7 @@ let renaming = null; // the to-do being edited, and what has been typed so far: 
 let version = 0; // goes up whenever the calendar has to be drawn again
 let everything = null;
 const all = () => (everything ??= applied(source.calendar, saved));
-const stale = () => { everything = null; version++; diary?.remember(); };
+const stale = () => { everything = null; version++; diary?.remember(); linkSoon(); };
 
 let diary = null; // the journal of the open mode, once it is here
 const gyms = {}; // what the Gym page saved, of each mode
@@ -254,7 +267,7 @@ function openDiary(of = mode) {
       go: (by) => openDay(by ? shift(shownDay, by) : todayKey(), true), gym: gymLine,
       where: () => (mode !== 'mine' || account.state !== 'in' ? 'Saved in this browser.' : account.waiting ? 'Saved.' : 'Saved online.'),
       before: (day) => diary.before(day), open: (day) => openDay(day),
-      habits: () => diary.habits(), putHabit: (id, habit) => diary.putHabit(id, habit), habitUsed: (id) => diary.habitUsed(id),
+      habits: () => diary.habits(), putHabit: (id, habit) => diary.putHabit(id, habit), ticked: tickSame, habitUsed: (id) => diary.habitUsed(id),
       said: toast, diary: () => diary, photos: () => diary.photos, safe: () => diary.safe, forgot: forgotten,
     },
     forBack: {
@@ -281,10 +294,10 @@ function openDiary(of = mode) {
 function openGym(of = mode) {
   gyms[of] ??= import('./gym.js').then(async (tools) => {
     const opened = { ...tools, days: null };
-    opened.store = await tools.gymOf(of, { tuesday, hear() { opened.days = null; if (gym === opened) render(); }, wrote() { if (of === 'mine') account.wrote(); } });
+    opened.store = await tools.gymOf(of, { tuesday, hear() { opened.days = opened.names = null; if (gym === opened) { render(); linkSoon(); } }, wrote() { if (of === 'mine') account.wrote(); } });
     return opened;
   }).catch((error) => { delete gyms[of]; throw error; });
-  return gyms[of].then((opened) => { if (mode === of && gym !== opened) { gym = opened; render(); } return opened; });
+  return gyms[of].then((opened) => { if (mode === of && gym !== opened) { gym = opened; render(); linkSoon(); } return opened; });
 }
 const noGym = (error) => console.warn(`The gym didn't open: ${error.message}`);
 /** Your own day needs both from the start. The sample's journal waits until you look for it, and its gym until the rest is there. */
@@ -292,6 +305,11 @@ function openBooks() {
   if (mode === 'mine' || view === 'calendar') openDiary().catch(noDiary);
   else setTimeout(() => { if (mode === 'sample') openGym().catch(noGym); }, 1200);
 }
+/** What your workouts and routines are called, so a to-do with such a name is known to be a workout. */
+const gymNames = () => (gym ? (gym.names ??= [...new Set([...gym.store.data.routines, ...gym.store.data.workouts].map((x) => x.name))]) : []);
+const trains = (title) => isTraining(title, gymNames());
+/** How long something usually takes, when you don't say so. */
+const usual = (title) => (trains(title) ? usualWorkout(gym?.store.data.workouts ?? []) : 30);
 const gymDay = (day) => (gym ? (gym.days ??= gym.byDay(gym.store.data)).get(day) : undefined);
 /** A day at the gym as { line, to }, or null if there was nothing. */
 function gymLine(day) {
@@ -306,6 +324,57 @@ function drawGymLine() {
     : { line: `Last workout: ${last.name}, ${nearName(keyOf(new Date(last.start)), todayKey())}. ${gym.lineOf({ weightKg: today?.weightKg })}`.trim(), to: 'gym#log' };
   $('today-gym').hidden = !line;
   if (line) { $('today-gym').lastElementChild.textContent = line.line; $('today-gym').href = line.to; }
+}
+
+let linking = 0;
+/** After anything changed: a workout may finish a to-do, and the Gym page may have another one to look forward to. */
+function linkSoon() { clearTimeout(linking); linking = setTimeout(link, 300); }
+function link() {
+  if (!gym || before || focus?.on) return; // not in the middle of the tour
+  const { tasks, done: ticked } = today();
+  const day = todayKey();
+  const names = gymNames();
+  const next = nextTraining({ tasks, done: ticked, today: day, now: realNow(), names });
+  const kept = next && { mode, ...next };
+  if (JSON.stringify(kept) !== JSON.stringify(store.setting('nextWorkout'))) store.setSetting('nextWorkout', kept);
+  const last = gymDay(day)?.workouts.at(-1);
+  // Once for each workout, so a habit that you untick stays that way.
+  if (last && store.setting('counted') !== last.id && tickHabits(last.name, true)) store.setSetting('counted', last.id);
+  const found = finishedBy({ workouts: gym.store.data.workouts, tasks, done: ticked, today: day, names });
+  if (!found) return;
+  const { task, workout, day: on } = found;
+  const mark = (s, over) => {
+    const [was] = tasks.filter((t) => t.id === task.id).map(({ at, missed, due, dueDay, rank, ...t }) => t);
+    s.tasks = s.tasks.some((t) => t.id === task.id) ? s.tasks.map((t) => (t.id === task.id ? { ...t, workout: workout.id } : t)) : [...s.tasks, { ...was, workout: workout.id }];
+    delete s.done[task.id];
+    if (over && on === day) s.done[task.id] = true;
+    else if (over) s.tasks = s.tasks.filter((t) => t.id !== task.id); // it belongs to an earlier day, where the workout already is
+  };
+  change((s) => mark(s, true));
+  done(`“${task.title}” is done: you logged ${workout.name}${on === day ? '' : ` ${nearName(on, day)}`}`, () => change((s) => mark(s, false)));
+}
+/** Ticks the habits that stand for the same thing, today. Returns a way to take that back, or nothing if there are none. */
+function tickHabits(title, on) {
+  if (!diary || diary.safe.shutOn(todayKey())) return undefined;
+  const ids = diary.habits().filter(([, habit]) => !habit.ended && sameThing(habit.name, title, gymNames())).map(([id]) => id);
+  if (!ids.length) return undefined;
+  const put = (list, ticked) => {
+    dayPage?.save();
+    const was = diary.entry(todayKey());
+    const habits = { ...was?.habits };
+    for (const id of list) if (ticked) habits[id] = true; else delete habits[id];
+    diary.write(todayKey(), { ...was, habits }, was);
+  };
+  const other = ids.filter((id) => Boolean(diary.entry(todayKey())?.habits?.[id]) !== on);
+  if (other.length) put(other, on);
+  return () => other.length && put(other, !on);
+}
+/** And the other way around: ticking a habit ticks the to-do of today with the same name. */
+function tickSame(name, on) {
+  const day = todayKey();
+  const { tasks, done: ticked } = today();
+  const same = tasks.filter((t) => Boolean(ticked[t.id]) !== on && ((t.at ?? t.missed)?.date ?? t.dueDate ?? day) <= day && sameThing(t.title, name, gymNames()));
+  if (same.length) change((s) => { for (const t of same) if (on) s.done[t.id] = true; else delete s.done[t.id]; });
 }
 
 /** The lock on your journal, in the settings. */
@@ -415,6 +484,7 @@ function paintSky(t, crossing = null) {
 }
 
 function setNow(t, { byHand = true } = {}) {
+  clearTimeout(glance);
   now = clamp(Math.round(t / 5) * 5, DAY_START, DAY_END);
   if (byHand) { follow = false; stopPlaying(); $('hint').hidden = true; labelPlay(); }
   paintSky(now);
@@ -425,6 +495,30 @@ const minuteAt = (clientX) => {
   const box = $('track').getBoundingClientRect();
   return DAY_START + ((clientX - box.left) / box.width) * SPAN;
 };
+
+const GLANCE = 2000; // how long an hour stays once you let go
+let glancing = false;
+/** Moves the sun with a finger or the mouse. On your own day that is only a look at another hour. */
+function look(t) {
+  glancing = mode === 'mine';
+  setNow(t);
+  $('hint').hidden = !glancing;
+  if (glancing) $('hint').textContent = now < clockNow() ? 'Looking back' : 'Looking ahead';
+}
+/** The sun returns to the real time. */
+function glideBack() {
+  const from = now;
+  backToNow();
+  if (calm.matches || focus?.on) return;
+  const began = performance.now();
+  const step = (time) => {
+    if (!follow || playing || focus?.on) return;
+    const k = clamp((time - began) / 500, 0, 1);
+    paintSky(from + (now - from) * (1 - (1 - k) ** 3));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  step(began);
+}
 
 function setUpSun() {
   const band = $('band');
@@ -439,7 +533,8 @@ function setUpSun() {
     if (live) {
       band.setPointerCapture(e.pointerId);
       band.classList.add('dragging');
-      if (!e.target.closest('.sun')) setNow(minuteAt(e.clientX));
+      clearTimeout(glance);
+      if (!e.target.closest('.sun')) look(minuteAt(e.clientX));
     }
   });
   band.addEventListener('pointermove', (e) => {
@@ -449,12 +544,13 @@ function setUpSun() {
       band.setPointerCapture(e.pointerId);
       band.classList.add('dragging');
     }
-    if (drag.live) setNow(minuteAt(e.clientX));
+    if (drag.live) look(minuteAt(e.clientX));
   });
   const end = (e) => {
     if (drag?.id !== e.pointerId) return;
-    if (!drag.live && e.type === 'pointerup') setNow(minuteAt(e.clientX));
+    if (!drag.live && e.type === 'pointerup') look(minuteAt(e.clientX));
     drag = null;
+    if (glancing) glance = setTimeout(glideBack, GLANCE);
     band.classList.remove('dragging');
   };
   band.addEventListener('pointerup', end);
@@ -470,6 +566,9 @@ function setUpSun() {
 }
 
 function backToNow() {
+  clearTimeout(glance);
+  glancing = false;
+  if (mode === 'mine') $('hint').hidden = true;
   follow = true;
   now = clockNow();
   labelPlay();
@@ -480,7 +579,7 @@ function backToNow() {
 let playing = null;
 /** In your own day the button only shows while there is something to pause or to go back from. Search can still play the day. */
 function labelPlay() {
-  const idle = mode === 'mine' && follow && !playing;
+  const idle = mode === 'mine' && (follow || glancing) && !playing;
   if (idle && document.activeElement === $('play')) $('sun').focus({ preventScroll: true }); // the keyboard doesn't lose its place
   $('play').hidden = idle;
   $('play').textContent = playing ? 'Pause' : mode === 'mine' ? 'Back to now' : 'Play the day';
@@ -495,6 +594,7 @@ function stopPlaying() {
 }
 
 function play() {
+  glancing = false;
   follow = false;
   const until = 22 * 60 + 30;
   const from = now >= until - 30 ? DAY_START : Math.max(now, DAY_START);
@@ -520,10 +620,10 @@ function play() {
   playing.frame = requestAnimationFrame(step);
 }
 
-/** The sample day ends with a look back at it. On your own day the evening hasn't happened yet. */
+/** The sample day ends with a look back at it. On your own day the evening hasn't happened yet, so the sun goes back. */
 function finale() {
   stopPlaying();
-  if (mode === 'sample') evening.open();
+  if (mode === 'sample') evening.open(); else glideBack();
 }
 
 /** The one entrance: the sun comes up to the time the page opens at. */
@@ -556,14 +656,23 @@ function showEvent(id, from) {
   if (event && block) openEvent(event, block);
 }
 
-function openEvent(e, anchor) {
+/** `away`: it was opened from somewhere else than the calendar. */
+function openEvent(e, anchor, away = false) {
   const day = (key) => (key === todayKey() ? 'Today' : say(key, { weekday: 'short', month: 'short', day: 'numeric' }));
   const when = e.allDay ? `${day(e.date)}${e.last > e.date ? ` to ${day(e.last)}` : ''}, all day` : `${day(e.date)}, ${clock(e.start)} to ${e.end > 2880 ? `${day(shift(e.date, Math.floor(e.end / 1440)))}, ` : ''}${clock(e.end)}`;
-  openPop(anchor, e.title, when, [e.place, plainNote(e.note), e.locked], e.locked ? [{ label: 'Open in Google Calendar', href: e.link }] : [
+  const task = e.task && today().tasks.find((t) => t.id === e.task);
+  const step = saved.projects[e.task]; // one of your own steps of a project
+  const gone = task ? saved.done[task.id] : step?.done;
+  const trained = trains(e.title) && !e.allDay && e.date <= todayKey() ? gymLine(e.date)?.line : undefined;
+  openPop(anchor, e.title, when, [e.place, plainNote(e.note), e.locked, gone && 'Done', trained], [
+    (task || step?.text) && !gone && { label: 'Mark as done', run: () => (task ? finish(task) : finishStep(e.task)) },
+    !trained && trains(e.title) && e.date === todayKey() && { label: 'Log workout', run: () => visitGym('gym#log') },
+    away && e.date !== todayKey() && { label: 'Show in calendar', run: () => visit(e) },
+  ].concat(e.locked ? [{ label: 'Open in Google Calendar', href: e.link }] : [
     { label: 'Edit', run: () => edit(e) },
     { label: e.series ? 'Delete this one' : 'Delete', run: () => remove(e) },
     e.series && { label: 'Delete them all', run: () => remove(e, true) },
-  ]);
+  ]));
 }
 
 const openSlot = (s, anchor) => openPop(anchor, s.title, `${clock(s.start)} to ${clock(s.end)}`, [saved.done[s.id] ? 'Done' : 'Planned, not on your calendar yet.'], [
@@ -753,18 +862,25 @@ function drawTasks(day) {
   };
 
   const open = tasks.some((t) => !done[t.id]);
-  fill($('tasks'), [renaming?.id, list.map((t) => [t.id, t.title, !!done[t.id], spot(t), deadline(t)])], () => (list.length ? list.map((t) => {
+  /** A workout that is for today, or for no day at all, can be logged from here. */
+  const toLog = (t) => !done[t.id] && trains(t.title) && ((t.at ?? t.missed)?.date ?? (t.wish && t.dueDate) ?? todayKey()) <= todayKey();
+  fill($('tasks'), [renaming?.id, list.map((t) => [t.id, t.title, !!done[t.id], spot(t), deadline(t), toLog(t)])], () => (list.length ? list.map((t) => {
     const isDone = !!done[t.id];
     const at = spot(t);
+    const facts = [lasting(t) && shortDuration(t.minutes), deadline(t)].filter(Boolean).join(', ');
+    const event = t.at ?? t.missed;
     if (renaming?.id === t.id) return renameRow(t);
-    return h('li', { class: isDone ? 'task done' : 'task', 'data-row': `task-${t.id}`, onpointerdown: (e) => { if (!isDone && !e.target.closest('button, input')) calendar.carry(asEvent(t), e); } },
+    return h('li', { class: isDone ? 'task done' : 'task', 'data-row': `task-${t.id}`, onpointerdown: (e) => { if (!isDone && !e.target.closest('button, input, a')) calendar.carry(asEvent(t), e); } },
       h('label', {},
         h('input', { type: 'checkbox', checked: isDone, 'data-key': `check-${t.id}`, onchange: (e) => tick(t, e.target.checked) }),
         h('span', {}, h('span', { class: 'task-title' }, t.title),
-          h('span', { class: 'meta' }, [t.wish?.allDay ? null : shortDuration(t.minutes), deadline(t)].filter(Boolean).join(', ')))),
+          facts && h('span', { class: 'meta' }, facts))),
       h('span', { class: 'task-side' },
-        at && h('span', { class: at.late ? 'at slipped' : 'at' }, at.text),
+        at && (event && plan[t.id] == null
+          ? h('button', { type: 'button', class: at.late ? 'at slipped' : 'at', 'data-key': `when-${t.id}`, 'aria-haspopup': 'dialog', 'aria-label': `${at.text}, ${t.title}`, onclick: (e) => openEvent(event, e.currentTarget, true) }, at.text)
+          : h('span', { class: at.late ? 'at slipped' : 'at' }, at.text)),
         h('span', { class: 'task-actions' },
+          toLog(t) && h('a', { class: 'text', href: 'gym#log', 'data-key': `log-${t.id}` }, 'Log workout'),
           !isDone && (!at || at.late) && h('button', { type: 'button', class: 'text', 'data-key': `find-${t.id}`, 'aria-label': `Schedule ${t.title}`, onclick: () => suggest(t) }, 'Schedule'),
           t.custom && !isDone && h('button', { type: 'button', class: 'text quiet', 'data-key': `rename-${t.id}`, 'aria-label': `Edit ${t.title}`, onclick: () => { renaming = { id: t.id, text: t.title }; render(); $('rename').select(); } }, 'Edit'),
           t.custom && h('button', { type: 'button', class: 'text quiet', 'data-key': `delete-${t.id}`, 'aria-label': `Delete ${t.title}`, onclick: () => removeTask(t) }, 'Delete'))));
@@ -817,6 +933,20 @@ function tick(task, isDone) {
     // A task made from an email answers that email too.
     if (task.email) { if (isDone) s.answered[task.email] = true; else delete s.answered[task.email]; }
   });
+  return tickHabits(task.title, isDone);
+}
+/** Ticks a to-do off away from its box, and says so. */
+function finish(task) {
+  const undo = undoable();
+  const back = tick(task, true);
+  done(`Ticked off “${task.title}”`, () => { undo(); back?.(); });
+}
+const noteStep = (id, fields) => change((s) => { s.projects[id] = { ...s.projects[id], ...fields, ...('done' in fields && { on: fields.done ? todayKey() : undefined }) }; });
+/** The same for a step of a project. */
+function finishStep(id) {
+  const undo = undoable();
+  noteStep(id, { done: true });
+  done(`Ticked off “${saved.projects[id].text}”`, undo);
 }
 
 /* ---------- the calendar ---------- */
@@ -960,14 +1090,14 @@ const asEvent = (task) => ({ title: task.title, minutes: task.minutes, kind: 'fo
 function freeSpot(item, date) {
   const isToday = date === todayKey();
   const day = today();
-  const from = isToday ? Math.max(480, Math.ceil(now / 30) * 30) : 480;
+  const from = isToday ? Math.max(480, Math.ceil(realNow() / 30) * 30) : 480;
   const start = findSlot({ minutes: item.minutes }, isToday ? day.events : onDay(all(), date), isToday ? planned(day.tasks, saved.plan).filter((s) => s.id !== item.task) : [], from);
   return { date, start: start ?? 540, end: (start ?? 540) + item.minutes, none: start == null };
 }
 /** Opens the editor on the next time that fits, so it can be checked or changed. */
 function suggest(task) {
   const { dueDate: date, wish } = task;
-  const ahead = wish && (date > todayKey() || (date === todayKey() && wish.start > now));
+  const ahead = wish && (date > todayKey() || (date === todayKey() && wish.start > realNow()));
   if (ahead) return edit({ ...asEvent(task), date, ...(wish.allDay ? { allDay: true, last: date } : wish) }, true);
   let spot = freeSpot(asEvent(task), todayKey());
   if (spot.none) spot = freeSpot(asEvent(task), shift(todayKey(), 1));
@@ -998,7 +1128,7 @@ async function schedule(item, to) {
 /** Turns the plan into real events. */
 async function savePlan() {
   const day = today();
-  const slots = planned(day.tasks, saved.plan).filter((s) => !saved.done[s.id] && s.end > now);
+  const slots = planned(day.tasks, saved.plan).filter((s) => !saved.done[s.id] && s.end > realNow());
   const { plan } = structuredClone(saved);
   const made = [];
   $('save-plan').disabled = true;
@@ -1038,7 +1168,7 @@ function planOrClear() {
   }
   const before = saved.plan;
   const day = today();
-  const result = planDay({ ...day, tasks: day.tasks.filter((t) => !t.at) });
+  const result = planDay({ ...day, now: realNow(), tasks: day.tasks.filter((t) => !t.at) });
   const added = Object.keys(result.plan).filter((id) => result.plan[id] !== before[id]).length;
   const left = result.noRoom.length;
   if (!added) return toast(left ? "The tasks that are left don't fit in today's free time." : 'Nothing left to plan.');
@@ -1181,7 +1311,7 @@ function answer(email) {
 
 /** A subject can be thousands of letters long. */
 const short = (text) => (text.length > 200 ? `${text.slice(0, 199)}…` : text);
-const taskFrom = ({ id, task: subject, minutes, due, dueDay }, task = short(subject)) => ({ id: `mail-${id}`, made: Date.now(), email: id, custom: true, title: task, phrase: task[0].toLowerCase() + task.slice(1), minutes, due, dueDay, rank: dueDay ? 1 : undefined });
+const taskFrom = ({ id, task: subject, minutes, due, dueDay }, task = short(subject)) => ({ id: `mail-${id}`, made: Date.now(), email: id, custom: true, title: task, phrase: task[0].toLowerCase() + task.slice(1), minutes, guessed: mode === 'mine', due, dueDay, rank: dueDay ? 1 : undefined });
 function makeTask(email) {
   const undo = undoable();
   change((s) => { s.tasks.push(taskFrom(email)); });
@@ -1209,7 +1339,7 @@ let heard = 0;
 /** Shows what the box understands so far, under it and as a dashed block where it would land. */
 function drawReading() {
   const input = $('add-text');
-  const found = input.getAttribute('aria-invalid') === 'true' ? null : reading(input.value, { now, today: todayKey(), events: all() });
+  const found = input.getAttribute('aria-invalid') === 'true' ? null : reading(input.value, { now: realNow(), today: todayKey(), events: all(), usual });
   const { kind, title, when, slot, clash, problem } = found ?? {};
   const line = $('add-reading');
   const tall = line.offsetHeight;
@@ -1233,16 +1363,16 @@ async function add(e) {
   const input = $('add-text');
   const say = (text) => { $('add-error').textContent = text; input.setAttribute('aria-invalid', String(!!text)); };
   if (!input.value.trim()) { say(''); return input.focus(); } // a second click on Add isn't a mistake
-  const { error, ...found } = parse(input.value, now, todayKey());
+  const { error, ...found } = parse(input.value, realNow(), todayKey(), { usual });
   say(error ?? '');
   if (error) { drawReading(); return input.focus(); }
 
-  const { type, ...fields } = found;
+  const { type, guessed = false, ...fields } = found; // whether its length was said, so a guess is never shown as yours
   const id = `own-${crypto.randomUUID()}`; // two devices can add something at the same moment
   const undo = undoable();
   const clash = type === 'event' && !fields.allDay && overlapping(fields, onDay(all(), fields.date));
   const typed = input.value;
-  const saving = change((s) => { s.tasks.push({ id, made: Date.now(), custom: true, ...asTask(found) }); });
+  const saving = change((s) => { s.tasks.push({ id, made: Date.now(), custom: true, ...asTask(found), guessed }); });
   input.value = '';
   drawReading();
   point(id);
@@ -1255,7 +1385,7 @@ async function add(e) {
     drawReading();
   };
   if (!await saving) return giveBack();
-  if (type === 'task') return done(`Added “${fields.title}”, ${fields.dueDate ? `due ${nearName(fields.dueDate, todayKey())}${byWhen(fields)}` : shortDuration(fields.minutes)}`, undo);
+  if (type === 'task') return done(`Added “${fields.title}”${fields.dueDate ? `, due ${nearName(fields.dueDate, todayKey())}${byWhen(fields)}` : guessed ? '' : `, ${shortDuration(fields.minutes)}`}`, undo);
 
   const { event, problem } = await saveEvent(null, { ...fields, kind: 'focus', task: id });
   if (problem) return giveBack();
@@ -1285,7 +1415,7 @@ function visit(event) {
   if (block) openEvent(event, block);
 }
 /** Moves the sun, on the section where you can see it. */
-function travel(t) { if (view !== 'today') open('today'); scrollTo(0, 0); setNow(t); }
+function travel(t) { if (view !== 'today') open('today'); scrollTo(0, 0); glancing = false; setNow(t); }
 const toList = () => { if (!$('todo').offsetParent) open('today'); };
 
 const SECTION_ICONS = { today: 'today', calendar: 'calendar', inbox: 'inbox', projects: 'projects' };
@@ -1336,7 +1466,7 @@ createFinder({
   typed(query) {
     const t = timeIn(query);
     const dates = diary?.daysIn(query) ?? [];
-    const found = t == null && !dates.length ? reading(query, { now, today: todayKey(), events: all() }) : null;
+    const found = t == null && !dates.length ? reading(query, { now: realNow(), today: todayKey(), events: all(), usual }) : null;
     return {
       sure: Boolean(found?.slot || found?.when?.includes('due')),
       days: (diary?.search(query).found ?? []).filter(({ date: on, title }) => !all().some((e) => e.date === on && e.title === title)) // those are found already
@@ -1362,7 +1492,12 @@ const evening = createEvening({
   write: writeToday,
   day() {
     const day = today();
-    return { ...day, today: todayKey(), over: isOver(day), next: day.tomorrow };
+    // A workout that was also a to-do or an event is already there.
+    const known = new Set(day.tasks.filter((t) => day.done[t.id]).map((t) => t.workout));
+    const booked = day.events.some((e) => e.end <= day.now && trains(e.title));
+    const workouts = booked ? [] : (gymDay(todayKey())?.workouts ?? []).filter((w) => !known.has(w.id))
+      .map((w) => { const d = new Date(w.start); return { id: w.id, name: w.name, at: d.getHours() * 60 + d.getMinutes(), minutes: gym.minutesOf(w) }; });
+    return { ...day, today: todayKey(), over: isOver(day), next: day.tomorrow, workouts };
   },
   tomorrow: () => onDay(all(), shift(todayKey(), 1)),
   async book(slots) {
@@ -1385,7 +1520,7 @@ const evening = createEvening({
 let left = 0; // how far down the page you were
 focus = createFocus({
   mode: () => mode,
-  now: () => (mode === 'mine' ? clockNow() : now),
+  now: realNow,
   tasks() {
     const { tasks, done } = today();
     const current = (t) => saved.plan[t.id] <= now && now < saved.plan[t.id] + t.minutes;
@@ -1415,9 +1550,7 @@ focus = createFocus({
   done(id) {
     const task = today().tasks.find((t) => t.id === id);
     if (!task) return;
-    const undo = undoable();
-    tick(task, true);
-    done(`Ticked off “${task.title}”`, undo);
+    finish(task);
   },
 });
 $('open-focus').addEventListener('click', () => focus.open());
@@ -1505,7 +1638,7 @@ const projects = createProjects({
   async where() { await account.check(); return { none: 'here', in: 'in', out: 'out' }[account.state] ?? 'unknown'; },
   signIn: () => $('google-button').click(),
   notes: () => saved.projects,
-  note(id, fields) { const saving = change((s) => { s.projects[id] = { ...s.projects[id], ...fields, ...('done' in fields && { on: fields.done ? todayKey() : undefined }) }; }); paintSky(now); return saving; },
+  note(id, fields) { const saving = noteStep(id, fields); paintSky(now); return saving; },
   forget(id) { change((s) => { delete s.projects[id]; }); paintSky(now); },
   replace(changes) { change((s) => { for (const [id, value] of Object.entries(changes)) { if (value) s.projects[id] = value; else delete s.projects[id]; } }); },
   booked: bookedSteps,
@@ -1613,6 +1746,8 @@ async function show(next) {
   diary = null;
   gym = null;
   mode = next;
+  clearTimeout(glance);
+  glancing = false;
   if (!(view in VIEWS)) { shownDay = todayKey(); history.replaceState(null, '', addressOf(shownSpan, shownDay)); }
   store.setSetting('mode', mode);
   saved = store.load(mode, todayKey());

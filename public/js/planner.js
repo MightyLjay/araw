@@ -7,6 +7,12 @@ const PLAN_UNTIL = 23 * 60;
 
 const roundUp = (t, step = 5) => Math.ceil(t / step) * step;
 
+/**
+ * How long a to-do takes, if you said so. Without that it is undefined, and its `minutes` only serve to find a time for it.
+ * Older to-dos don't know whether it was said, and half an hour was the guess.
+ */
+export const lasting = (task) => (task.wish?.allDay || (task.guessed ?? (task.custom && task.minutes === 30)) ? undefined : task.minutes);
+
 /** Tasks with their planned start and end, in time order. */
 export function planned(tasks, plan) {
   return tasks

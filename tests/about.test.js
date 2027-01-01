@@ -51,7 +51,7 @@ test('the examples of quick add are what it really understands', () => {
   const rows = [...page.matchAll(/<tr><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g)].map((m) => m.slice(1).map(text));
   assert.ok(rows.length >= 5);
   for (const [typed, told] of rows) {
-    const found = parse(typed, at(7, 40), today, false);
+    const found = parse(typed, at(7, 40), today, { dayFirst: false });
     const day = (key) => (key === today ? 'today' : dayName(key));
     const long = found.end - found.start;
     const said = found.type === 'event' ? `${found.title}, ${day(found.date)} at ${clock(found.start)}${long === 30 ? '' : `, for ${duration(long)}`}`

@@ -28,7 +28,7 @@ What Araw does, how to connect it to your own accounts, and what each file is fo
 - **Any day again.** The search finds every page by its words, and everything you finished or went to. Typing “Dec 24”, “last Friday” or “a year ago” opens that day. Each page shows what you wrote on the same date before.
 - **Everything in one file.** Your days, workouts, to-dos and events download as a page that any browser can open. Araw can put it all back from the same file, and keeps what is there already.
 - **A gym of its own.** Log sets, reps and weights, with your last numbers filled in and a rest timer. A 3D body wears this week's training as colour and grows with it, and follows your weight, waist and height. A weekly recap says which muscles were left out and starts a workout with them.
-- **The gym is part of the day.** A day page says what you trained and what you weighed, a look back counts your workouts, and the search finds any exercise at the last time you did it.
+- **The gym is part of the day.** A to-do such as "Gym Saturday 7am" takes as long as your workouts usually do, is announced on the Gym page, and ticks itself off once you log a workout that day, together with a habit for it. A day page says what you trained and what you weighed, a look back counts your workouts, and the search finds any exercise at the last time you did it.
 - **A 3D sea and sky.** Waves, sun, moon, cloud and rain are drawn live on the graphics chip. The sun you drag is the light on the water, and the cloud hangs over the hours it will rain.
 
 In the sample, changes are saved in your browser and go nowhere else.
@@ -37,7 +37,7 @@ In the sample, changes are saved in your browser and go nowhere else.
 
 Press **Your own day**, then **Open my day**. No account is needed for:
 
-- **The real clock.** The sun keeps up with the time. Drag it away to look ahead, then press **Back to now**.
+- **The real clock.** The sun keeps up with the time. Drag it to look at another hour, and it goes back once you let go. Looking changes nothing: plans and new to-dos always use the real time.
 - **Live weather.** Sunrise, sunset and rain come from [Open-Meteo](https://open-meteo.com/), which needs no key. It starts with the city your time zone is named after, and you can pick another. If you're signed in, your other devices use it too.
 - **Your own tasks.** Unfinished ones carry over to the next day.
 
@@ -134,6 +134,7 @@ The Gym page is the exception. It began as an app of its own, in React and three
 | `public/js/finder.js` | The search window |
 | `public/js/find.js`, `public/js/things.js` | What it searches, and what fits best |
 | `public/js/reading.js` | Shows what quick add understood while you type |
+| `public/js/links.js` | What belongs together: which workout finishes which to-do, and which habit is the same thing |
 | `public/js/first.js` | Lets a first visit read the first words before the rest has loaded |
 | `public/js/hold.js` | How tall the briefing has to be, so nothing under it moves |
 | `public/js/dom.js` | Makes and redraws parts of the page, without losing the keyboard's place |

@@ -1,7 +1,7 @@
 // The end of the day: what you did, as stars, and a time tomorrow for what is left.
 import { nearName, say, shift } from './dates.js';
 import { $, closeBeside, h } from './dom.js';
-import { planDay } from './planner.js';
+import { lasting, planDay } from './planner.js';
 import { clock, duration, shortDuration } from './time.js';
 
 const MOST = 9; // more stars than this wouldn't fit beside each other's names
@@ -10,8 +10,11 @@ const MORNING = 8 * 60; // tomorrow's to-dos start no earlier
 const count = (n, one, many = `${one}s`) => n && `${n} ${n === 1 ? one : many}`;
 const listed = (parts) => (parts.length < 3 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
 
-/** Looks back at a day: { title, told, stars, more, left }. Everything done becomes a star, in the order of the day. */
-export function lookBack({ today, now, over, events, allDay = [], tasks, done, emails, answered, blind }) {
+/**
+ * Looks back at a day: { title, told, stars, more, left }. Everything done becomes a star, in the order of the day.
+ * `workouts` are the ones that weren't on the list or the calendar, as { id, name, at, minutes }.
+ */
+export function lookBack({ today, now, over, events, allDay = [], tasks, done, emails, answered, blind, workouts = [] }) {
   const been = events.filter((e) => e.end <= now);
   const ticked = tasks.filter((t) => done[t.id]);
   const replied = emails.filter((m) => answered[m.id]);
@@ -21,10 +24,11 @@ export function lookBack({ today, now, over, events, allDay = [], tasks, done, e
     ...allDay.map((e) => ({ id: e.id, kind: e.kind, title: e.title, at: -1, when: 'all day', minutes: 60 })),
     ...been.map((e) => ({ id: e.id, kind: e.kind, title: e.title, at: e.start, when: `${clock(e.start)}, ${shortDuration(e.end - e.start)}`, minutes: e.end - e.start })),
     ...ticked.filter((t) => !doubles.has(t.id)).map((t) => ({ id: t.id, kind: 'did', title: t.title, at: 1440, when: 'done', minutes: t.minutes })),
+    ...workouts.map((w) => ({ id: w.id, kind: 'did', title: w.name, at: w.at, when: `${clock(w.at)}, ${shortDuration(w.minutes)}`, minutes: w.minutes })),
     ...replied.map((m) => ({ id: m.id, kind: 'replied', title: m.from, at: 1441, when: 'answered', minutes: 10 })),
   ].sort((a, b) => a.at - b.at);
   const longest = [...been].sort((a, b) => (b.end - b.start) - (a.end - a.start))[0];
-  const sums = [count(been.length + allDay.length, 'event'), count(ticked.length, 'to-do'), count(replied.length, 'email')].filter(Boolean);
+  const sums = [count(been.length + allDay.length, 'event'), count(ticked.length, 'to-do'), count(workouts.length, 'workout'), count(replied.length, 'email')].filter(Boolean);
   const day = say(today, { weekday: 'long' });
   return {
     title: over ? `That was ${day}.` : `${day} so far.`,
@@ -57,7 +61,7 @@ export function createEvening(act) {
     const times = fitTomorrow(left.filter((t) => chosen.has(t.id)), act.tomorrow());
     $('evening-left').replaceChildren(...left.map((t) => h('li', {}, h('label', { class: 'check' },
       h('input', { type: 'checkbox', checked: chosen.has(t.id), 'data-key': `left-${t.id}`, onchange: (e) => { if (e.target.checked) chosen.add(t.id); else chosen.delete(t.id); drawLeft(); $('evening-left').querySelector(`[data-key="left-${CSS.escape(t.id)}"]`).focus(); } }),
-      h('span', {}, t.title, h('span', { class: 'meta' }, shortDuration(t.minutes))),
+      h('span', {}, t.title, lasting(t) && h('span', { class: 'meta' }, shortDuration(t.minutes))),
       h('b', {}, !chosen.has(t.id) ? '' : times.has(t.id) ? clock(times.get(t.id)) : 'No room')))));
     const move = $('evening-move');
     move.hidden = !left.length;

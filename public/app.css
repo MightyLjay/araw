@@ -323,7 +323,7 @@ a.solid { display: inline-flex; align-items: center; text-decoration: none; }
 .task [type="checkbox"]:checked, .lock-sure :checked { border-color: #b98500; background: var(--sun) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2312204a' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 12.5l3.8 3.8 7.4-8.4'/%3E%3C/svg%3E") center / 100%; }
 .task-title { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .done .task-title { text-decoration: line-through; color: var(--muted); font-weight: 400; }
-.task-side { display: grid; justify-items: end; } .task-actions { display: flex; column-gap: 8px; } .task-actions .text { padding-right: 0; }
+.task-side { display: grid; justify-items: end; } .task-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 8px; } .task-actions .text { padding-right: 0; }
 .task-side .at:not(:only-child):has(+ .task-actions > *) { padding-top: 10px; }
 /* Where the list is narrow, the buttons go under the title instead of squeezing it. */
 #tasks { container-type: inline-size; }
@@ -337,10 +337,12 @@ a.solid { display: inline-flex; align-items: center; text-decoration: none; }
   /* A long step gets the whole line, with its button below it. */
   .step:has(> .fixed) { flex-wrap: wrap; row-gap: 0; justify-content: flex-end; }
   .step .fixed { flex: 1 1 auto; } .step .fixed + .text { margin-left: auto; }
-  .task:has(.task-actions > :nth-child(2)) .task-actions { column-gap: 18px; margin-right: auto; } .task:has(.task-actions > :nth-child(2)) .task-actions .text { padding-left: 0; }
+  .task:has(.task-actions > :nth-child(2)) .task-actions { justify-content: flex-start; column-gap: 18px; margin-right: auto; } .task:has(.task-actions > :nth-child(2)) .task-actions .text { padding-left: 0; }
 }
 .rename { flex: 1; display: flex; align-items: center; gap: 8px; padding: 9px 0; } .rename .text { padding-inline: 4px; }
 .at { font: 600 1.0625rem/1 var(--display); white-space: nowrap; }
+button.at { min-height: 32px; padding: 0; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; } button.at:hover { text-decoration-thickness: 2px; }
+.task-actions a { display: inline-flex; align-items: center; white-space: nowrap; }
 .slipped { color: var(--late); }
 
 .email { border-bottom: 1px solid var(--line); }

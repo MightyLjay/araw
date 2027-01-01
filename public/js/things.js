@@ -1,5 +1,6 @@
 // Everything the search window can find: your events, to-dos, emails and projects.
 import { nearName } from './dates.js';
+import { lasting } from './planner.js';
 import { clock, shortDuration } from './time.js';
 
 const first = (text) => text[0].toUpperCase() + text.slice(1);
@@ -26,7 +27,7 @@ export function thingsFrom({ today, now, events, tasks, done, emails, mail, proj
   const [open, ticked] = [tasks.filter((t) => !done[t.id]), tasks.filter((t) => done[t.id])];
   const asRow = (t) => ({
     title: t.title, icon: 'task', words: 'to do task', run: () => go.task(t.id),
-    detail: done[t.id] ? 'Done' : list('to do', shortDuration(t.minutes), t.due != null ? (t.due >= 1380 ? 'due tonight' : `due by ${clock(t.due)}`) : t.dueDay && `due ${t.dueDay}`),
+    detail: done[t.id] ? 'Done' : list('to do', lasting(t) && shortDuration(t.minutes), t.due != null ? (t.due >= 1380 ? 'due tonight' : `due by ${clock(t.due)}`) : t.dueDay && `due ${t.dueDay}`),
   });
   return [
     ...open.map(asRow),

@@ -123,8 +123,11 @@ function likely(minutes, { now, elsewhere, evening, part }) {
   return early >= 360 && early > now ? early : early + 720;
 }
 
-/** `now` is minutes since midnight and `today` a date. `dayFirst` is how 5/1 is read. */
-export function parse(input, now, today, dayFirst = DAY_FIRST) {
+/**
+ * `now` is minutes since midnight and `today` a date. `dayFirst` is how 5/1 is read. usual(title): how long it takes when
+ * the words don't say so, and then it is `guessed`.
+ */
+export function parse(input, now, today, { dayFirst = DAY_FIRST, usual = () => 30 } = {}) {
   const [, before, word] = input.match(PART) ?? [];
   const part = word?.toLowerCase();
   // "Sat morning" can only be a day, so it is spelled out for findDay, which isn't sure about "sat" by itself.
@@ -196,18 +199,19 @@ export function parse(input, now, today, dayFirst = DAY_FIRST) {
   const finish = start != null && end == null && (found.finish || FINISH.test(lead ?? ''));
   if (start == null || finish) {
     if (minutes > 480) return { error: 'That is longer than 8 hours. Try splitting it up.' };
-    const task = { type: 'task', title: name, minutes: Math.max(5, minutes || 30) };
+    const task = { type: 'task', title: name, minutes: Math.max(5, minutes || usual(name)), ...(!minutes && { guessed: true }) };
     // "tomorrow morning" is before noon, and "tomorrow afternoon" before six.
     const by = found.date && { morning: 720, afternoon: 1080 }[part];
     if (!finish) return { ...task, ...(found.date && { dueDate: found.date }), ...(by && { dueTime: by }) };
     const gone = start <= now && (found.sameWeekday ? 7 : !found.date && 1); // "by 5pm", said at six, is tomorrow
     return { ...task, dueDate: shift(found.date ?? today, gone || 0), dueTime: Math.min(start, 1439) };
   }
-  end ??= start + (minutes || 30);
+  const guessed = end == null && !minutes;
+  end ??= start + (minutes || usual(name));
   if (end <= start) end += 1440; // "10pm-1am" ends the next day
   // "Friday 9am", said on a Friday afternoon, means the next one, and "6am", said at night, means tomorrow.
   const skip = found.sameWeekday && start <= now ? 7 : !found.date && end <= now ? 1 : 0;
   // Midnight tonight is the start of tomorrow.
   const over = Math.floor(start / 1440);
-  return { type: 'event', title: name, date: shift(found.date ?? today, skip + over), start: start - over * 1440, end: end - over * 1440 };
+  return { type: 'event', title: name, date: shift(found.date ?? today, skip + over), start: start - over * 1440, end: end - over * 1440, ...(guessed && { guessed }) };
 }

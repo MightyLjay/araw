@@ -10,15 +10,16 @@ const dayOf = (key, today) => (daysBetween(today, key) < 7 ? nearName(key, today
 
 /**
  * Nothing for an empty box, { problem } when it can't be read yet, or else the title, when it is, and what is in the way.
- * `slot` is the place it would take on the calendar.
+ * `slot` is the place it would take on the calendar. `usual` is for parse().
  */
-export function reading(text, { now, today, events }) {
+export function reading(text, { now, today, events, usual }) {
   if (!text.trim()) return null;
-  const { error, type, title, ...found } = parse(text, now, today);
+  const { error, type, title, ...found } = parse(text, now, today, { usual });
   if (error) return { problem: error };
   if (type === 'task') {
-    const { minutes, dueDate, dueTime } = found;
-    return { kind: 'task', title, when: `${shortDuration(minutes)}${dueDate ? `, due ${dayOf(dueDate, today)}${dueTime ? `, ${clock(dueTime)}` : ''}` : ''}` };
+    const { minutes, guessed, dueDate, dueTime } = found;
+    const parts = [!guessed && shortDuration(minutes), dueDate && `due ${dayOf(dueDate, today)}${dueTime ? `, ${clock(dueTime)}` : ''}`].filter(Boolean);
+    return { kind: 'task', title, when: parts.join(', ') || 'on your to-do list' };
   }
   const { date, start, end, allDay } = found;
   const slot = { title, date, start, end, allDay };

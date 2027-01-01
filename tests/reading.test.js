@@ -25,11 +25,13 @@ test('a time makes it an event, and shows its place', () => {
   assert.equal(read('Reading week all day').when, 'on your calendar today, all day');
 });
 
-test('no time makes it a to-do, with its length and deadline', () => {
+test('no time makes it a to-do, with its deadline, and its length only if you said one', () => {
   assert.deepEqual(read('Buy load 10 min'), { kind: 'task', title: 'Buy load', when: '10 min' });
-  assert.equal(read('Essay due Monday 5pm').when, '30 min, due Monday, 5:00 pm');
-  assert.equal(read('Groceries tomorrow').when, '30 min, due tomorrow');
-  assert.equal(read('Report due Jan 9').when, '30 min, due Sat, Jan 9');
+  assert.equal(read('Essay due Monday 5pm').when, 'due Monday, 5:00 pm');
+  assert.equal(read('Groceries tomorrow').when, 'due tomorrow');
+  assert.equal(read('Report due Jan 9').when, 'due Sat, Jan 9');
+  assert.equal(read('Report due Jan 9 1h30').when, '1 h 30 min, due Sat, Jan 9');
+  assert.equal(read('Buy load').when, 'on your to-do list');
 });
 
 test('it says what is in the way, and only then', () => {

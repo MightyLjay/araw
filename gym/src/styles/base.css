@@ -72,7 +72,8 @@ html:has(body.gym) {
   border-radius: 50%;
   background: var(--sun);
 }
-#made-up {
+#made-up,
+#gym-next {
   font-size: 0.9688rem;
 }
 

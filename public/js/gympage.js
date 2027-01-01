@@ -1,13 +1,13 @@
 // The Gym page. It opens the gym that belongs to the open day, your own or the sample's, puts the sky over it, and
 // hands the rest to the part that draws it: gym-app/, which is built from the gym/ folder.
 import { createAccount } from './account.js';
-import { keyOf, shift, weekStart } from './dates.js';
+import { keyOf, nearName, shift, weekStart } from './dates.js';
 import { $, h } from './dom.js';
 import { gymOf } from './gym.js';
 import { keepForLater } from './offline.js';
 import { sky } from './sky.js';
 import * as store from './store.js';
-import { at } from './time.js';
+import { at, clock } from './time.js';
 import { toast } from './toast.js';
 
 const own = store.setting('mode') === 'mine';
@@ -43,11 +43,22 @@ function where() {
 }
 function tellWhere() { if (gym) $('gym-where').textContent = where(); }
 
+/** The next time the gym is on your to-do list, as the rest of Araw last saw it. Gone once you logged that day. */
+function tellNext() {
+  const next = store.setting('nextWorkout');
+  const today = own ? keyOf() : tuesday;
+  const day = store.load(own ? 'mine' : 'sample', today);
+  const coming = next?.mode === (own ? 'mine' : 'sample') && next.date >= today && !day.done[next.id] && day.tasks.some((t) => t.id === next.id)
+    && !gym.data.workouts.some((w) => keyOf(new Date(w.start)) === next.date);
+  $('gym-next').hidden = !coming;
+  if (coming) $('gym-next').textContent = `Planned for ${nearName(next.date, today)}${next.start == null ? '' : `, ${clock(next.start)}`}`;
+}
+
 async function open() {
   if (own) await store.open();
   gym = await gymOf(own ? 'mine' : 'sample', {
     tuesday, now,
-    hear() { for (const listener of listeners) listener(); tellWhere(); },
+    hear() { for (const listener of listeners) listener(); tellWhere(); if (gym) tellNext(); },
     wrote() {
       if (!own) return;
       account.wrote();
@@ -63,6 +74,7 @@ async function open() {
     places: { tabs: $('gym-tabs'), actions: $('gym-actions') },
   });
   tellWhere();
+  tellNext();
   store.setSetting('gym', true); // from now on its files are kept up to date for when there is no connection
   if (!own) return;
   await account.check();

@@ -73,6 +73,8 @@ export function createDayPage(act) {
       const { [id]: _, ...rest } = now?.habits ?? {};
       const next = { ...now, habits: on ? { ...rest, [id]: true } : rest };
       if (day === date) { keep(next); draw(); } else act.write(day, next, now);
+      const name = act.habits().find(([key]) => key === id)?.[1].name;
+      if (day === act.today() && name) act.ticked(name, on);
     },
   };
   const habits = createHabits(forHabits, { whole: true });
