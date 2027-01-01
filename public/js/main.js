@@ -11,7 +11,6 @@ import { byUrgency, findSlot, lasting, overlapping, planDay, planned } from './p
 import { asTask, parse } from './parse.js';
 import { reading } from './reading.js';
 import { timeIn } from './find.js';
-import { finishedBy, isTraining, nextTraining, sameThing, usualWorkout } from './links.js';
 import { createFinder } from './finder.js';
 import { thingsFrom } from './things.js';
 import { createAccount, googlePass, signInPage } from './account.js';
@@ -292,8 +291,8 @@ function openDiary(of = mode) {
 
 /** Gets it for the pages of the days, for the search and for one line on Today. The Gym page itself is gympage.js. */
 function openGym(of = mode) {
-  gyms[of] ??= import('./gym.js').then(async (tools) => {
-    const opened = { ...tools, days: null };
+  gyms[of] ??= Promise.all([import('./gym.js'), import('./links.js')]).then(async ([tools, links]) => {
+    const opened = { ...tools, ...links, days: null };
     opened.store = await tools.gymOf(of, { tuesday, hear() { opened.days = opened.names = null; if (gym === opened) { render(); linkSoon(); } }, wrote() { if (of === 'mine') account.wrote(); } });
     return opened;
   }).catch((error) => { delete gyms[of]; throw error; });
@@ -307,9 +306,9 @@ function openBooks() {
 }
 /** What your workouts and routines are called, so a to-do with such a name is known to be a workout. */
 const gymNames = () => (gym ? (gym.names ??= [...new Set([...gym.store.data.routines, ...gym.store.data.workouts].map((x) => x.name))]) : []);
-const trains = (title) => isTraining(title, gymNames());
+const trains = (title) => Boolean(gym?.isTraining(title, gymNames()));
 /** How long something usually takes, when you don't say so. */
-const usual = (title) => (trains(title) ? usualWorkout(gym?.store.data.workouts ?? []) : 30);
+const usual = (title) => (trains(title) ? gym.usualWorkout(gym.store.data.workouts) : 30);
 const gymDay = (day) => (gym ? (gym.days ??= gym.byDay(gym.store.data)).get(day) : undefined);
 /** A day at the gym as { line, to }, or null if there was nothing. */
 function gymLine(day) {
@@ -334,13 +333,13 @@ function link() {
   const { tasks, done: ticked } = today();
   const day = todayKey();
   const names = gymNames();
-  const next = nextTraining({ tasks, done: ticked, today: day, now: realNow(), names });
+  const next = gym.nextTraining({ tasks, done: ticked, today: day, now: realNow(), names });
   const kept = next && { mode, ...next };
   if (JSON.stringify(kept) !== JSON.stringify(store.setting('nextWorkout'))) store.setSetting('nextWorkout', kept);
   const last = gymDay(day)?.workouts.at(-1);
   // Once for each workout, so a habit that you untick stays that way.
   if (last && store.setting('counted') !== last.id && tickHabits(last.name, true)) store.setSetting('counted', last.id);
-  const found = finishedBy({ workouts: gym.store.data.workouts, tasks, done: ticked, today: day, names });
+  const found = gym.finishedBy({ workouts: gym.store.data.workouts, tasks, done: ticked, today: day, names });
   if (!found) return;
   const { task, workout, day: on } = found;
   const mark = (s, over) => {
@@ -355,8 +354,8 @@ function link() {
 }
 /** Ticks the habits that stand for the same thing, today. Returns a way to take that back, or nothing if there are none. */
 function tickHabits(title, on) {
-  if (!diary || diary.safe.shutOn(todayKey())) return undefined;
-  const ids = diary.habits().filter(([, habit]) => !habit.ended && sameThing(habit.name, title, gymNames())).map(([id]) => id);
+  if (!gym || !diary || diary.safe.shutOn(todayKey())) return undefined;
+  const ids = diary.habits().filter(([, habit]) => !habit.ended && gym.sameThing(habit.name, title, gymNames())).map(([id]) => id);
   if (!ids.length) return undefined;
   const put = (list, ticked) => {
     dayPage?.save();
@@ -371,9 +370,10 @@ function tickHabits(title, on) {
 }
 /** And the other way around: ticking a habit ticks the to-do of today with the same name. */
 function tickSame(name, on) {
+  if (!gym) return;
   const day = todayKey();
   const { tasks, done: ticked } = today();
-  const same = tasks.filter((t) => Boolean(ticked[t.id]) !== on && ((t.at ?? t.missed)?.date ?? t.dueDate ?? day) <= day && sameThing(t.title, name, gymNames()));
+  const same = tasks.filter((t) => Boolean(ticked[t.id]) !== on && ((t.at ?? t.missed)?.date ?? t.dueDate ?? day) <= day && gym.sameThing(t.title, name, gymNames()));
   if (same.length) change((s) => { for (const t of same) if (on) s.done[t.id] = true; else delete s.done[t.id]; });
 }
 

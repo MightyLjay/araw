@@ -1,7 +1,7 @@
 // Lets Araw open without a connection, once it has been opened with one. sw.js does the work.
 
 /** What a page fetches only when you ask for it: the journal, its lock and its copies, and what the gym saved. */
-export const LATER = ['journal.css', ...['backup', 'copies', 'daypage', 'diary', 'gym', 'gymsample', 'habits', 'journal', 'lock', 'lookback', 'memories', 'photos', 'recall', 'record', 'safe']
+export const LATER = ['journal.css', ...['backup', 'copies', 'daypage', 'diary', 'gym', 'gymsample', 'habits', 'journal', 'links', 'lock', 'lookback', 'memories', 'photos', 'recall', 'record', 'safe']
   .map((name) => `js/${name}.js`)];
 
 /** The Gym page, for a device where you have opened it. Its 3D bodies are left out: each is kept once it was on the screen. */
