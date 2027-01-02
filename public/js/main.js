@@ -283,6 +283,7 @@ function openDiary(of = mode) {
     if (of === 'mine') opened.page().then((page) => { dayPage ??= page; render(); }).catch(() => {}); // for today's habits, and so it is there without a connection too
     version++;
     render();
+    linkSoon(); // a workout may be waiting for its habit
     return opened;
   });
 }
@@ -338,7 +339,7 @@ function link() {
   if (JSON.stringify(kept) !== JSON.stringify(store.setting('nextWorkout'))) store.setSetting('nextWorkout', kept);
   const last = gymDay(day)?.workouts.at(-1);
   // Once for each workout, so a habit that you untick stays that way.
-  if (last && store.setting('counted') !== last.id && tickHabits(last.name, true)) store.setSetting('counted', last.id);
+  if (last && diary && store.setting('counted') !== last.id && tickHabits(last.name, true)) store.setSetting('counted', last.id);
   const found = gym.finishedBy({ workouts: gym.store.data.workouts, tasks, done: ticked, today: day, names });
   if (!found) return;
   const { task, workout, day: on } = found;
@@ -352,9 +353,15 @@ function link() {
   change((s) => mark(s, true));
   done(`“${task.title}” is done: you logged ${workout.name}${on === day ? '' : ` ${nearName(on, day)}`}`, () => change((s) => mark(s, false)));
 }
+/** Your own journal and gym, which can still be on their way when you tick something. */
+const both = () => (mode === 'mine' ? Promise.all([openDiary(), openGym()]).then(() => mode === 'mine') : Promise.resolve(false));
 /** Ticks the habits that stand for the same thing, today. Returns a way to take that back, or nothing if there are none. */
 function tickHabits(title, on) {
-  if (!gym || !diary || diary.safe.shutOn(todayKey())) return undefined;
+  if (!gym || !diary) {
+    const later = both().then((ready) => (ready ? tickHabits(title, on) : undefined)).catch(() => {}); // told by whoever opened them
+    return () => later.then((back) => back?.());
+  }
+  if (diary.safe.shutOn(todayKey())) return undefined;
   const ids = diary.habits().filter(([, habit]) => !habit.ended && gym.sameThing(habit.name, title, gymNames())).map(([id]) => id);
   if (!ids.length) return undefined;
   const put = (list, ticked) => {
@@ -370,7 +377,7 @@ function tickHabits(title, on) {
 }
 /** And the other way around: ticking a habit ticks the to-do of today with the same name. */
 function tickSame(name, on) {
-  if (!gym) return;
+  if (!gym) { both().then((ready) => ready && tickSame(name, on)).catch(() => {}); return; }
   const day = todayKey();
   const { tasks, done: ticked } = today();
   const same = tasks.filter((t) => Boolean(ticked[t.id]) !== on && ((t.at ?? t.missed)?.date ?? t.dueDate ?? day) <= day && gym.sameThing(t.title, name, gymNames()));
