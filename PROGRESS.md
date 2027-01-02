@@ -4,14 +4,15 @@ The live site is what is on `main`.
 
 ## Doing
 
-Everything connected, on the branch `less-text`:
+Everything connected, live since January 2, 2027:
 
 - [x] A workout ticks off the to-do it was for, and a habit for it. The Gym page says when the next one is planned
 - [x] A to-do and a habit of the same name are ticked together. An event made from a to-do can be marked as done
 - [x] A to-do with a time has no made-up length, and its time opens the event
 - [x] On your own day the sun goes back to the real time by itself, and looking at another hour never changes a plan
 - [x] A to-do from another device shows its time at once
-- [ ] Put it live, with “Play the day” only in the sample. Needs a yes
+- [x] It also works on a slow connection, when the journal or the gym arrives late
+- [x] Put it live, with “Play the day” only in the sample, and check it there
 
 Less text, live since January 1, 2027:
 
@@ -79,6 +80,7 @@ The journal, live since December 31, 2026:
 
 ## To improve
 
+- [ ] A habit that a workout ticked, and that you untick on one device, is ticked again when you open Araw on another one that day
 - With two Araw tabs side by side, a change made in the same few milliseconds as the other tab's sync could be lost. It never happened in the tests.
 - Two sets with the same weight and reps look the same to Araw. If one phone changes such a set while the other removes one and adds another, one of the equal sets can go. All other cases were tried in a few thousand random orders without losing a set.
 - A page you delete on one device comes back if another device locks or unlocks that same page before the two have synced. Nothing is lost by it, and deleting it again works.
