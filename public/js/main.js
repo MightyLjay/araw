@@ -10,7 +10,7 @@ import { allDayOn, applied, onDay } from './events.js';
 import { byUrgency, findSlot, lasting, overlapping, planDay, planned } from './planner.js';
 import { asTask, parse } from './parse.js';
 import { reading } from './reading.js';
-import { timeIn } from './find.js';
+import { isTraining, timeIn } from './find.js';
 import { createFinder } from './finder.js';
 import { thingsFrom } from './things.js';
 import { createAccount, googlePass, signInPage } from './account.js';
@@ -307,9 +307,9 @@ function openBooks() {
 }
 /** What your workouts and routines are called, so a to-do with such a name is known to be a workout. */
 const gymNames = () => (gym ? (gym.names ??= [...new Set([...gym.store.data.routines, ...gym.store.data.workouts].map((x) => x.name))]) : []);
-const trains = (title) => Boolean(gym?.isTraining(title, gymNames()));
+const trains = (title) => isTraining(title, gymNames());
 /** How long something usually takes, when you don't say so. */
-const usual = (title) => (trains(title) ? gym.usualWorkout(gym.store.data.workouts) : 30);
+const usual = (title) => (trains(title) ? gym?.usualWorkout(gym.store.data.workouts) ?? 60 : 30);
 const gymDay = (day) => (gym ? (gym.days ??= gym.byDay(gym.store.data)).get(day) : undefined);
 /** A day at the gym as { line, to }, or null if there was nothing. */
 function gymLine(day) {

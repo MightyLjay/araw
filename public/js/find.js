@@ -44,3 +44,23 @@ export function timeIn(query) {
   const t = hour * 60 + Number(minutes);
   return t >= DAY_START && t <= DAY_END ? t : null;
 }
+
+const set = (words) => new Set(words.split(' '));
+const GYM = set('gym workout workouts exercise cardio lifting');
+const PARTS = set('push pull leg legs upper lower full body chest back arm arms shoulder shoulders core glutes abs');
+const AROUND = set('go going to the at my a do hit and in session day time morning afternoon evening quick short long light heavy easy strength weight weights training work out mag punta sa ng');
+const TWO = /\b(work out|(strength|weight|weights|cardio) training)\b/;
+
+/**
+ * Whether a to-do, habit or event is going to the gym, as in "Gym", "leg day" or "push workout". "Pay the gym" isn't.
+ * `names` are what your own workouts and routines are called.
+ */
+export function isTraining(title, names = []) {
+  const words = wordsOf(title);
+  const text = words.join(' ');
+  if (!text) return false;
+  if (names.some((name) => wordsOf(name).join(' ') === text)) return true;
+  const own = new Set(names.flatMap(wordsOf));
+  return words.every((w) => GYM.has(w) || PARTS.has(w) || AROUND.has(w) || own.has(w))
+    && (words.some((w) => GYM.has(w)) || TWO.test(text) || (PARTS.has(words[0]) && words.at(-1) === 'day'));
+}

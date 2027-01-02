@@ -132,7 +132,7 @@ The Gym page is the exception. It began as an app of its own, in React and three
 | `public/js/evening.js` | The look back at the end of the day |
 | `public/js/tour.js` | The tour, where the page shows itself |
 | `public/js/finder.js` | The search window |
-| `public/js/find.js`, `public/js/things.js` | What it searches, and what fits best |
+| `public/js/find.js`, `public/js/things.js` | What it searches, what fits best, and which names mean a workout |
 | `public/js/reading.js` | Shows what quick add understood while you type |
 | `public/js/links.js` | What belongs together: which workout finishes which to-do, and which habit is the same thing |
 | `public/js/first.js` | Lets a first visit read the first words before the rest has loaded |

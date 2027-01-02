@@ -1,26 +1,8 @@
 // What belongs together: a workout finishes the to-do it was for, and a to-do and a habit of the same name are one thing.
 import { daysBetween, keyOf } from './dates.js';
-import { fold, wordsOf } from './find.js';
+import { fold, isTraining } from './find.js';
 
-const set = (words) => new Set(words.split(' '));
-const GYM = set('gym workout workouts exercise cardio lifting');
-const PARTS = set('push pull leg legs upper lower full body chest back arm arms shoulder shoulders core glutes abs');
-const AROUND = set('go going to the at my a do hit and in session day time morning afternoon evening quick short long light heavy easy strength weight weights training work out mag punta sa ng');
-const TWO = /\b(work out|(strength|weight|weights|cardio) training)\b/;
-
-/**
- * Whether a to-do, habit or event is going to the gym, as in "Gym", "leg day" or "push workout". "Pay the gym" isn't.
- * `names` are what your own workouts and routines are called.
- */
-export function isTraining(title, names = []) {
-  const words = wordsOf(title);
-  const text = words.join(' ');
-  if (!text) return false;
-  if (names.some((name) => wordsOf(name).join(' ') === text)) return true;
-  const own = new Set(names.flatMap(wordsOf));
-  return words.every((w) => GYM.has(w) || PARTS.has(w) || AROUND.has(w) || own.has(w))
-    && (words.some((w) => GYM.has(w)) || TWO.test(text) || (PARTS.has(words[0]) && words.at(-1) === 'day'));
-}
+export { isTraining };
 
 /** Whether two names stand for the same thing to do. */
 export const sameThing = (a, b, names) => fold(a).trim() === fold(b).trim() || (isTraining(a, names) && isTraining(b, names));
